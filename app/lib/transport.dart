@@ -17,6 +17,7 @@ class BleTransport implements BmsTransport {
   bool _closed = false;
   final void Function(String) log;
   final bool preferResponse;
+  final List<Map<String, Object>> services = [];
   BleTransport(this.device, this.log, {this.preferResponse = false});
   bool get hasAlternativeWriteMode =>
       _write?.properties.write == true &&
@@ -29,10 +30,24 @@ class BleTransport implements BmsTransport {
     await device.connect(
         timeout: const Duration(seconds: 15), autoConnect: false, mtu: null);
     log('BLE conectat; fără cerere de mărire MTU.');
-    final services = await device.discoverServices();
+    final discovered = await device.discoverServices();
     final description = StringBuffer();
     BluetoothCharacteristic? notify;
-    for (final service in services) {
+    for (final service in discovered) {
+      services.add({
+        'uuid': service.uuid.toString(),
+        'characteristics': [
+          for (final c in service.characteristics)
+            {
+              'uuid': c.uuid.toString(),
+              'read': c.properties.read,
+              'write': c.properties.write,
+              'writeWithoutResponse': c.properties.writeWithoutResponse,
+              'notify': c.properties.notify,
+              'indicate': c.properties.indicate,
+            }
+        ],
+      });
       description.writeln('Service ${service.uuid}');
       for (final c in service.characteristics) {
         description.writeln(

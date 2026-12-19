@@ -15,7 +15,7 @@ class UpdateCard extends StatelessWidget {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('JBD Control ${updater.installedName}',
+                      Text('RONIC ENERGY ${updater.installedName}',
                           style: const TextStyle(
                               fontSize: 17, fontWeight: FontWeight.w600)),
                       SwitchListTile(

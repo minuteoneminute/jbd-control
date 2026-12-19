@@ -39,6 +39,11 @@ class BmsController extends ChangeNotifier {
   List<Map<String, Object?>> events = [];
   final List<String> diagnostics = [];
   Map<int, int> parameterValues = {};
+  final Map<String, Map<String, Object?>> observedReads = {};
+  List<Map<String, Object>> bluetoothServices = [];
+  String bluetoothWriteMode = 'necunoscut';
+  String reportCollection = 'Nu s-a solicitat o citire pentru raport.';
+  bool mosWriteConfirmed = false, parameterWriteConfirmed = false;
   String state = 'Alege bateria', error = '', model = '';
   String storageError = '';
   String applicationVersion = '1.0.1';
@@ -160,6 +165,7 @@ class BmsController extends ChangeNotifier {
     events = [];
     model = '';
     parameterValues = {};
+    _resetReport();
     _lastStored = null;
     connecting = true;
     error = '';
@@ -185,10 +191,11 @@ class BmsController extends ChangeNotifier {
         return;
       }
       _transport = transport;
+      _recordBluetooth(transport);
       // Verify an actual JBD reply before claiming a successful connection.
       JbdFrame basic;
       try {
-        basic = await transport.exchange(JbdProtocol.request(3));
+        basic = await _read(transport, JbdProtocol.request(3));
       } on TimeoutException {
         if (transport is! BleTransport ||
             !transport.hasAlternativeWriteMode ||
@@ -201,17 +208,18 @@ class BmsController extends ChangeNotifier {
         transport = fallback;
         _transport = fallback;
         await fallback.open();
+        _recordBluetooth(fallback);
         if (generation != _generation) {
           await fallback.close();
           return;
         }
-        basic = await fallback.exchange(JbdProtocol.request(3));
+        basic = await _read(fallback, JbdProtocol.request(3));
       }
       var first = JbdProtocol.basic(basic.data);
-      final cells = await transport.exchange(JbdProtocol.request(4));
+      final cells = await _read(transport, JbdProtocol.request(4));
       first = first.withCells(JbdProtocol.cells(cells.data));
       try {
-        final identity = await transport.exchange(JbdProtocol.request(5));
+        final identity = await _read(transport, JbdProtocol.request(5));
         model = ascii
             .decode(identity.data, allowInvalid: true)
             .replaceAll('\u0000', '')
@@ -276,6 +284,7 @@ class BmsController extends ChangeNotifier {
     events = [];
     model = '';
     parameterValues = {};
+    _resetReport();
     await loadHistory();
     await _persist();
     _update();
@@ -349,8 +358,8 @@ class BmsController extends ChangeNotifier {
     final generation = _generation;
     busy = true;
     try {
-      final basic = await _transport!.exchange(JbdProtocol.request(3));
-      final cells = await _transport!.exchange(JbdProtocol.request(4));
+      final basic = await _read(_transport!, JbdProtocol.request(3));
+      final cells = await _read(_transport!, JbdProtocol.request(4));
       final next = JbdProtocol.basic(basic.data)
           .withCells(JbdProtocol.cells(cells.data));
       if (generation == _generation) {
@@ -401,9 +410,9 @@ class BmsController extends ChangeNotifier {
         if (ack.data.isNotEmpty) {
           throw const FormatException('Confirmare MOS incompatibilă.');
         }
-        final freshBasic = await transport.exchange(JbdProtocol.request(3));
+        final freshBasic = await _read(transport, JbdProtocol.request(3));
         var actual = JbdProtocol.basic(freshBasic.data);
-        final cells = await transport.exchange(JbdProtocol.request(4));
+        final cells = await _read(transport, JbdProtocol.request(4));
         actual = actual.withCells(JbdProtocol.cells(cells.data));
         await _accept(actual);
         if (actual.chargingEnabled != charge ||
@@ -411,11 +420,11 @@ class BmsController extends ChangeNotifier {
           throw StateError(
               'Starea recitită diferă de cerere. BMS poate menține o protecție activă; vezi starea reală și alarmele.');
         }
+        mosWriteConfirmed = true;
         await _event('Starea MOS a fost recitită și confirmată.');
       });
   Future<void> readParameters() => action((transport) async {
-        final reply =
-            await transport.exchange(JbdProtocol.parameterRead(0, 32));
+        final reply = await _read(transport, JbdProtocol.parameterRead(0, 32));
         final values = JbdProtocol.parameters(reply, 0, 32);
         if (values[31] != sample!.cellCount) {
           throw const FormatException(
@@ -430,7 +439,7 @@ class BmsController extends ChangeNotifier {
         }
         validateParameters(next, chemistry, sample!);
         final beforeReply =
-            await transport.exchange(JbdProtocol.parameterRead(0, 32));
+            await _read(transport, JbdProtocol.parameterRead(0, 32));
         final before = JbdProtocol.parameters(beforeReply, 0, 32);
         if (before[31] != sample!.cellCount) {
           throw StateError('Profil V12 incompatibil.');
@@ -490,12 +499,13 @@ class BmsController extends ChangeNotifier {
           }
         }
         final afterReply =
-            await transport.exchange(JbdProtocol.parameterRead(0, 32));
+            await _read(transport, JbdProtocol.parameterRead(0, 32));
         parameterValues = JbdProtocol.parameters(afterReply, 0, 32);
         if (changed.any((p) => parameterValues[p.id] != next[p.id])) {
           throw StateError(
               'Unele valori recitite diferă. Verifică setările reale înainte de utilizare.');
         }
+        parameterWriteConfirmed = true;
         await _event('Modificări salvate și confirmate prin recitire: $audit');
       });
   Future<void> rename(String name) async {
@@ -568,8 +578,110 @@ class BmsController extends ChangeNotifier {
     _update();
   }
 
+  void _resetReport() {
+    diagnostics.clear();
+    observedReads.clear();
+    bluetoothServices = [];
+    bluetoothWriteMode = 'necunoscut';
+    reportCollection = 'Nu s-a solicitat o citire pentru raport.';
+    mosWriteConfirmed = false;
+    parameterWriteConfirmed = false;
+  }
+
+  void _recordBluetooth(BmsTransport transport) {
+    if (transport is BleTransport) {
+      bluetoothServices = List.of(transport.services);
+      bluetoothWriteMode = transport.withoutResponse
+          ? 'writeWithoutResponse'
+          : 'writeWithResponse';
+    }
+  }
+
+  Future<JbdFrame> _read(BmsTransport transport, List<int> request) async {
+    final generation = _generation;
+    final key = '0x${request[2].toRadixString(16).padLeft(2, '0')}';
+    try {
+      final reply = await transport.exchange(request);
+      if (generation != _generation) return reply;
+      observedReads[key] = {
+        'result': 'received',
+        'time': DateTime.now().toIso8601String(),
+        'status': reply.status,
+        'length': reply.data.length,
+        'dataHex':
+            reply.data.map((v) => v.toRadixString(16).padLeft(2, '0')).join(),
+      };
+      return reply;
+    } catch (e) {
+      if (generation != _generation) rethrow;
+      observedReads[key] = {
+        'result': 'failed',
+        'time': DateTime.now().toIso8601String(),
+        'error': e.toString(),
+      };
+      rethrow;
+    }
+  }
+
+  // Only documented reads already used by the app. No register sweep or writes.
+  Future<void> collectBmsReport({bool includeParameters = false}) async {
+    if (!connected || connecting || busy || _transport == null) {
+      reportCollection =
+          'Raport din ultimele date disponibile; fără citire nouă.';
+      return;
+    }
+    final generation = _generation;
+    final transport = _transport!;
+    busy = true;
+    reportCollection = 'Citire pentru raport în curs…';
+    _update();
+    try {
+      final basic = await _read(transport, JbdProtocol.request(3));
+      final cells = await _read(transport, JbdProtocol.request(4));
+      if (generation != _generation) return;
+      await _accept(JbdProtocol.basic(basic.data)
+          .withCells(JbdProtocol.cells(cells.data)));
+      if (generation != _generation) return;
+      final identity = await _read(transport, JbdProtocol.request(5));
+      if (generation != _generation) return;
+      model = ascii
+          .decode(identity.data, allowInvalid: true)
+          .replaceAll('\u0000', '')
+          .trim();
+      if (includeParameters) {
+        parameterValues = {};
+        final reply = await _read(transport, JbdProtocol.parameterRead(0, 32));
+        if (generation != _generation) return;
+        final values = JbdProtocol.parameters(reply, 0, 32);
+        if (values[31] != sample!.cellCount) {
+          throw const FormatException(
+              'Profil V12 diferit de numărul de celule.');
+        }
+        parameterValues = values;
+      }
+      reportCollection =
+          'Citire finalizată; nu s-au trimis comenzi de scriere.';
+    } catch (e) {
+      if (generation == _generation) {
+        reportCollection = 'Raport parțial: $e';
+        log(reportCollection);
+        if (e is TimeoutException) {
+          await _lost(
+              'Citirea raportului a expirat. Raportul parțial poate fi trimis.');
+        }
+      }
+    } finally {
+      busy = false;
+      _update();
+    }
+  }
+
   Future<String> report() async => const JsonEncoder.withIndent('  ').convert({
-        'application': 'JBD Control $applicationVersion',
+        'schemaVersion': 2,
+        'application': 'RONIC ENERGY $applicationVersion',
+        'reportCollection': reportCollection,
+        'platform': Platform.operatingSystem,
+        'platformVersion': Platform.operatingSystemVersion,
         'connectionState': state,
         'connectionError': error,
         'storageError': storageError,
@@ -577,10 +689,57 @@ class BmsController extends ChangeNotifier {
         'device': selected?.toJson(),
         'model': model,
         'connected': connected,
+        'sampleFresh': fresh,
         'demo': demo,
+        'identity': {
+          'modelReportedByBms': model.isEmpty ? null : model,
+          'firmwareReported': sample?.firmware,
+          'hardwareRevision': null,
+          'hardwareRevisionNote':
+              'Nefurnizată de citirile JBD standard folosite.',
+          'productionDate': sample?.production,
+          'cellCount': sample?.cellCount,
+          'temperatureSensorCount': sample?.temperatures.length,
+          'chemistrySelectedByUser': chemistry.name,
+          'note':
+              'Numele Bluetooth nu identifică sigur placa BMS. Datele demo sunt simulate.',
+        },
+        'bluetooth': {
+          'services': bluetoothServices,
+          'writeMode': bluetoothWriteMode
+        },
+        'observedReads': observedReads,
+        'capabilities': {
+          'basicRead': observedReads['0x03']?['result'] == 'received'
+              ? 'observed'
+              : 'unverified',
+          'cellRead': observedReads['0x04']?['result'] == 'received'
+              ? 'observed'
+              : 'unverified',
+          'modelRead': model.isNotEmpty ? 'observed' : 'unverified',
+          'parametersV12Read':
+              parameterValues.length == 32 ? 'validated' : 'unverified',
+          'mosWrite': mosWriteConfirmed ? 'confirmedByReadback' : 'notTested',
+          'parametersV12Write':
+              parameterWriteConfirmed ? 'confirmedByReadback' : 'notTested',
+          'note':
+              'O citire reușită nu dovedește permisiunea de scriere. Raportul nu testează scrieri.',
+        },
         'sample': sample?.toJson(),
         'parametersV12':
             parameterValues.map((k, v) => MapEntry(k.toString(), v)),
+        'parametersDecoded': [
+          for (final p in parameters)
+            if (parameterValues.containsKey(p.id))
+              {
+                'id': p.id,
+                'name': p.label,
+                'unit': p.unit,
+                'raw': parameterValues[p.id],
+                'value': p.decode(parameterValues[p.id]!,
+                    largeUnits: (sample?.fet ?? 0) & 128 != 0),
+              }
+        ],
         'events': events,
         'diagnostics': diagnostics,
       });

@@ -1,6 +1,16 @@
-# JBD Control
+# RONIC ENERGY
 
 Aplicație Android pentru monitorizarea și controlul BMS-urilor JBD, cu interfață în română.
+
+Numele de pe telefon este **RONIC**. Aplicația păstrează identificatorul și cheia de semnare JBD Control, deci actualizarea se instalează peste versiunile existente. Sigla și pictograma provin de pe [ronicenergy.com](https://www.ronicenergy.com/).
+
+## Raport BMS pentru analiză
+
+Conectează bateria și deschide **Control → Datele tale → Trimite raportul BMS**. Aplicația recitește starea, celulele și modelul, apoi deschide meniul Android de partajare pentru fișierul JSON. Salvează fișierul sau trimite-l printr-o aplicație aleasă, apoi atașează-l în conversația ChatGPT. Nu există trimitere automată către un server sau către această conversație.
+
+Raportul include numele și ID-ul Bluetooth, modelul și firmware-ul raportate, data fabricației, temperaturile, celulele, alarmele, serviciile GATT, ultimele răspunsuri pentru citirile folosite de aplicație și jurnalul recent. Nu include parole sau istoricul complet de măsurători. Revizia hardware rămâne necunoscută dacă nu este furnizată. Datele demo sunt marcate explicit.
+
+Citirea celor 32 de parametri V12 este opțională și poate întrerupe conexiunea dacă BMS-ul nu răspunde. Raportul parțial poate fi trimis și în acest caz. Generarea raportului nu trimite comenzi de scriere și nu modifică protecțiile sau MOS-urile. Funcțiile citite și comenzile confirmate anterior prin recitire sunt raportate separat; o funcție netestată nu este declarată compatibilă.
 
 **[Descarcă ultimul APK](https://github.com/minuteoneminute/jbd-control/releases/latest)**
 

@@ -24,7 +24,7 @@ class JbdApp extends StatelessWidget {
   const JbdApp({super.key, this.controller});
   @override
   Widget build(BuildContext context) => MaterialApp(
-      title: 'JBD Control',
+      title: 'RONIC ENERGY',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -130,9 +130,58 @@ class _HomePageState extends State<HomePage> {
             '${dir.path}/jbd_${diagnostic ? 'diagnostic' : 'istoric'}_${DateTime.now().millisecondsSinceEpoch}.${diagnostic ? 'json' : 'csv'}');
         await file.writeAsString(content, flush: true);
         await Share.shareXFiles([XFile(file.path)],
-            text:
-                diagnostic ? 'Diagnostic JBD Control' : 'Istoric JBD Control');
+            text: diagnostic
+                ? 'Diagnostic RONIC ENERGY'
+                : 'Istoric RONIC ENERGY');
       });
+  Future<void> sendBmsReport() async {
+    var includeParameters = false;
+    final id = c.selected?.id;
+    if (id == null) return;
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+                title: const Text('Trimite raportul BMS'),
+                content: SingleChildScrollView(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(
+                      '${c.selected!.name}\nModel: ${c.model.isEmpty ? "necomunicat" : c.model}\nFirmware: ${c.sample?.firmware ?? "necunoscut"}'),
+                  const SizedBox(height: 12),
+                  const Text(
+                      'Raportul include numele și ID-ul Bluetooth al bateriei, modelul, firmware-ul, celulele, temperaturile, alarmele, serviciile Bluetooth și jurnalul recent. Nu include parole sau istoricul complet.'),
+                  if (c.connected)
+                    CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Include citirea configurației V12'),
+                        subtitle: const Text(
+                            'Opțional. Dacă nu este acceptată, citirea poate întrerupe conexiunea. Nu modifică setările BMS.'),
+                        value: includeParameters,
+                        onChanged: (value) => setDialogState(
+                            () => includeParameters = value ?? false)),
+                  const SizedBox(height: 12),
+                  Text(c.connected
+                      ? 'Se citesc din nou datele BMS, apoi alegi unde trimiți fișierul JSON. Pentru analiză, atașează-l în conversația ChatGPT.'
+                      : 'Bateria este deconectată. Raportul va conține numai ultimele date disponibile.'),
+                ])),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('Anulează')),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text('Generează și partajează')),
+                ],
+              )),
+    );
+    if (accepted != true || !mounted || c.selected?.id != id) return;
+    await run(() async {
+      await c.collectBmsReport(includeParameters: includeParameters);
+      if (!mounted || c.selected?.id != id) return;
+      await export(diagnostic: true);
+    });
+  }
+
   void devices() => showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -152,7 +201,7 @@ class _HomePageState extends State<HomePage> {
                       child: FittedBox(
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
-                          child: Text('JBD Control',
+                          child: Text('RONIC ENERGY',
                               style: TextStyle(fontWeight: FontWeight.w700))))
                 ]),
                 actions: [
@@ -732,11 +781,19 @@ class _HomePageState extends State<HomePage> {
                     onTap: () => export()),
                 ListTile(
                     leading: const Icon(Icons.description_outlined),
-                    title: const Text('Exportă diagnosticul'),
+                    title: const Text('Trimite raportul BMS'),
                     subtitle: const Text(
-                        'Model, servicii Bluetooth, setări și jurnal'),
-                    enabled: c.selected != null,
-                    onTap: () => export(diagnostic: true)),
+                        'Identificare, funcții confirmate și diagnostic'),
+                    enabled: c.selected != null && !c.busy && !c.connecting,
+                    onTap: sendBmsReport),
+                if (c.busy &&
+                    c.reportCollection == 'Citire pentru raport în curs…')
+                  const ListTile(
+                      leading: SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2)),
+                      title: Text('Citesc informațiile pentru raport…')),
                 ListTile(
                     leading: const Icon(Icons.delete_outline),
                     title: const Text('Șterge istoricul acestei baterii'),
@@ -748,14 +805,17 @@ class _HomePageState extends State<HomePage> {
                     }),
               ])),
           const SizedBox(height: 18),
+          Image.asset('assets/ronic-logo.png',
+              height: 68, semanticLabel: 'RONIC Solar Energy Systems'),
+          const SizedBox(height: 12),
           Text(
-              'JBD Control ${updater.installedName}\nDate locale, fără cont sau telemetrie. Internetul este folosit pentru actualizări GitHub. Istoricul este păstrat până la 30 de zile, în limita a 100.000 de citiri pentru toate bateriile. Compatibilitatea depinde de modulul și firmware-ul JBD.',
+              'RONIC ENERGY ${updater.installedName}\nDate locale, fără cont sau telemetrie. Internetul este folosit pentru actualizări GitHub. Istoricul este păstrat până la 30 de zile, în limita a 100.000 de citiri pentru toate bateriile. Compatibilitatea depinde de modulul și firmware-ul JBD.',
               textAlign: TextAlign.center,
               style: const TextStyle(color: muted, fontSize: 11)),
           TextButton(
               onPressed: () => showLicensePage(
                   context: context,
-                  applicationName: 'JBD Control',
+                  applicationName: 'RONIC ENERGY',
                   applicationVersion: updater.installedName),
               child: const Text('Licențe componente')),
         ]);

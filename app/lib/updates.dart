@@ -280,7 +280,7 @@ class AppUpdater extends ChangeNotifier {
         .invokeMethod<String>('installUpdate', {'path': file.path});
     if (result == 'permission') {
       status =
-          'Permite instalarea pentru JBD Control, apoi revino și apasă „Instalează”.';
+          'Permite instalarea pentru RONIC ENERGY, apoi revino și apasă „Instalează”.';
       _update();
     }
     return result ?? '';
