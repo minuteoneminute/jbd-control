@@ -1,20 +1,72 @@
 import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 import 'protocol.dart';
+import 'config_snapshot.dart';
 
 class HistoryStore {
   Database? _db;
   Future<void> open() async {
     _db = await openDatabase('${await getDatabasesPath()}/jbd_control.db',
-        version: 1, onCreate: (db, version) async {
+        version: 2, onCreate: (db, version) async {
       await db.execute(
           'CREATE TABLE samples (id INTEGER PRIMARY KEY, device TEXT NOT NULL, time INTEGER NOT NULL, data TEXT NOT NULL)');
       await db
           .execute('CREATE INDEX samples_device_time ON samples(device,time)');
       await db.execute(
           'CREATE TABLE events (id INTEGER PRIMARY KEY, device TEXT NOT NULL, time INTEGER NOT NULL, message TEXT NOT NULL)');
+      await _createConfigs(db);
+    }, onUpgrade: (db, oldVersion, newVersion) async {
+      if (oldVersion < 2) await _createConfigs(db);
     });
   }
+
+  static Future<void> _createConfigs(Database db) async {
+    await db.execute(
+        'CREATE TABLE configs (id INTEGER PRIMARY KEY, device TEXT NOT NULL, model TEXT NOT NULL, cells INTEGER NOT NULL, chemistry INTEGER NOT NULL, time INTEGER NOT NULL, kind TEXT NOT NULL, data TEXT NOT NULL)');
+    await db.execute(
+        "CREATE UNIQUE INDEX configs_initial ON configs(device) WHERE kind = 'initial'");
+  }
+
+  Future<void> saveConfig(String device, String model, int cells, int chemistry,
+      Map<int, int> values,
+      {bool beforeWrite = false}) async {
+    final db = _db;
+    if (db == null) {
+      throw StateError(
+          'Copia de siguranță nu poate fi salvată. Scrierea a fost oprită.');
+    }
+    if (values.length != 32 || values[31] != cells) {
+      throw StateError('Configurație incompletă pentru copia de siguranță.');
+    }
+    await db.transaction((tx) async {
+      final row = {
+        'device': device,
+        'model': model,
+        'cells': cells,
+        'chemistry': chemistry,
+        'time': DateTime.now().millisecondsSinceEpoch,
+        'kind': 'initial',
+        'data': jsonEncode(values.map((k, v) => MapEntry(k.toString(), v)))
+      };
+      await tx.insert('configs', row,
+          conflictAlgorithm: ConflictAlgorithm.ignore);
+      if (beforeWrite) {
+        await tx.insert('configs', {...row, 'kind': 'beforeWrite'});
+        await tx.rawDelete(
+            "DELETE FROM configs WHERE device = ? AND kind = 'beforeWrite' AND id NOT IN (SELECT id FROM configs WHERE device = ? AND kind = 'beforeWrite' ORDER BY id DESC LIMIT 20)",
+            [device, device]);
+      }
+    });
+  }
+
+  Future<List<ConfigSnapshot>> configs(String device) async =>
+      (await _db?.query('configs',
+                  where: 'device = ?',
+                  whereArgs: [device],
+                  orderBy: 'id DESC') ??
+              [])
+          .map(ConfigSnapshot.row)
+          .toList();
 
   Future<void> add(String device, BatterySample sample) async {
     final db = _db;

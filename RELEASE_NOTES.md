@@ -1,5 +1,7 @@
-Scanner QR pentru bateria dorită: Bateriile mele → Scanează QR-ul bateriei. Codul este citit local, se extrage adresa MAC și se caută exact acea baterie prin Bluetooth, apoi se conectează automat când este găsită.
+Butonul „Revizuiește modificările” rămâne fix deasupra barei Android, inclusiv pe ecrane mici. Back revine la pagina sau meniul anterior și nu mai închide aplicația de pe pagina principală.
 
-Acceptă MAC cu două puncte, cratime, fără separatori și adrese incluse în text, URL sau JSON. Nu deschide linkuri din QR și nu alege altă baterie dacă adresa nu este găsită. Sunt disponibile lanternă, introducere manuală a MAC-ului și reîncercare. Codurile ambigue sunt respinse. Camera se solicită numai când deschizi scannerul; imaginile nu sunt încărcate pe un server.
+Mod Service cu parolă locală aleasă la prima utilizare, schimbare parolă, blocare manuală, la trecerea în fundal și după 15 minute. Citirea parametrilor nu necesită deblocare; editarea și restaurarea sunt protejate.
 
-Include numele RONIC ENERGY, pictograma RONIC și raportul BMS din versiunea precedentă. Actualizare instalabilă peste aplicația existentă, cu păstrarea datelor locale.
+Configurația inițială și ultimele 20 de copii de dinaintea modificărilor sunt păstrate separat pentru fiecare baterie. Copia este obligatorie înainte de scriere. Copiile pot fi exportate JSON, iar restaurarea trece prin previzualizare, confirmare și recitirea valorilor din BMS. Configurația inițială reprezintă prima citire salvată pe telefon, nu o resetare garantată la valorile din fabrică.
+
+Actualizarea se instalează peste versiunile existente cu aceeași semnătură și păstrează datele locale. Scrierea pe bateria fizică rămâne de verificat; testele automate folosesc simulatorul BMS.

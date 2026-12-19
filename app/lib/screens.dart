@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'controller.dart';
@@ -8,6 +10,10 @@ import 'protocol.dart';
 import 'widgets.dart';
 import 'battery_qr.dart';
 import 'qr_scanner.dart';
+import 'service_page.dart';
+import 'config_snapshot.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 class DeviceSheet extends StatefulWidget {
   final BmsController c;
@@ -565,16 +571,142 @@ class _ParameterPageState extends State<ParameterPage> {
   final fields = <int, TextEditingController>{};
   bool acknowledged = false, saving = false;
   String error = '';
+  late final String batteryId;
+  ConfigSnapshot? restoring;
   BmsController get c => widget.c;
   bool get large => c.sample!.fet & 128 != 0;
   @override
   void initState() {
     super.initState();
+    batteryId = c.selected!.id;
     for (final p in parameters) {
       fields[p.id] = TextEditingController(
           text: p
               .decode(c.parameterValues[p.id]!, largeUnits: large)
               .toStringAsFixed(p.decimals));
+    }
+  }
+
+  Future<void> reload() async {
+    try {
+      if (c.selected?.id != batteryId) {
+        throw StateError(
+            'Bateria selectată s-a schimbat. Redeschide parametrii.');
+      }
+      await c.readParameters();
+      if (!mounted) return;
+      setState(() {
+        for (final p in parameters) {
+          fields[p.id]!.text = p
+              .decode(c.parameterValues[p.id]!, largeUnits: large)
+              .toStringAsFixed(p.decimals);
+        }
+        restoring = null;
+        acknowledged = false;
+        error = '';
+      });
+    } catch (e) {
+      if (mounted) setState(() => error = '$e');
+    }
+  }
+
+  Future<void> copies() async {
+    try {
+      final saved = await c.store.configs(batteryId);
+      if (!mounted) return;
+      final chosen = await showModalBottomSheet<ConfigSnapshot>(
+          context: context,
+          isScrollControlled: true,
+          builder: (context) => AnimatedBuilder(
+              animation: c,
+              builder: (context, _) => SafeArea(
+                  child: SizedBox(
+                      height: MediaQuery.sizeOf(context).height * .75,
+                      child: Column(children: [
+                        const Padding(
+                            padding: EdgeInsets.all(20),
+                            child: Text('Copii configurație',
+                                style: TextStyle(fontSize: 22))),
+                        const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 20),
+                            child: Text(
+                                'Configurația inițială este prima citire salvată pe acest telefon. Nu este o resetare garantată la valorile din fabrică. Restaurarea include parametrii editabili.')),
+                        TextButton.icon(
+                            icon: const Icon(Icons.ios_share),
+                            label: const Text('Exportă copiile'),
+                            onPressed: saved.isEmpty
+                                ? null
+                                : () async {
+                                    try {
+                                      final dir = await getTemporaryDirectory();
+                                      final file = File(
+                                          '${dir.path}/ronic_config_${DateTime.now().millisecondsSinceEpoch}.json');
+                                      await file.writeAsString(
+                                          const JsonEncoder.withIndent('  ')
+                                              .convert({
+                                            'schemaVersion': 1,
+                                            'application': 'RONIC ENERGY',
+                                            'snapshots': saved
+                                                .map((s) => s.toJson())
+                                                .toList()
+                                          }),
+                                          flush: true);
+                                      await Share.shareXFiles(
+                                          [XFile(file.path)],
+                                          text:
+                                              'Copii configurație RONIC ENERGY');
+                                    } catch (e) {
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                                SnackBar(content: Text('$e')));
+                                      }
+                                    }
+                                  }),
+                        if (!c.service.unlocked)
+                          const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: Text(
+                                  'Deblochează modul Service pentru restaurare.',
+                                  style: TextStyle(color: Colors.amber))),
+                        Expanded(
+                            child: saved.isEmpty
+                                ? const Center(
+                                    child: Text(
+                                        'Nu există încă o configurație salvată.'))
+                                : ListView(children: [
+                                    for (final snapshot in saved)
+                                      ListTile(
+                                          leading: Icon(
+                                              snapshot.kind == 'initial'
+                                                  ? Icons.flag_outlined
+                                                  : Icons.history),
+                                          title: Text(snapshot.kind == 'initial'
+                                              ? 'Configurație inițială'
+                                              : 'Înainte de modificare'),
+                                          subtitle: Text(
+                                              '${dateTime(snapshot.time)}\n${snapshot.model} · ${snapshot.cellCount} celule'),
+                                          trailing: const Icon(Icons.restore),
+                                          enabled:
+                                              c.service.unlocked && !saving,
+                                          onTap: () =>
+                                              Navigator.pop(context, snapshot)),
+                                  ])),
+                      ])))));
+      if (chosen == null || !mounted) return;
+      final values = c.restorationValues(chosen);
+      setState(() {
+        for (final p in parameters) {
+          fields[p.id]!.text = p
+              .decode(values[p.id]!, largeUnits: large)
+              .toStringAsFixed(p.decimals);
+        }
+        restoring = chosen;
+        acknowledged = false;
+        error = '';
+      });
+    } catch (e) {
+      if (mounted) setState(() => error = '$e');
     }
   }
 
@@ -589,6 +721,11 @@ class _ParameterPageState extends State<ParameterPage> {
   Future<void> save() async {
     setState(() => error = '');
     try {
+      c.service.requireUnlocked();
+      if (c.selected?.id != batteryId || c.parameterValues.length != 32) {
+        throw StateError(
+            'Recitește configurația curentă înainte de modificare.');
+      }
       final next = Map<int, int>.of(c.parameterValues), changes = <String>[];
       for (final p in parameters) {
         final number =
@@ -600,7 +737,8 @@ class _ParameterPageState extends State<ParameterPage> {
               '${p.label}: ${p.decode(c.parameterValues[p.id]!, largeUnits: large).toStringAsFixed(p.decimals)} → ${p.decode(next[p.id]!, largeUnits: large).toStringAsFixed(p.decimals)} ${p.unit}');
         }
       }
-      validateParameters(next, c.chemistry, c.sample!);
+      validateParameters(next, c.chemistry, c.sample!,
+          preservedValues: restoring?.values ?? c.parameterValues);
       if (changes.isEmpty) {
         setState(() => error = 'Nu există modificări de salvat.');
         return;
@@ -622,7 +760,7 @@ class _ParameterPageState extends State<ParameterPage> {
                   ]));
       if (accepted != true || !mounted) return;
       setState(() => saving = true);
-      await c.saveParameters(next);
+      await c.saveParameters(next, restoreFrom: restoring);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text(
@@ -644,68 +782,134 @@ class _ParameterPageState extends State<ParameterPage> {
             child: Scaffold(
                 appBar: AppBar(
                     title: const Text('Parametri BMS · V12'),
-                    automaticallyImplyLeading: !saving),
-                body: ListView(padding: const EdgeInsets.all(20), children: [
-                  const Notice(
-                      icon: Icons.info_outline,
-                      text:
-                          'Valorile sunt citite din BMS. Profilul ales limitează introducerea, dar pragurile trebuie să respecte specificația celulelor și a bateriei.',
-                      color: Colors.amber),
-                  const SizedBox(height: 12),
-                  Text(
-                      'Profil: ${chemistryName(c.chemistry)} · ${c.sample?.cellCount ?? 0} celule',
-                      style: const TextStyle(color: muted)),
-                  if (c.chemistry == Chemistry.unknown)
-                    const Padding(
-                        padding: EdgeInsets.only(top: 12),
-                        child: Text(
-                            'Selectează chimia bateriei din pagina Control pentru a permite modificări.',
-                            style: TextStyle(color: Colors.amber))),
-                  const SizedBox(height: 20),
-                  for (final p in parameters)
-                    Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: TextField(
-                            controller: fields[p.id],
-                            enabled: !saving &&
-                                c.fresh &&
-                                c.chemistry != Chemistry.unknown,
-                            keyboardType: const TextInputType.numberWithOptions(
-                                decimal: true, signed: true),
-                            decoration: InputDecoration(
-                                labelText: p.label, suffixText: p.unit))),
-                  CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: acknowledged,
-                      onChanged: saving
-                          ? null
-                          : (v) => setState(() => acknowledged = v ?? false),
-                      title: const Text(
-                          'Am verificat valorile în specificația bateriei.',
-                          style: TextStyle(fontSize: 13))),
-                  if (error.isNotEmpty)
-                    Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Notice(
-                            icon: Icons.warning_amber,
-                            text: error,
-                            color: Colors.orangeAccent)),
-                  FilledButton.icon(
-                      onPressed: saving ||
-                              !acknowledged ||
-                              !c.canControl ||
-                              c.chemistry == Chemistry.unknown
-                          ? null
-                          : save,
-                      icon: saving
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Icon(Icons.save_outlined),
-                      label: Text(saving
-                          ? 'Se scrie și se verifică…'
-                          : 'Revizuiește modificările')),
-                ])),
+                    automaticallyImplyLeading: !saving,
+                    actions: [
+                      IconButton(
+                          tooltip: 'Recitește configurația',
+                          onPressed: saving || !c.canControl ? null : reload,
+                          icon: const Icon(Icons.refresh)),
+                      IconButton(
+                          tooltip: 'Copii și restaurare',
+                          onPressed: saving ? null : copies,
+                          icon: const Icon(Icons.restore)),
+                    ]),
+                bottomNavigationBar: Material(
+                    color: surface,
+                    child: SafeArea(
+                        top: false,
+                        child: Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                            child: saveButton()))),
+                body: SafeArea(
+                    bottom: false,
+                    child:
+                        ListView(padding: const EdgeInsets.all(20), children: [
+                      ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(
+                              c.service.unlocked
+                                  ? Icons.lock_open
+                                  : Icons.lock_outline,
+                              color: mint),
+                          title: Text(c.service.unlocked
+                              ? 'Mod Service deblocat'
+                              : 'Mod citire · Service blocat'),
+                          trailing: TextButton(
+                              onPressed: saving
+                                  ? null
+                                  : () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute<void>(
+                                          builder: (_) =>
+                                              ServicePage(service: c.service))),
+                              child: Text(c.service.unlocked
+                                  ? 'Service'
+                                  : 'Deblochează'))),
+                      const Notice(
+                          icon: Icons.info_outline,
+                          text:
+                              'Valorile sunt citite din BMS. Profilul ales limitează introducerea, dar pragurile trebuie să respecte specificația celulelor și a bateriei.',
+                          color: Colors.amber),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                          onPressed: saving ? null : copies,
+                          icon: const Icon(Icons.restore),
+                          label: const Text('Copii și restaurare')),
+                      if (restoring != null)
+                        Notice(
+                            icon: Icons.restore,
+                            color: Colors.amber,
+                            text:
+                                'Copia din ${dateTime(restoring!.time)} este încărcată în formular. Revizuiește diferențele și confirmă pentru a o scrie în BMS.'),
+                      Text(
+                          'Profil: ${chemistryName(c.chemistry)} · ${c.sample?.cellCount ?? 0} celule',
+                          style: const TextStyle(color: muted)),
+                      if (c.chemistry == Chemistry.unknown)
+                        const Padding(
+                            padding: EdgeInsets.only(top: 12),
+                            child: Text(
+                                'Selectează chimia bateriei din pagina Control pentru a permite modificări.',
+                                style: TextStyle(color: Colors.amber))),
+                      const SizedBox(height: 20),
+                      for (final p in parameters)
+                        Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: TextField(
+                                controller: fields[p.id],
+                                enabled: !saving &&
+                                    c.service.unlocked &&
+                                    c.fresh &&
+                                    c.chemistry != Chemistry.unknown,
+                                onChanged: (_) {
+                                  if (restoring != null) {
+                                    setState(() => restoring = null);
+                                  }
+                                },
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                        decimal: true, signed: true),
+                                decoration: InputDecoration(
+                                    labelText: p.label, suffixText: p.unit))),
+                      CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: acknowledged,
+                          onChanged: saving || !c.service.unlocked
+                              ? null
+                              : (v) =>
+                                  setState(() => acknowledged = v ?? false),
+                          title: const Text(
+                              'Am verificat valorile în specificația bateriei.',
+                              style: TextStyle(fontSize: 13))),
+                      if (error.isNotEmpty)
+                        Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Notice(
+                                icon: Icons.warning_amber,
+                                text: error,
+                                color: Colors.orangeAccent)),
+                    ]))),
           ));
+  Widget saveButton() => SizedBox(
+      key: const Key('parameter-save-button'),
+      width: double.infinity,
+      child: FilledButton.icon(
+          onPressed: saving ||
+                  !c.service.unlocked ||
+                  c.parameterValues.length != 32 ||
+                  !acknowledged ||
+                  !c.canControl ||
+                  c.chemistry == Chemistry.unknown
+              ? null
+              : save,
+          icon: saving
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.save_outlined),
+          label: Text(saving
+              ? 'Se scrie și se verifică…'
+              : restoring != null
+                  ? 'Revizuiește restaurarea'
+                  : 'Revizuiește modificările')));
 }

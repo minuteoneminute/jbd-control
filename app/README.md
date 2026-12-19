@@ -1,11 +1,11 @@
-# JBD Control
+# RONIC ENERGY
 
 Aplicație Android independentă pentru BMS JBD, cu interfață în română. Proiectul nu conține cod sau firmware copiat din APK-ul XiaoXiangElectric. Inventarul APK-ului original se află separat în `../apk-inspection.json`.
 
 ## Utilizare
 
 1. Instalează APK-ul din [GitHub Releases](https://github.com/minuteoneminute/jbd-control/releases/latest) pe Android 6 sau mai nou. Are un identificator separat de Xiaoxiang și poate fi instalată alături de acesta.
-2. Închide conexiunea Bluetooth din Xiaoxiang. Deschide JBD Control, alege **Conectează bateria**, pornește scanarea și acordă permisiunea Bluetooth. Pe Android 6–11 scanarea necesită și permisiunea de localizare și, în funcție de telefon, localizarea activată.
+2. Închide conexiunea Bluetooth din Xiaoxiang. Deschide RONIC, alege **Conectează bateria**, pornește scanarea și acordă permisiunea Bluetooth. Pe Android 6–11 scanarea necesită și permisiunea de localizare și, în funcție de telefon, localizarea activată.
 3. Selectează bateria. Conexiunea este considerată validă numai după primirea și validarea informațiilor JBD și a listei de celule.
 4. **Baterie** afișează starea generală; **Celule** afișează tensiunile și balansarea; **Istoric** afișează grafice și evenimente; **Control** oferă MOS, configurare, preferințe și export.
 5. Modul demo nu comunică cu bateria. Datele sale sunt marcate și păstrate separat.
@@ -17,6 +17,8 @@ Aplicație Android independentă pentru BMS JBD, cu interfață în română. Pr
 - Parametrii prin `FA`, conform General Protocol V12. Citirea trebuie să întoarcă exact adresa, numărul de registre și numărul corect de celule. Nu se transformă automat registre vechi în registre V12.
 - Capacitate nominală, praguri de temperatură și revenire, tensiune baterie/celulă și revenire, supracurent și pornire balansare. Pentru scriere se selectează chimia din specificația bateriei și se revizuiesc modificările.
 - Parametrii se recitesc înainte de scriere pentru a detecta modificări externe. Ieșirea din modul de configurare se încearcă inclusiv la eroare. După scriere se recitesc valorile; o simplă confirmare a comenzii nu este raportată drept verificare completă.
+- Editarea și restaurarea parametrilor necesită o sesiune Service cu parolă locală aleasă la prima utilizare. Sesiunea expiră în 15 minute sau la trecerea în fundal. Verificatorul parolei este păstrat prin `flutter_secure_storage`; nu este inclus în rapoarte sau exporturi.
+- SQLite păstrează prima configurație V12 citită și ultimele 20 de configurații de dinaintea scrierilor, separat pentru fiecare baterie. Copia este obligatorie înainte de scriere. Restaurarea verifică identitatea și profilul bateriei, încarcă numai parametrii editabili în formular și necesită aceeași revizuire și recitire ca orice modificare. Prima citire nu certifică valorile din fabrică. Pragurile existente în afara limitelor generice ale profilului pot fi păstrate sau restaurate; introducerea unor praguri noi în afara profilului este respinsă.
 - Actualizarea mai multor parametri nu este atomică. Dacă se întrerupe legătura, unele valori pot fi deja modificate: reconectează și recitește configurația. Valorile vechi și cele solicitate sunt păstrate în jurnal.
 - Nu implementează actualizare firmware, recuperare parole, acces prin credențiale ascunse sau acces la distanță. Modulele cu autentificare obligatorie ori alt protocol vor necesita o integrare compatibilă, autorizată, înainte să poată fi utilizate.
 - Datele învechite sunt etichetate; comenzile sunt dezactivate dacă lipsesc citiri recente. Protecțiile hardware au prioritate față de cererile aplicației.

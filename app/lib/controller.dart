@@ -10,6 +10,8 @@ import 'parameters.dart';
 import 'protocol.dart';
 import 'storage.dart';
 import 'transport.dart';
+import 'service_access.dart';
+import 'config_snapshot.dart';
 
 class SavedBattery {
   final String id;
@@ -23,9 +25,13 @@ class SavedBattery {
 class BmsController extends ChangeNotifier {
   final HistoryStore store;
   BmsController(
-      {HistoryStore? store, BmsTransport Function()? demoTransportFactory})
+      {HistoryStore? store,
+      ServiceAccess? service,
+      BmsTransport Function()? demoTransportFactory})
       : store = store ?? HistoryStore(),
+        service = service ?? ServiceAccess(),
         _demoTransportFactory = demoTransportFactory ?? DemoTransport.new;
+  final ServiceAccess service;
   final BmsTransport Function() _demoTransportFactory;
   static const _platform = MethodChannel('ro.localbms/monitor');
   SharedPreferences? _prefs;
@@ -75,6 +81,7 @@ class BmsController extends ChangeNotifier {
   }
 
   Future<void> initialize() async {
+    service.addListener(_update);
     try {
       _prefs = await SharedPreferences.getInstance();
       final saved = jsonDecode(_prefs!.getString('batteries') ?? '[]') as List;
@@ -431,13 +438,62 @@ class BmsController extends ChangeNotifier {
               'Profilul V12 nu corespunde numărului de celule. Nu se permite scrierea.');
         }
         parameterValues = values;
+        await _captureInitialConfig();
         await _event('Citiți 32 de parametri prin protocolul V12.');
       });
-  Future<void> saveParameters(Map<int, int> next) => action((transport) async {
+  Future<void> _captureInitialConfig() async {
+    try {
+      await store.saveConfig(selected!.id, model, sample!.cellCount,
+          chemistry.index, parameterValues);
+    } catch (e) {
+      log('Copia inițială nu a putut fi salvată: $e');
+    }
+  }
+
+  void _checkSnapshot(ConfigSnapshot snapshot) {
+    if (snapshot.device != selected?.id ||
+        model.isEmpty ||
+        snapshot.model != model ||
+        snapshot.cellCount != sample?.cellCount ||
+        (snapshot.chemistry != 0 && snapshot.chemistry != chemistry.index) ||
+        snapshot.values.length != 32 ||
+        snapshot.values[31] != sample?.cellCount ||
+        ((snapshot.values[29] ?? 0) & 0x1000 != 0) !=
+            ((sample?.fet ?? 0) & 128 != 0)) {
+      throw StateError(
+          'Copia nu corespunde bateriei, modelului, chimiei sau unităților curente.');
+    }
+  }
+
+  Map<int, int> restorationValues(ConfigSnapshot snapshot) {
+    service.requireUnlocked();
+    _checkSnapshot(snapshot);
+    if (parameterValues.length != 32) {
+      throw StateError('Recitește configurația curentă înainte de restaurare.');
+    }
+    return {
+      ...parameterValues,
+      for (final p in parameters) p.id: snapshot.values[p.id]!
+    };
+  }
+
+  Future<void> saveParameters(Map<int, int> next,
+          {ConfigSnapshot? restoreFrom}) =>
+      action((transport) async {
+        service.requireUnlocked();
+        final generation = _generation;
+        if (restoreFrom != null) {
+          _checkSnapshot(restoreFrom);
+          if (parameters.any((p) => next[p.id] != restoreFrom.values[p.id])) {
+            throw StateError(
+                'Valorile de restaurat au fost modificate. Încarcă din nou copia.');
+          }
+        }
         if (parameterValues.length != 32) {
           throw StateError('Recitește configurația BMS înainte de modificare.');
         }
-        validateParameters(next, chemistry, sample!);
+        validateParameters(next, chemistry, sample!,
+            preservedValues: restoreFrom?.values ?? parameterValues);
         final beforeReply =
             await _read(transport, JbdProtocol.parameterRead(0, 32));
         final before = JbdProtocol.parameters(beforeReply, 0, 32);
@@ -452,6 +508,13 @@ class BmsController extends ChangeNotifier {
         final changed =
             parameters.where((p) => next[p.id] != before[p.id]).toList();
         if (changed.isEmpty) return;
+        await store.saveConfig(
+            selected!.id, model, sample!.cellCount, chemistry.index, before,
+            beforeWrite: true);
+        service.requireUnlocked();
+        if (generation != _generation) {
+          throw StateError('Conexiunea s-a schimbat înainte de scriere.');
+        }
         final audit = changed
             .map((p) => '${p.label}: ${before[p.id]} → ${next[p.id]} (raw)')
             .join('; ');
@@ -658,6 +721,7 @@ class BmsController extends ChangeNotifier {
               'Profil V12 diferit de numărul de celule.');
         }
         parameterValues = values;
+        await _captureInitialConfig();
       }
       reportCollection =
           'Citire finalizată; nu s-au trimis comenzi de scriere.';
@@ -748,6 +812,8 @@ class BmsController extends ChangeNotifier {
     _disposed = true;
     _timer?.cancel();
     _reconnect?.cancel();
+    service.removeListener(_update);
+    service.dispose();
     unawaited(_connection?.cancel());
     unawaited(_transport?.close());
     unawaited(_background(false));

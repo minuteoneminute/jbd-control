@@ -118,6 +118,30 @@ void main() {
         1000);
   });
   test(
+      'Existing BMS thresholds can be preserved or restored without allowing a new out-of-profile threshold',
+      () async {
+    final t = DemoTransport();
+    final s =
+        JbdProtocol.basic((await t.exchange(JbdProtocol.request(3))).data);
+    final values = JbdProtocol.parameters(
+        await t.exchange(JbdProtocol.parameterRead(0, 32)), 0, 32);
+    final original = {...values, 20: 3750, 16: (375 * s.cellCount)};
+    expect(() => validateParameters(original, Chemistry.lifepo4, s),
+        throwsArgumentError);
+    expect(
+        () => validateParameters({...original, 0: 11000}, Chemistry.lifepo4, s,
+            preservedValues: original),
+        returnsNormally);
+    expect(
+        () => validateParameters({...original, 20: 3800}, Chemistry.lifepo4, s,
+            preservedValues: original),
+        throwsArgumentError);
+    expect(
+        () => validateParameters(original, Chemistry.lifepo4, s,
+            preservedValues: Map.of(original)),
+        returnsNormally);
+  });
+  test(
       'CSV escapes user-supplied names and keeps sign and all cell measurements',
       () {
     final s = JbdProtocol.basic(FrameDecoder().add(hex(basic)).single.data);

@@ -22,6 +22,16 @@ Sunt acceptate MAC-uri cu două puncte, cratime sau 12 caractere hexazecimale, p
 
 Monitorizare baterie și celule, temperaturi, alarme, grafice, istoric local, CSV, comenzi MOS și parametri V12. Comenzile sunt confirmate prin recitire. Compatibilitatea exactă depinde de firmware-ul BMS și trebuie verificată pe bateria reală.
 
+## Mod Service și revenirea la configurație
+
+În **Control → Mod Service** alegi parola la prima utilizare. Citirea parametrilor rămâne disponibilă fără parolă; editarea și restaurarea necesită deblocare. Parola poate fi schimbată cu parola curentă. Sesiunea expiră după 15 minute și se blochează când aplicația trece în fundal. Parola este locală acestei aplicații și nu schimbă autentificarea Bluetooth a BMS-ului.
+
+La prima citire V12 se salvează **configurația inițială** a bateriei pe telefon. Înainte de fiecare scriere se salvează încă o copie; sunt păstrate configurația inițială și ultimele 20 de copii pentru fiecare baterie. Dacă salvarea copiei eșuează, scrierea este oprită. Ștergerea istoricului de măsurători păstrează copiile configurației.
+
+În **Parametri BMS → Copii și restaurare** alegi copia, revizuiești diferențele și confirmi scrierea. Sunt restaurați parametrii editabili, cu verificarea bateriei, modelului, numărului de celule și unităților, apoi recitire. Prima configurație salvată nu este garantat configurația din fabrică. Poți exporta copiile în JSON pentru păstrare în afara telefonului; dezinstalarea sau ștergerea datelor aplicației elimină copiile locale și parola.
+
+Butonul de revizuire rămâne fix deasupra barei Android. Butonul Back revine din paginile secundare și apoi prin meniurile vizitate, fără să închidă aplicația de pe pagina principală.
+
 ## Actualizări
 
 Aplicația verifică automat GitHub Releases, cel mult o dată la 8 ore. Poți verifica manual în **Control → Aplicație → Verifică acum**. Actualizarea se descarcă prin HTTPS, se verifică dimensiunea și SHA-256, apoi Android verifică identificatorul, versiunea și semnătura APK-ului. Instalarea cere confirmarea standard Android. Nu există token GitHub în aplicație și nu sunt încărcate datele bateriei.

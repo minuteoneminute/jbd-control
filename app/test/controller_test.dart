@@ -4,10 +4,37 @@ import 'package:jbd_companion/controller.dart';
 import 'package:jbd_companion/protocol.dart';
 import 'package:jbd_companion/storage.dart';
 import 'package:jbd_companion/transport.dart';
+import 'package:jbd_companion/config_snapshot.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class MemoryStore extends HistoryStore {
   final rows = <String, List<BatterySample>>{};
   final logs = <String, List<Map<String, Object?>>>{};
+  final snapshots = <ConfigSnapshot>[];
+  bool failBackup = false;
+  @override
+  Future<void> saveConfig(String device, String model, int cells, int chemistry,
+      Map<int, int> values,
+      {bool beforeWrite = false}) async {
+    if (failBackup) throw StateError('Backup storage unavailable');
+    void add(String kind) => snapshots.add(ConfigSnapshot(
+        id: snapshots.length + 1,
+        device: device,
+        model: model,
+        cellCount: cells,
+        chemistry: chemistry,
+        kind: kind,
+        time: DateTime.now(),
+        values: values));
+    if (!snapshots.any((s) => s.device == device && s.kind == 'initial')) {
+      add('initial');
+    }
+    if (beforeWrite) add('beforeWrite');
+  }
+
+  @override
+  Future<List<ConfigSnapshot>> configs(String device) async =>
+      snapshots.where((s) => s.device == device).toList().reversed.toList();
   @override
   Future<void> open() async {}
   @override
@@ -61,7 +88,10 @@ class FailingStore extends MemoryStore {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+  });
   test(
       'Storage failures remain visible even after successful Bluetooth polling',
       () async {
@@ -92,6 +122,7 @@ void main() {
       await c.setMos(true, false);
       expect(c.sample!.dischargingEnabled, false);
       await c.readParameters();
+      await c.service.authenticate('test-service-password');
       final next = {...c.parameterValues, 0: 11000};
       await c.saveParameters(next);
       expect(c.parameterValues[0], 11000);
@@ -152,6 +183,7 @@ void main() {
     try {
       await c.connect('demo', 'Demo', simulated: true);
       await c.readParameters();
+      await c.service.authenticate('test-service-password');
       final next = {...c.parameterValues, 0: 11000, 8: 3301};
       await expectLater(c.saveParameters(next), throwsStateError);
       expect(c.parameterValues, isEmpty);
@@ -173,6 +205,7 @@ void main() {
     try {
       await c.connect('demo', 'Demo', simulated: true);
       await c.readParameters();
+      await c.service.authenticate('test-service-password');
       final next = {...c.parameterValues, 0: 11000};
       await transport.exchange(JbdProtocol.request(0xfa,
           write: true, data: [0, 0, 1, ...JbdProtocol.bytes(12000)]));

@@ -4,9 +4,72 @@ import 'package:jbd_companion/controller.dart';
 import 'package:jbd_companion/main.dart';
 import 'package:jbd_companion/protocol.dart';
 import 'package:jbd_companion/transport.dart';
+import 'package:jbd_companion/screens.dart';
 import 'controller_test.dart' show MemoryStore;
 
 void main() {
+  testWidgets(
+      'Android back returns through tabs and nested routes without exiting',
+      (tester) async {
+    final c = BmsController(store: MemoryStore())..ready = true;
+    await tester.pumpWidget(JbdApp(controller: c));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Control').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Istoric').last);
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        3);
+    final navigator =
+        tester.state<NavigatorState>(find.byType(Navigator).first);
+    navigator.push(MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('Nested page'))));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Nested page'), findsNothing);
+    expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        3);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        0);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(HomePage), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    c.dispose();
+  });
+  testWidgets(
+      'Parameter save footer stays above Android navigation inset on small phone',
+      (tester) async {
+    tester.view.physicalSize = const Size(640, 1136);
+    tester.view.devicePixelRatio = 2;
+    tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+    tester.view.padding = const FakeViewPadding(bottom: 48);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewPadding);
+    addTearDown(tester.view.resetPadding);
+    final c = BmsController(store: MemoryStore());
+    await tester.runAsync(() async {
+      await c.connect('demo', 'Demo', simulated: true);
+      await c.readParameters();
+    });
+    await tester.pumpWidget(MaterialApp(home: ParameterPage(c: c)));
+    await tester.pumpAndSettle();
+    final rect = tester.getRect(find.byKey(const Key('parameter-save-button')));
+    expect(rect.bottom, lessThanOrEqualTo(568 - 24 - 16));
+    expect(rect.height, greaterThan(40));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    c.dispose();
+  });
   testWidgets('Dashboard and cell grid fit a small phone', (tester) async {
     tester.view.physicalSize = const Size(640, 1136);
     tester.view.devicePixelRatio = 2;

@@ -78,7 +78,8 @@ const parameters = [
 ];
 
 void validateParameters(
-    Map<int, int> values, Chemistry chemistry, BatterySample sample) {
+    Map<int, int> values, Chemistry chemistry, BatterySample sample,
+    {Map<int, int>? preservedValues}) {
   if (chemistry == Chemistry.unknown) {
     throw ArgumentError(
         'Selectează chimia bateriei din specificația producătorului.');
@@ -124,12 +125,16 @@ void validateParameters(
   }
   final maxMv = chemistry == Chemistry.lifepo4 ? 3650 : 4250;
   final minMv = chemistry == Chemistry.lifepo4 ? 2000 : 2500;
-  if (values[20]! > maxMv || values[22]! < minMv || values[26]! > values[20]!) {
+  bool outside(int id, bool invalid) =>
+      invalid && values[id] != preservedValues?[id];
+  if (outside(20, values[20]! > maxMv) ||
+      outside(22, values[22]! < minMv) ||
+      values[26]! > values[20]!) {
     throw ArgumentError(
         'Pragurile depășesc intervalul profilului selectat sau balansarea pornește peste supratensiune.');
   }
-  if (values[16]! > (maxMv * sample.cellCount / 10).round() ||
-      values[18]! < (minMv * sample.cellCount / 10).round()) {
+  if (outside(16, values[16]! > (maxMv * sample.cellCount / 10).round()) ||
+      outside(18, values[18]! < (minMv * sample.cellCount / 10).round())) {
     throw ArgumentError(
         'Pragurile bateriei nu corespund numărului de celule și profilului selectat.');
   }

@@ -12,6 +12,7 @@ import 'screens.dart';
 import 'widgets.dart';
 import 'updates.dart';
 import 'update_card.dart';
+import 'service_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -62,13 +63,40 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   late final BmsController c;
   late final AppUpdater updater;
   int tab = 0;
+  final tabHistory = <int>[0];
+  void selectTab(int value) {
+    if (value == tab) return;
+    setState(() {
+      tabHistory.add(value);
+      if (tabHistory.length > 20) tabHistory.removeAt(1);
+      tab = value;
+    });
+  }
+
+  void previousTab() {
+    if (tabHistory.length > 1) {
+      setState(() {
+        tabHistory.removeLast();
+        tab = tabHistory.last;
+      });
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) c.service.lock();
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     c = widget.controller ?? BmsController();
     updater = AppUpdater();
     updater.addListener(_versionChanged);
@@ -78,6 +106,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     if (widget.controller == null) c.dispose();
     updater.removeListener(_versionChanged);
     updater.dispose();
@@ -191,8 +220,19 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
       animation: Listenable.merge([c, updater]),
-      builder: (context, _) => Scaffold(
+      builder: (context, _) => PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) previousTab();
+          },
+          child: Scaffold(
             appBar: AppBar(
+                leading: tabHistory.length > 1
+                    ? IconButton(
+                        tooltip: 'Înapoi',
+                        onPressed: previousTab,
+                        icon: const Icon(Icons.arrow_back))
+                    : null,
                 titleSpacing: 22,
                 title: const Row(children: [
                   Icon(Icons.bolt_rounded, color: mint, size: 29),
@@ -280,7 +320,7 @@ class _HomePageState extends State<HomePage> {
                                     style: const TextStyle(
                                         color: mint, fontSize: 12))),
                             TextButton(
-                                onPressed: () => setState(() => tab = 3),
+                                onPressed: () => selectTab(3),
                                 child: const Text('Vezi')),
                           ])),
                     if (c.error.isNotEmpty)
@@ -307,7 +347,7 @@ class _HomePageState extends State<HomePage> {
                   ]),
             bottomNavigationBar: NavigationBar(
                 selectedIndex: tab,
-                onDestinationSelected: (value) => setState(() => tab = value),
+                onDestinationSelected: selectTab,
                 destinations: const [
                   NavigationDestination(
                       icon: Icon(Icons.space_dashboard_outlined),
@@ -320,7 +360,7 @@ class _HomePageState extends State<HomePage> {
                   NavigationDestination(
                       icon: Icon(Icons.tune_rounded), label: 'Control')
                 ]),
-          ));
+          )));
 
   Widget empty(
           {String title = 'Bateria ta, mai clar.',
@@ -656,6 +696,20 @@ class _HomePageState extends State<HomePage> {
               ])),
           const SizedBox(height: 22),
           section('Configurare BMS'),
+          Card(
+              child: ListTile(
+                  leading: Icon(
+                      c.service.unlocked ? Icons.lock_open : Icons.lock_outline,
+                      color: mint),
+                  title: const Text('Mod Service'),
+                  subtitle: Text(c.service.unlocked
+                      ? 'Deblocat · modificare și restaurare parametri'
+                      : 'Blocat · parametri disponibili pentru citire'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                          builder: (_) => ServicePage(service: c.service))))),
           Card(
               margin: const EdgeInsets.only(top: 12),
               child: Column(children: [
