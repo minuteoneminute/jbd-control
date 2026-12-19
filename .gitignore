@@ -13,3 +13,5 @@ JBD-Control-source-*.zip
 dist/
 *.pyc
 __pycache__/
+
+/VERIFICARE.md
