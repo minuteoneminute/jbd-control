@@ -26,6 +26,7 @@ class _DeviceSheetState extends State<DeviceSheet> {
   DateTime? targetScanStarted;
   bool joining = false;
   bool openingQr = false;
+  bool matchingQr = false;
   bool get locked => c.busy || c.connecting || joining;
   BmsController get c => widget.c;
   @override
@@ -34,7 +35,11 @@ class _DeviceSheetState extends State<DeviceSheet> {
     subscription = FlutterBluePlus.onScanResults.listen((r) {
       if (mounted) setState(() => results = r);
       final target = targetMac;
-      if (!mounted || target == null || locked || targetScanStarted == null) {
+      if (!mounted ||
+          target == null ||
+          joining ||
+          matchingQr ||
+          targetScanStarted == null) {
         return;
       }
       final match = r
@@ -46,7 +51,7 @@ class _DeviceSheetState extends State<DeviceSheet> {
         final saved = c.batteries
             .where((b) => normalizeBatteryMac(b.id) == target)
             .firstOrNull;
-        unawaited(connect(
+        unawaited(connectQrMatch(
             target,
             saved?.name ??
                 (match.advertisementData.advName.isEmpty
@@ -126,6 +131,26 @@ class _DeviceSheetState extends State<DeviceSheet> {
     if (!mounted) return;
     Navigator.pop(context);
     unawaited(c.connect(id, name, simulated: demo));
+  }
+
+  Future<void> connectQrMatch(String id, String name) async {
+    final scanStarted = targetScanStarted;
+    matchingQr = true;
+    try {
+      // A polling read on the currently connected battery may still be active.
+      // Keep the exact match instead of losing its one-time scan advertisement.
+      for (var i = 0; i < 100 && (c.busy || c.connecting); i++) {
+        if (!mounted || targetMac != id || targetScanStarted != scanStarted) {
+          return;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      if (mounted && targetMac == id && targetScanStarted == scanStarted) {
+        await connect(id, name);
+      }
+    } finally {
+      matchingQr = false;
+    }
   }
 
   Future<void> scanQr() async {
