@@ -1,0 +1,763 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math';
+import 'package:flutter/material.dart';
+import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'controller.dart';
+import 'parameters.dart';
+import 'storage.dart';
+import 'screens.dart';
+import 'widgets.dart';
+import 'updates.dart';
+import 'update_card.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  FlutterBluePlus.setLogLevel(LogLevel.none);
+  runApp(const JbdApp());
+}
+
+class JbdApp extends StatelessWidget {
+  final BmsController? controller;
+  const JbdApp({super.key, this.controller});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+      title: 'JBD Control',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: backgroundColor,
+        colorScheme: const ColorScheme.dark(
+            primary: mint,
+            secondary: mint,
+            surface: surface,
+            error: Color(0xffffa899)),
+        appBarTheme: const AppBarTheme(
+            backgroundColor: backgroundColor,
+            surfaceTintColor: Colors.transparent),
+        cardTheme: CardTheme(
+            color: surface,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22))),
+        navigationBarTheme: const NavigationBarThemeData(
+            backgroundColor: surface, indicatorColor: Color(0xff25473c)),
+        inputDecorationTheme: InputDecorationTheme(
+            filled: true,
+            fillColor: backgroundColor,
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none)),
+      ),
+      home: HomePage(controller: controller));
+}
+
+class HomePage extends StatefulWidget {
+  final BmsController? controller;
+  const HomePage({super.key, this.controller});
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  late final BmsController c;
+  late final AppUpdater updater;
+  int tab = 0;
+  @override
+  void initState() {
+    super.initState();
+    c = widget.controller ?? BmsController();
+    updater = AppUpdater();
+    updater.addListener(_versionChanged);
+    unawaited(updater.initialize());
+    if (!c.ready) unawaited(c.initialize());
+  }
+
+  @override
+  void dispose() {
+    if (widget.controller == null) c.dispose();
+    updater.removeListener(_versionChanged);
+    updater.dispose();
+    super.dispose();
+  }
+
+  void _versionChanged() {
+    c.applicationVersion = updater.installedName;
+  }
+
+  void message(String text) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    }
+  }
+
+  Future<void> run(Future<void> Function() operation, {String? success}) async {
+    try {
+      await operation();
+      if (success != null) message(success);
+    } catch (e) {
+      message('$e');
+    }
+  }
+
+  Future<bool> confirm(String title, String text,
+          {String action = 'Confirmă'}) async =>
+      await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+                  title: Text(title),
+                  content: SingleChildScrollView(child: Text(text)),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('Anulează')),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: Text(action))
+                  ])) ??
+      false;
+  Future<void> export({bool diagnostic = false}) => run(() async {
+        final id = c.selected?.id;
+        if (id == null) return;
+        final content = diagnostic
+            ? await c.report()
+            : samplesCsv(id, await c.store.samples(id, limit: 100000));
+        final dir = await getTemporaryDirectory();
+        final file = File(
+            '${dir.path}/jbd_${diagnostic ? 'diagnostic' : 'istoric'}_${DateTime.now().millisecondsSinceEpoch}.${diagnostic ? 'json' : 'csv'}');
+        await file.writeAsString(content, flush: true);
+        await Share.shareXFiles([XFile(file.path)],
+            text:
+                diagnostic ? 'Diagnostic JBD Control' : 'Istoric JBD Control');
+      });
+  void devices() => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: surface,
+      builder: (_) => DeviceSheet(c: c));
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+      animation: Listenable.merge([c, updater]),
+      builder: (context, _) => Scaffold(
+            appBar: AppBar(
+                titleSpacing: 22,
+                title: const Row(children: [
+                  Icon(Icons.bolt_rounded, color: mint, size: 29),
+                  SizedBox(width: 7),
+                  Expanded(
+                      child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text('JBD Control',
+                              style: TextStyle(fontWeight: FontWeight.w700))))
+                ]),
+                actions: [
+                  IconButton(
+                      tooltip: 'Bateriile mele',
+                      onPressed: c.ready ? devices : null,
+                      icon: const Icon(Icons.bluetooth_rounded)),
+                  const SizedBox(width: 12)
+                ]),
+            body: !c.ready
+                ? const Center(child: CircularProgressIndicator())
+                : Column(children: [
+                    Padding(
+                        padding: const EdgeInsets.fromLTRB(22, 4, 22, 12),
+                        child: InkWell(
+                            onTap: devices,
+                            child: Row(children: [
+                              Container(
+                                  width: 9,
+                                  height: 9,
+                                  decoration: BoxDecoration(
+                                      color: c.demo && c.connected
+                                          ? Colors.amber
+                                          : c.fresh
+                                              ? mint
+                                              : muted,
+                                      shape: BoxShape.circle)),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                  child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                    Text(
+                                        c.selected?.name ??
+                                            'Nicio baterie selectată',
+                                        style: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600)),
+                                    Text(c.state,
+                                        style: const TextStyle(
+                                            fontSize: 12, color: muted))
+                                  ])),
+                              if (c.connecting)
+                                const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2))
+                              else
+                                const Icon(Icons.expand_more_rounded,
+                                    color: muted)
+                            ]))),
+                    if (c.demo)
+                      const Padding(
+                          padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
+                          child: Notice(
+                              icon: Icons.science_outlined,
+                              text:
+                                  'MOD DEMO · Date simulate, fără conexiune la baterie.',
+                              color: Colors.amber)),
+                    if (c.storageError.isNotEmpty)
+                      Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                          child: Notice(
+                              icon: Icons.storage,
+                              text: c.storageError,
+                              color: Colors.orangeAccent)),
+                    if (updater.available)
+                      Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                          child: Row(children: [
+                            Expanded(
+                                child: Text(
+                                    'Actualizare ${updater.release!.name} disponibilă',
+                                    style: const TextStyle(
+                                        color: mint, fontSize: 12))),
+                            TextButton(
+                                onPressed: () => setState(() => tab = 3),
+                                child: const Text('Vezi')),
+                          ])),
+                    if (c.error.isNotEmpty)
+                      Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                          child: Notice(
+                              icon: Icons.info_outline,
+                              text: c.error,
+                              color: Colors.orangeAccent)),
+                    if (c.error.isNotEmpty && c.selected != null)
+                      Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                              onPressed: () => export(diagnostic: true),
+                              icon: const Icon(Icons.description_outlined),
+                              label: const Text('Exportă diagnosticul'))),
+                    Expanded(
+                        child: IndexedStack(index: tab, children: [
+                      overview(),
+                      cellPage(),
+                      HistoryPage(c: c, export: () => export()),
+                      settings()
+                    ])),
+                  ]),
+            bottomNavigationBar: NavigationBar(
+                selectedIndex: tab,
+                onDestinationSelected: (value) => setState(() => tab = value),
+                destinations: const [
+                  NavigationDestination(
+                      icon: Icon(Icons.space_dashboard_outlined),
+                      selectedIcon: Icon(Icons.space_dashboard),
+                      label: 'Baterie'),
+                  NavigationDestination(
+                      icon: Icon(Icons.grid_view_rounded), label: 'Celule'),
+                  NavigationDestination(
+                      icon: Icon(Icons.show_chart_rounded), label: 'Istoric'),
+                  NavigationDestination(
+                      icon: Icon(Icons.tune_rounded), label: 'Control')
+                ]),
+          ));
+
+  Widget empty(
+          {String title = 'Bateria ta, mai clar.',
+          String text =
+              'Conectează un BMS JBD prin Bluetooth pentru a vedea starea bateriei, celulele și alarmele.'}) =>
+      Center(
+          child: SingleChildScrollView(
+              padding: const EdgeInsets.all(28),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                    padding: const EdgeInsets.all(27),
+                    decoration: const BoxDecoration(
+                        color: surface, shape: BoxShape.circle),
+                    child: const Icon(Icons.battery_charging_full_rounded,
+                        color: mint, size: 64)),
+                const SizedBox(height: 25),
+                Text(title,
+                    style: const TextStyle(
+                        fontSize: 31,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -1),
+                    textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                Text(text,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: muted)),
+                const SizedBox(height: 28),
+                FilledButton.icon(
+                    onPressed: devices,
+                    icon: const Icon(Icons.bluetooth_searching),
+                    label: const Text('Conectează bateria')),
+                const SizedBox(height: 10),
+                TextButton(
+                    onPressed: c.connecting || c.busy
+                        ? null
+                        : () => run(() => c.connect(
+                            'demo', 'Baterie demonstrativă',
+                            simulated: true)),
+                    child: const Text('Explorează modul demo')),
+                const SizedBox(height: 14),
+                const Text('Local · Fără cont · Date pe telefon',
+                    style: TextStyle(fontSize: 12, color: muted)),
+              ])));
+
+  Widget overview() {
+    final s = c.sample;
+    if (s == null) return empty();
+    return RefreshIndicator(
+        onRefresh: c.poll,
+        child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            children: [
+              if (!c.fresh)
+                Notice(
+                    icon: Icons.history,
+                    text:
+                        'Ultima citire: ${dateTime(s.time)}. Valorile nu sunt în timp real.',
+                    color: Colors.amber),
+              Card(
+                  margin: const EdgeInsets.only(top: 12, bottom: 14),
+                  child: Padding(
+                      padding: const EdgeInsets.all(22),
+                      child: Column(children: [
+                        Row(children: [
+                          const Expanded(
+                              child: Text('ENERGIE DISPONIBILĂ',
+                                  style: TextStyle(
+                                      color: muted,
+                                      fontSize: 11,
+                                      letterSpacing: 1.6))),
+                          Icon(
+                              s.current > .1
+                                  ? Icons.south_west
+                                  : s.current < -.1
+                                      ? Icons.north_east
+                                      : Icons.pause,
+                              color: mint,
+                              size: 17),
+                          const SizedBox(width: 4),
+                          Text(
+                              s.current > .1
+                                  ? 'Încărcare'
+                                  : s.current < -.1
+                                      ? 'Consum'
+                                      : 'Repaus',
+                              style: const TextStyle(fontSize: 12))
+                        ]),
+                        const SizedBox(height: 20),
+                        SizedBox(
+                            width: 190,
+                            height: 190,
+                            child: CustomPaint(
+                                painter: SocPainter(s.soc / 100),
+                                child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text('${s.soc}%',
+                                          style: const TextStyle(
+                                              fontSize: 52,
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: -2)),
+                                      Text(
+                                          '${s.remaining.toStringAsFixed(1)} / ${s.capacity.toStringAsFixed(1)} Ah',
+                                          style: const TextStyle(
+                                              color: muted, fontSize: 13))
+                                    ]))),
+                        const SizedBox(height: 15),
+                        Text(estimate(s),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: muted, fontSize: 12)),
+                      ]))),
+              LayoutBuilder(
+                  builder: (context, box) =>
+                      Wrap(spacing: 10, runSpacing: 10, children: [
+                        metric('Tensiune', s.voltage.toStringAsFixed(2), 'V',
+                            Icons.electric_bolt, (box.maxWidth - 10) / 2),
+                        metric('Curent', s.current.toStringAsFixed(2), 'A',
+                            Icons.swap_vert_rounded, (box.maxWidth - 10) / 2),
+                        metric('Putere', s.power.abs().toStringAsFixed(0), 'W',
+                            Icons.speed_rounded, (box.maxWidth - 10) / 2),
+                        metric(
+                            'Temperatură maximă',
+                            s.temperatures.isEmpty
+                                ? '—'
+                                : s.temperatures.reduce(max).toStringAsFixed(1),
+                            '°C',
+                            Icons.thermostat_rounded,
+                            (box.maxWidth - 10) / 2)
+                      ])),
+              const SizedBox(height: 22),
+              section('Stare și protecții'),
+              Card(
+                  margin: const EdgeInsets.only(top: 10),
+                  child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(children: [
+                        Row(children: [
+                          Expanded(
+                              child:
+                                  status('MOS încărcare', s.chargingEnabled)),
+                          Expanded(
+                              child: status(
+                                  'MOS descărcare', s.dischargingEnabled))
+                        ]),
+                        const Divider(height: 30, color: Color(0xff2b3b40)),
+                        Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                  s.alarms.isEmpty
+                                      ? Icons.check_circle_outline
+                                      : Icons.warning_amber_rounded,
+                                  color: s.alarms.isEmpty
+                                      ? mint
+                                      : Colors.orangeAccent,
+                                  size: 20),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                  child: Text(
+                                      s.alarms.isEmpty
+                                          ? 'Nicio protecție activă raportată de BMS'
+                                          : s.alarms.join('\n'),
+                                      style: const TextStyle(fontSize: 13)))
+                            ]),
+                      ]))),
+              const SizedBox(height: 14),
+              detail('Cicluri', '${s.cycles}'),
+              detail('Configurație', '${s.cellCount} celule în serie'),
+              detail('Firmware', s.firmware),
+              detail('Citire', dateTime(s.time)),
+            ]));
+  }
+
+  Widget cellPage() {
+    final s = c.sample;
+    if (s == null || s.cells.isEmpty) {
+      return empty(
+          title: 'Fiecare celulă contează.',
+          text:
+              'După conectare, aici apar tensiunile individuale și balansarea raportată de BMS.');
+    }
+    final lo = s.cells.reduce(min), hi = s.cells.reduce(max);
+    return ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        children: [
+          section('${s.cellCount} celule',
+              trailing:
+                  '${((hi - lo) * 1000).toStringAsFixed(0)} mV diferență'),
+          const SizedBox(height: 7),
+          Text(
+              'Min ${lo.toStringAsFixed(3)} V  ·  Max ${hi.toStringAsFixed(3)} V',
+              style: const TextStyle(color: muted)),
+          if (!c.fresh)
+            const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Notice(
+                    icon: Icons.history,
+                    text: 'Ultimele valori salvate. BMS nu este actualizat.',
+                    color: Colors.amber)),
+          const SizedBox(height: 18),
+          LayoutBuilder(builder: (context, box) {
+            final count = box.maxWidth > 600 ? 4 : 2;
+            final width = (box.maxWidth - (count - 1) * 10) / count;
+            return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: List.generate(s.cells.length, (i) {
+                  final value = s.cells[i],
+                      balancing = s.balance & (1 << i) != 0;
+                  return SizedBox(
+                      width: width,
+                      child: Card(
+                          margin: EdgeInsets.zero,
+                          child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(children: [
+                                      Expanded(
+                                          child: Text(
+                                              'CELULA ${(i + 1).toString().padLeft(2, '0')}',
+                                              style: const TextStyle(
+                                                  fontSize: 10,
+                                                  color: muted,
+                                                  letterSpacing: 1))),
+                                      if (balancing)
+                                        const Icon(Icons.balance_rounded,
+                                            color: mint, size: 16)
+                                    ]),
+                                    const SizedBox(height: 12),
+                                    FittedBox(
+                                        child: Text(
+                                            '${value.toStringAsFixed(3)} V',
+                                            style: const TextStyle(
+                                                fontSize: 25,
+                                                fontWeight: FontWeight.w600))),
+                                    const SizedBox(height: 12),
+                                    ClipRRect(
+                                        borderRadius: BorderRadius.circular(4),
+                                        child: LinearProgressIndicator(
+                                            value: hi == lo
+                                                ? .5
+                                                : .15 +
+                                                    .85 *
+                                                        ((value - lo) /
+                                                            (hi - lo)),
+                                            minHeight: 4,
+                                            backgroundColor:
+                                                const Color(0xff293a40),
+                                            color: value == lo
+                                                ? const Color(0xffe6c47b)
+                                                : mint)),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                        balancing
+                                            ? 'Balansare activă'
+                                            : value == lo
+                                                ? 'Minim'
+                                                : value == hi
+                                                    ? 'Maxim'
+                                                    : ' ',
+                                        style: const TextStyle(
+                                            color: muted, fontSize: 11)),
+                                  ]))));
+                }));
+          }),
+          const SizedBox(height: 12),
+          const Text(
+              'Barele compară celulele între ele; nu reprezintă procentul de încărcare.',
+              style: TextStyle(color: muted, fontSize: 12)),
+          const SizedBox(height: 22),
+          section('Senzori de temperatură'),
+          for (var i = 0; i < s.temperatures.length; i++)
+            detail('Senzor ${i + 1}',
+                '${s.temperatures[i].toStringAsFixed(1)} °C'),
+          if (s.temperatures.isEmpty)
+            const Text('BMS nu raportează senzori de temperatură.',
+                style: TextStyle(color: muted)),
+        ]);
+  }
+
+  Future<void> toggleMos(bool charge, bool discharge) async {
+    final s = c.sample;
+    if (s == null) return;
+    if (await confirm(
+        'Modifică starea MOS',
+        'Încărcare: ${s.chargingEnabled ? 'activă' : 'oprită'} → ${charge ? 'permisă' : 'oprită'}\n'
+            'Descărcare: ${s.dischargingEnabled ? 'activă' : 'oprită'} → ${discharge ? 'permisă' : 'oprită'}\n\n'
+            '${!discharge ? 'Oprirea descărcării poate întrerupe alimentarea echipamentelor conectate.\n\n' : ''}'
+            'BMS păstrează controlul protecțiilor. Starea va fi recitită după comandă.')) {
+      await run(() => c.setMos(charge, discharge),
+          success: 'Starea MOS a fost confirmată de BMS.');
+    }
+  }
+
+  Widget settings() {
+    final s = c.sample;
+    return ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 25),
+        children: [
+          section('Controlul bateriei'),
+          const SizedBox(height: 8),
+          const Text(
+              'Comenzile sunt disponibile doar cu o citire recentă. „Activ” reprezintă starea MOS raportată de BMS.',
+              style: TextStyle(color: muted, fontSize: 12)),
+          const SizedBox(height: 12),
+          Card(
+              margin: EdgeInsets.zero,
+              child: Column(children: [
+                SwitchListTile(
+                    title: const Text('Încărcare'),
+                    subtitle: Text(s == null
+                        ? 'Necunoscută'
+                        : s.chargingEnabled
+                            ? 'MOS activ'
+                            : 'MOS oprit'),
+                    value: s?.chargingEnabled ?? false,
+                    onChanged: c.canControl
+                        ? (v) => toggleMos(v, s!.dischargingEnabled)
+                        : null),
+                SwitchListTile(
+                    title: const Text('Descărcare'),
+                    subtitle: Text(s == null
+                        ? 'Necunoscută'
+                        : s.dischargingEnabled
+                            ? 'MOS activ'
+                            : 'MOS oprit'),
+                    value: s?.dischargingEnabled ?? false,
+                    onChanged: c.canControl
+                        ? (v) => toggleMos(s!.chargingEnabled, v)
+                        : null)
+              ])),
+          const SizedBox(height: 22),
+          section('Configurare BMS'),
+          Card(
+              margin: const EdgeInsets.only(top: 12),
+              child: Column(children: [
+                ListTile(
+                    leading: const Icon(Icons.memory_rounded, color: mint),
+                    title: const Text('Model'),
+                    subtitle: Text(c.model.isEmpty
+                        ? 'Va fi citit la conectare'
+                        : c.model)),
+                ListTile(
+                    leading: const Icon(Icons.battery_std_rounded, color: mint),
+                    title: const Text('Chimia bateriei'),
+                    subtitle: Text(chemistryName(c.chemistry)),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: c.selected == null
+                        ? null
+                        : () async {
+                            final value = await showDialog<Chemistry>(
+                                context: context,
+                                builder: (context) => SimpleDialog(
+                                    title: const Text(
+                                        'Chimia din specificația bateriei'),
+                                    children: Chemistry.values
+                                        .map((v) => SimpleDialogOption(
+                                            onPressed: () =>
+                                                Navigator.pop(context, v),
+                                            child: Padding(
+                                                padding:
+                                                    const EdgeInsets.all(8),
+                                                child: Text(chemistryName(v)))))
+                                        .toList()));
+                            if (value != null) await c.setChemistry(value);
+                          }),
+                ListTile(
+                    leading: const Icon(Icons.tune_rounded, color: mint),
+                    title: const Text('Parametri și protecții V12'),
+                    subtitle: const Text(
+                        'Citire, modificări și verificare după salvare'),
+                    trailing: const Icon(Icons.chevron_right),
+                    enabled: c.canControl,
+                    onTap: () => run(() async {
+                          await c.readParameters();
+                          if (mounted) {
+                            await Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(
+                                    builder: (_) => ParameterPage(c: c)));
+                          }
+                        })),
+              ])),
+          const SizedBox(height: 22),
+          section('Aplicație'),
+          UpdateCard(updater: updater),
+          Card(
+              margin: const EdgeInsets.only(top: 12),
+              child: Column(children: [
+                ListTile(
+                    title: const Text('Interval de citire'),
+                    subtitle: const Text(
+                        'Istoricul se salvează la minimum 10 secunde'),
+                    trailing: DropdownButton<int>(
+                        value: c.interval,
+                        underline: const SizedBox(),
+                        items: [2, 3, 5, 10, 30]
+                            .map((v) =>
+                                DropdownMenuItem(value: v, child: Text('$v s')))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) {
+                            unawaited(c.preferences(pollInterval: v));
+                          }
+                        })),
+                SwitchListTile(
+                    title: const Text('Reconectare automată'),
+                    subtitle:
+                        const Text('După pierderea unei conexiuni active'),
+                    value: c.autoReconnect,
+                    onChanged: (v) => run(() => c.preferences(reconnect: v))),
+                SwitchListTile(
+                    title: const Text('Monitorizare în fundal'),
+                    subtitle: const Text(
+                        'Notificare persistentă în timpul conexiunii. Oprirea forțată închide monitorizarea.'),
+                    value: c.background,
+                    onChanged: (v) =>
+                        run(() => c.preferences(keepBackground: v))),
+                ListTile(
+                    leading: const Icon(Icons.edit_outlined),
+                    title: const Text('Redenumește bateria'),
+                    enabled: c.selected != null,
+                    onTap: () async {
+                      final input =
+                          TextEditingController(text: c.selected?.name);
+                      final value = await showDialog<String>(
+                          context: context,
+                          builder: (context) => AlertDialog(
+                                  title: const Text('Numele bateriei'),
+                                  content: TextField(
+                                      controller: input,
+                                      maxLength: 48,
+                                      autofocus: true),
+                                  actions: [
+                                    TextButton(
+                                        onPressed: () => Navigator.pop(context),
+                                        child: const Text('Anulează')),
+                                    FilledButton(
+                                        onPressed: () =>
+                                            Navigator.pop(context, input.text),
+                                        child: const Text('Salvează'))
+                                  ]));
+                      if (value != null) await c.rename(value);
+                    }),
+              ])),
+          const SizedBox(height: 22),
+          section('Datele tale'),
+          Card(
+              margin: const EdgeInsets.only(top: 12),
+              child: Column(children: [
+                ListTile(
+                    leading: const Icon(Icons.ios_share_rounded),
+                    title: const Text('Exportă istoricul CSV'),
+                    subtitle: const Text('Măsurători, celule și temperaturi'),
+                    enabled: c.selected != null,
+                    onTap: () => export()),
+                ListTile(
+                    leading: const Icon(Icons.description_outlined),
+                    title: const Text('Exportă diagnosticul'),
+                    subtitle: const Text(
+                        'Model, servicii Bluetooth, setări și jurnal'),
+                    enabled: c.selected != null,
+                    onTap: () => export(diagnostic: true)),
+                ListTile(
+                    leading: const Icon(Icons.delete_outline),
+                    title: const Text('Șterge istoricul acestei baterii'),
+                    enabled: c.selected != null,
+                    onTap: () async {
+                      if (await confirm('Șterge istoricul?',
+                          'Măsurătorile și jurnalul pentru ${c.selected!.name} vor fi șterse de pe telefon.',
+                          action: 'Șterge')) await run(c.clearHistory);
+                    }),
+              ])),
+          const SizedBox(height: 18),
+          Text(
+              'JBD Control ${updater.installedName}\nDate locale, fără cont sau telemetrie. Internetul este folosit pentru actualizări GitHub. Istoricul este păstrat până la 30 de zile, în limita a 100.000 de citiri pentru toate bateriile. Compatibilitatea depinde de modulul și firmware-ul JBD.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: muted, fontSize: 11)),
+          TextButton(
+              onPressed: () => showLicensePage(
+                  context: context,
+                  applicationName: 'JBD Control',
+                  applicationVersion: updater.installedName),
+              child: const Text('Licențe componente')),
+        ]);
+  }
+}

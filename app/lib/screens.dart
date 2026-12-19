@@ -1,0 +1,556 @@
+import 'dart:async';
+import 'dart:math';
+import 'package:flutter/material.dart';
+import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'controller.dart';
+import 'parameters.dart';
+import 'protocol.dart';
+import 'widgets.dart';
+
+class DeviceSheet extends StatefulWidget {
+  final BmsController c;
+  const DeviceSheet({super.key, required this.c});
+  @override
+  State<DeviceSheet> createState() => _DeviceSheetState();
+}
+
+class _DeviceSheetState extends State<DeviceSheet> {
+  bool scanning = false;
+  String error = '';
+  List<ScanResult> results = [];
+  StreamSubscription<List<ScanResult>>? subscription;
+  StreamSubscription<bool>? scanState;
+  BmsController get c => widget.c;
+  @override
+  void initState() {
+    super.initState();
+    subscription = FlutterBluePlus.onScanResults.listen((r) {
+      if (mounted) setState(() => results = r);
+    }, onError: (Object e) {
+      if (mounted) setState(() => error = 'Eroare la scanarea Bluetooth: $e');
+    });
+    scanState = FlutterBluePlus.isScanning.listen((v) {
+      if (mounted) setState(() => scanning = v);
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(subscription?.cancel());
+    unawaited(scanState?.cancel());
+    unawaited(FlutterBluePlus.stopScan());
+    super.dispose();
+  }
+
+  Future<void> scan() async {
+    setState(() => error = '');
+    try {
+      if (!await FlutterBluePlus.isSupported) {
+        throw StateError('Dispozitivul nu are Bluetooth LE.');
+      }
+      if (await FlutterBluePlus.adapterState.first !=
+          BluetoothAdapterState.on) {
+        await FlutterBluePlus.turnOn();
+      }
+      await FlutterBluePlus.startScan(
+          timeout: const Duration(seconds: 12), androidUsesFineLocation: false);
+    } catch (e) {
+      if (mounted) {
+        setState(() => error =
+            'Scanarea nu a pornit. Verifică Bluetooth și permisiunea Dispozitive din apropiere. $e');
+      }
+    }
+  }
+
+  void connect(String id, String name, {bool demo = false}) {
+    Navigator.pop(context);
+    unawaited(c.connect(id, name, simulated: demo));
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+      child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * .82,
+          child: AnimatedBuilder(
+              animation: c,
+              builder: (context, _) => Column(children: [
+                    Container(
+                        margin: const EdgeInsets.only(top: 12, bottom: 16),
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                            color: muted,
+                            borderRadius: BorderRadius.circular(4))),
+                    Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 22),
+                        child: Row(children: [
+                          const Expanded(
+                              child: Text('Bateriile mele',
+                                  style: TextStyle(
+                                      fontSize: 24,
+                                      fontWeight: FontWeight.w600))),
+                          IconButton(
+                              onPressed: () => Navigator.pop(context),
+                              icon: const Icon(Icons.close))
+                        ])),
+                    if (c.connected || c.connecting)
+                      Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 22),
+                          child: OutlinedButton.icon(
+                              onPressed: () => c.disconnect(),
+                              icon: const Icon(Icons.bluetooth_disabled),
+                              label: Text(c.connecting
+                                  ? 'Anulează conectarea'
+                                  : 'Deconectează ${c.selected?.name ?? ''}'))),
+                    Expanded(
+                        child: ListView(
+                            padding: const EdgeInsets.all(20),
+                            children: [
+                          for (final b in c.batteries)
+                            Card(
+                                child: ListTile(
+                                    leading: const Icon(Icons.battery_std,
+                                        color: mint),
+                                    title: Text(b.name),
+                                    subtitle: Text(b.id),
+                                    onTap: c.busy || c.connecting
+                                        ? null
+                                        : () => connect(b.id, b.name),
+                                    trailing: PopupMenuButton<String>(
+                                        enabled: !c.busy && !c.connecting,
+                                        onSelected: (v) async {
+                                          if (v == 'history') {
+                                            await c.selectSaved(b);
+                                            if (context.mounted) {
+                                              Navigator.pop(context);
+                                            }
+                                          } else if (v == 'forget') {
+                                            await c.forget(b);
+                                          }
+                                        },
+                                        itemBuilder: (_) => [
+                                              const PopupMenuItem(
+                                                  value: 'history',
+                                                  child: Text(
+                                                      'Vezi istoricul local')),
+                                              const PopupMenuItem(
+                                                  value: 'forget',
+                                                  child:
+                                                      Text('Elimină din listă'))
+                                            ]))),
+                          const SizedBox(height: 12),
+                          FilledButton.icon(
+                              onPressed: c.connecting || c.busy
+                                  ? null
+                                  : scanning
+                                      ? () => FlutterBluePlus.stopScan()
+                                      : scan,
+                              icon: Icon(scanning
+                                  ? Icons.stop_rounded
+                                  : Icons.bluetooth_searching),
+                              label: Text(scanning
+                                  ? 'Oprește scanarea'
+                                  : 'Caută baterii prin Bluetooth')),
+                          if (scanning)
+                            const Padding(
+                                padding: EdgeInsets.all(16),
+                                child: LinearProgressIndicator()),
+                          if (error.isNotEmpty)
+                            Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: Notice(
+                                    icon: Icons.info_outline,
+                                    text: error,
+                                    color: Colors.orangeAccent)),
+                          const SizedBox(height: 12),
+                          const Text(
+                              'Închide conexiunea din Xiaoxiang înainte de conectare. Lista poate include și alte dispozitive Bluetooth.',
+                              style: TextStyle(color: muted, fontSize: 12)),
+                          const SizedBox(height: 14),
+                          for (final r in results.where((r) => !c.batteries
+                              .any((b) => b.id == r.device.remoteId.str)))
+                            ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: const Icon(Icons.bluetooth),
+                                title: Text(r.advertisementData.advName.isEmpty
+                                    ? r.device.platformName.isEmpty
+                                        ? 'Dispozitiv fără nume'
+                                        : r.device.platformName
+                                    : r.advertisementData.advName),
+                                subtitle: Text(
+                                    '${r.device.remoteId.str} · ${r.rssi} dBm'),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: c.connecting || c.busy
+                                    ? null
+                                    : () => connect(
+                                        r.device.remoteId.str,
+                                        r.advertisementData.advName.isEmpty
+                                            ? 'Baterie ${r.device.remoteId.str.substring(max(0, r.device.remoteId.str.length - 5))}'
+                                            : r.advertisementData.advName)),
+                          if (!scanning && results.isEmpty)
+                            const Padding(
+                                padding: EdgeInsets.all(18),
+                                child: Text('Pornește scanarea lângă baterie.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(color: muted))),
+                          const Divider(),
+                          TextButton.icon(
+                              onPressed: c.busy || c.connecting
+                                  ? null
+                                  : () => connect(
+                                      'demo', 'Baterie demonstrativă',
+                                      demo: true),
+                              icon: const Icon(Icons.science_outlined),
+                              label: const Text('Explorează modul demo')),
+                        ])),
+                  ]))));
+}
+
+class HistoryPage extends StatefulWidget {
+  final BmsController c;
+  final VoidCallback export;
+  const HistoryPage({super.key, required this.c, required this.export});
+  @override
+  State<HistoryPage> createState() => _HistoryPageState();
+}
+
+class _HistoryPageState extends State<HistoryPage> {
+  int metricIndex = 0, hours = 24;
+  List<BatterySample>? loaded;
+  String? loadedDevice;
+  int loadedRevision = -1;
+  bool loading = false;
+  Future<void> load() async {
+    final id = widget.c.selected?.id;
+    final revision = widget.c.historyRevision;
+    if (id == null) return;
+    setState(() => loading = true);
+    try {
+      final values = await widget.c.store.samples(id, limit: 100000);
+      if (mounted &&
+          widget.c.selected?.id == id &&
+          widget.c.historyRevision == revision) {
+        setState(() {
+          loaded = values;
+          loadedDevice = id;
+          loadedRevision = revision;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Istoricul nu s-a putut încărca: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.c;
+    final cutoff = DateTime.now().subtract(Duration(hours: hours));
+    final all = <int, BatterySample>{
+      for (final s in <BatterySample>[
+        ...(loadedDevice == c.selected?.id &&
+                loadedRevision == c.historyRevision
+            ? loaded ?? <BatterySample>[]
+            : <BatterySample>[]),
+        ...c.history
+      ])
+        s.time.millisecondsSinceEpoch: s
+    }.values.toList()
+      ..sort((a, b) => a.time.compareTo(b.time));
+    final data = all.where((s) => s.time.isAfter(cutoff)).toList();
+    final units = ['V', 'A', 'W', 'mV'];
+    double value(BatterySample s) => switch (metricIndex) {
+          0 => s.voltage,
+          1 => s.current,
+          2 => s.power,
+          _ => s.cells.isEmpty
+              ? 0
+              : (s.cells.reduce(max) - s.cells.reduce(min)) * 1000,
+        };
+    return ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 25),
+        children: [
+          section('Istoricul bateriei', trailing: '${data.length} citiri'),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, children: [
+            for (final h in [1, 24, 168, 720])
+              ChoiceChip(
+                  label: Text(h == 1
+                      ? '1 oră'
+                      : h == 24
+                          ? '24 ore'
+                          : h == 168
+                              ? '7 zile'
+                              : '30 zile'),
+                  selected: hours == h,
+                  onSelected: (_) {
+                    setState(() => hours = h);
+                    unawaited(load());
+                  })
+          ]),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<int>(
+              value: metricIndex,
+              items: ['Tensiune', 'Curent', 'Putere', 'Diferență celule']
+                  .asMap()
+                  .entries
+                  .map((e) => DropdownMenuItem(
+                      value: e.key,
+                      child: Text('${e.value} (${units[e.key]})')))
+                  .toList(),
+              onChanged: (v) => setState(() => metricIndex = v ?? 0)),
+          Card(
+              margin: const EdgeInsets.only(top: 16, bottom: 12),
+              child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: data.isEmpty
+                      ? const SizedBox(
+                          height: 200,
+                          child: Center(
+                              child: Text(
+                                  'Încă nu există citiri în intervalul ales.\nIstoricul începe după conectare.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: muted))))
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                              Text(
+                                  '${value(data.last).toStringAsFixed(2)} ${units[metricIndex]}',
+                                  style: const TextStyle(
+                                      fontSize: 32,
+                                      fontWeight: FontWeight.w600)),
+                              const Text('Ultima valoare din interval',
+                                  style: TextStyle(color: muted, fontSize: 12)),
+                              const SizedBox(height: 20),
+                              SizedBox(
+                                  height: 170,
+                                  width: double.infinity,
+                                  child: CustomPaint(
+                                      painter: TrendPainter(data, value))),
+                              const SizedBox(height: 10),
+                              Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(dateTime(data.first.time),
+                                        style: const TextStyle(
+                                            color: muted, fontSize: 10)),
+                                    Text(dateTime(data.last.time),
+                                        style: const TextStyle(
+                                            color: muted, fontSize: 10))
+                                  ]),
+                              const SizedBox(height: 12),
+                              Text(
+                                  'Min ${data.map(value).reduce(min).toStringAsFixed(2)} · Max ${data.map(value).reduce(max).toStringAsFixed(2)} ${units[metricIndex]}',
+                                  style: const TextStyle(
+                                      color: muted, fontSize: 12)),
+                            ]))),
+          Row(children: [
+            Expanded(
+                child: OutlinedButton.icon(
+                    onPressed: c.selected == null || loading ? null : load,
+                    icon: const Icon(Icons.refresh),
+                    label:
+                        Text(loading ? 'Se încarcă…' : 'Încarcă istoricul'))),
+            const SizedBox(width: 10),
+            IconButton(
+                tooltip: 'Exportă CSV',
+                onPressed: c.selected == null ? null : widget.export,
+                icon: const Icon(Icons.ios_share))
+          ]),
+          const SizedBox(height: 10),
+          const Text(
+              'Se înregistrează cât timp aplicația comunică cu bateria. Întreruperile nu sunt completate cu date inventate.',
+              style: TextStyle(color: muted, fontSize: 12)),
+          const SizedBox(height: 22),
+          section('Jurnal de evenimente'),
+          const SizedBox(height: 10),
+          if (c.events.isEmpty)
+            const Text('Niciun eveniment înregistrat.',
+                style: TextStyle(color: muted)),
+          for (final e in c.events.take(40))
+            Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                          padding: EdgeInsets.only(top: 3),
+                          child: Icon(Icons.circle, size: 7, color: mint)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                            Text(e['message'] as String,
+                                style: const TextStyle(fontSize: 13)),
+                            Text(
+                                dateTime(DateTime.fromMillisecondsSinceEpoch(
+                                    e['time'] as int)),
+                                style:
+                                    const TextStyle(color: muted, fontSize: 11))
+                          ])),
+                    ])),
+        ]);
+  }
+}
+
+class ParameterPage extends StatefulWidget {
+  final BmsController c;
+  const ParameterPage({super.key, required this.c});
+  @override
+  State<ParameterPage> createState() => _ParameterPageState();
+}
+
+class _ParameterPageState extends State<ParameterPage> {
+  final fields = <int, TextEditingController>{};
+  bool acknowledged = false, saving = false;
+  String error = '';
+  BmsController get c => widget.c;
+  bool get large => c.sample!.fet & 128 != 0;
+  @override
+  void initState() {
+    super.initState();
+    for (final p in parameters) {
+      fields[p.id] = TextEditingController(
+          text: p
+              .decode(c.parameterValues[p.id]!, largeUnits: large)
+              .toStringAsFixed(p.decimals));
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final field in fields.values) {
+      field.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> save() async {
+    setState(() => error = '');
+    try {
+      final next = Map<int, int>.of(c.parameterValues), changes = <String>[];
+      for (final p in parameters) {
+        final number =
+            double.tryParse(fields[p.id]!.text.trim().replaceAll(',', '.'));
+        if (number == null) throw ArgumentError('Valoare invalidă: ${p.label}');
+        next[p.id] = p.encode(number, largeUnits: large);
+        if (next[p.id] != c.parameterValues[p.id]) {
+          changes.add(
+              '${p.label}: ${p.decode(c.parameterValues[p.id]!, largeUnits: large).toStringAsFixed(p.decimals)} → ${p.decode(next[p.id]!, largeUnits: large).toStringAsFixed(p.decimals)} ${p.unit}');
+        }
+      }
+      validateParameters(next, c.chemistry, c.sample!);
+      if (changes.isEmpty) {
+        setState(() => error = 'Nu există modificări de salvat.');
+        return;
+      }
+      final accepted = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+                  title: const Text('Confirmă modificările'),
+                  content: SingleChildScrollView(
+                      child: Text(
+                          '${changes.join('\n\n')}\n\nDacă legătura se întrerupe, unele valori pot fi deja modificate. Recitește configurația înainte să continui.')),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('Anulează')),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: const Text('Scrie în BMS'))
+                  ]));
+      if (accepted != true || !mounted) return;
+      setState(() => saving = true);
+      await c.saveParameters(next);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text(
+                'Parametrii au fost salvați și confirmați prin recitire.')));
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = '$e');
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+      animation: c,
+      builder: (context, _) => PopScope(
+            canPop: !saving,
+            child: Scaffold(
+                appBar: AppBar(
+                    title: const Text('Parametri BMS · V12'),
+                    automaticallyImplyLeading: !saving),
+                body: ListView(padding: const EdgeInsets.all(20), children: [
+                  const Notice(
+                      icon: Icons.info_outline,
+                      text:
+                          'Valorile sunt citite din BMS. Profilul ales limitează introducerea, dar pragurile trebuie să respecte specificația celulelor și a bateriei.',
+                      color: Colors.amber),
+                  const SizedBox(height: 12),
+                  Text(
+                      'Profil: ${chemistryName(c.chemistry)} · ${c.sample?.cellCount ?? 0} celule',
+                      style: const TextStyle(color: muted)),
+                  if (c.chemistry == Chemistry.unknown)
+                    const Padding(
+                        padding: EdgeInsets.only(top: 12),
+                        child: Text(
+                            'Selectează chimia bateriei din pagina Control pentru a permite modificări.',
+                            style: TextStyle(color: Colors.amber))),
+                  const SizedBox(height: 20),
+                  for (final p in parameters)
+                    Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: TextField(
+                            controller: fields[p.id],
+                            enabled: !saving &&
+                                c.fresh &&
+                                c.chemistry != Chemistry.unknown,
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true, signed: true),
+                            decoration: InputDecoration(
+                                labelText: p.label, suffixText: p.unit))),
+                  CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: acknowledged,
+                      onChanged: saving
+                          ? null
+                          : (v) => setState(() => acknowledged = v ?? false),
+                      title: const Text(
+                          'Am verificat valorile în specificația bateriei.',
+                          style: TextStyle(fontSize: 13))),
+                  if (error.isNotEmpty)
+                    Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Notice(
+                            icon: Icons.warning_amber,
+                            text: error,
+                            color: Colors.orangeAccent)),
+                  FilledButton.icon(
+                      onPressed: saving ||
+                              !acknowledged ||
+                              !c.canControl ||
+                              c.chemistry == Chemistry.unknown
+                          ? null
+                          : save,
+                      icon: saving
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.save_outlined),
+                      label: Text(saving
+                          ? 'Se scrie și se verifică…'
+                          : 'Revizuiește modificările')),
+                ])),
+          ));
+}

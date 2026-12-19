@@ -1,0 +1,15 @@
+.tools/
+*.apk
+app/build/
+app/.dart_tool/
+app/android/local.properties
+app/android/key.properties
+*.jks
+*.keystore
+apk-inspection.json
+release-verification.json
+JBD-Control-source-*.zip
+.private/
+dist/
+*.pyc
+__pycache__/
