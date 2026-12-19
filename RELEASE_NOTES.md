@@ -1,5 +1,5 @@
-RONIC ENERGY în aplicație, RONIC sub pictograma telefonului, cu sigla și pictograma RONIC de pe ronicenergy.com. Actualizare instalabilă peste JBD Control, cu aceeași cheie de semnare și aceleași date locale.
+Scanner QR pentru bateria dorită: Bateriile mele → Scanează QR-ul bateriei. Codul este citit local, se extrage adresa MAC și se caută exact acea baterie prin Bluetooth, apoi se conectează automat când este găsită.
 
-Buton nou în Control → Datele tale → Trimite raportul BMS. Colectează prin citire modelul, firmware-ul, starea, celulele și temperaturile și generează un fișier JSON cu serviciile Bluetooth, răspunsurile citirilor JBD și funcțiile confirmate. Deschide meniul de partajare Android; fișierul trebuie atașat manual în conversație pentru analiză. Fără server de colectare sau telemetrie automată.
+Acceptă MAC cu două puncte, cratime, fără separatori și adrese incluse în text, URL sau JSON. Nu deschide linkuri din QR și nu alege altă baterie dacă adresa nu este găsită. Sunt disponibile lanternă, introducere manuală a MAC-ului și reîncercare. Codurile ambigue sunt respinse. Camera se solicită numai când deschizi scannerul; imaginile nu sunt încărcate pe un server.
 
-Citirea configurației V12 este opțională. Pe un BMS care nu răspunde poate apărea o întrerupere a conexiunii; raportul parțial rămâne disponibil. Generarea raportului nu modifică setările BMS și nu testează scrieri. Modelul exact și funcțiile disponibile depind de datele expuse de firmware.
+Include numele RONIC ENERGY, pictograma RONIC și raportul BMS din versiunea precedentă. Actualizare instalabilă peste aplicația existentă, cu păstrarea datelor locale.

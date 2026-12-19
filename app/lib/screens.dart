@@ -6,6 +6,8 @@ import 'controller.dart';
 import 'parameters.dart';
 import 'protocol.dart';
 import 'widgets.dart';
+import 'battery_qr.dart';
+import 'qr_scanner.dart';
 
 class DeviceSheet extends StatefulWidget {
   final BmsController c;
@@ -20,17 +22,57 @@ class _DeviceSheetState extends State<DeviceSheet> {
   List<ScanResult> results = [];
   StreamSubscription<List<ScanResult>>? subscription;
   StreamSubscription<bool>? scanState;
+  String? targetMac;
+  DateTime? targetScanStarted;
+  bool joining = false;
+  bool openingQr = false;
+  bool get locked => c.busy || c.connecting || joining;
   BmsController get c => widget.c;
   @override
   void initState() {
     super.initState();
     subscription = FlutterBluePlus.onScanResults.listen((r) {
       if (mounted) setState(() => results = r);
+      final target = targetMac;
+      if (!mounted || target == null || locked || targetScanStarted == null) {
+        return;
+      }
+      final match = r
+          .where((v) =>
+              normalizeBatteryMac(v.device.remoteId.str) == target &&
+              !v.timeStamp.isBefore(targetScanStarted!))
+          .firstOrNull;
+      if (match != null) {
+        final saved = c.batteries
+            .where((b) => normalizeBatteryMac(b.id) == target)
+            .firstOrNull;
+        unawaited(connect(
+            target,
+            saved?.name ??
+                (match.advertisementData.advName.isEmpty
+                    ? 'Baterie $target'
+                    : match.advertisementData.advName)));
+      }
     }, onError: (Object e) {
       if (mounted) setState(() => error = 'Eroare la scanarea Bluetooth: $e');
     });
     scanState = FlutterBluePlus.isScanning.listen((v) {
-      if (mounted) setState(() => scanning = v);
+      if (mounted) {
+        setState(() {
+          final wasScanning = scanning;
+          scanning = v;
+          if (v) error = '';
+          if (wasScanning &&
+              !v &&
+              targetMac != null &&
+              targetScanStarted != null &&
+              !joining) {
+            error =
+                'Bateria $targetMac nu a fost găsită. Apropie telefonul, verifică dacă bateria este pornită și închide conexiunea din alte aplicații. Poți reîncerca sau scana alt cod.';
+          }
+          if (wasScanning && !v) targetScanStarted = null;
+        });
+      }
     });
   }
 
@@ -43,7 +85,10 @@ class _DeviceSheetState extends State<DeviceSheet> {
   }
 
   Future<void> scan() async {
-    setState(() => error = '');
+    setState(() {
+      error = '';
+      results = [];
+    });
     try {
       if (!await FlutterBluePlus.isSupported) {
         throw StateError('Dispozitivul nu are Bluetooth LE.');
@@ -53,7 +98,9 @@ class _DeviceSheetState extends State<DeviceSheet> {
         await FlutterBluePlus.turnOn();
       }
       await FlutterBluePlus.startScan(
-          timeout: const Duration(seconds: 12), androidUsesFineLocation: false);
+          withRemoteIds: targetMac == null ? const [] : [targetMac!],
+          timeout: const Duration(seconds: 12),
+          androidUsesFineLocation: false);
     } catch (e) {
       if (mounted) {
         setState(() => error =
@@ -62,9 +109,51 @@ class _DeviceSheetState extends State<DeviceSheet> {
     }
   }
 
-  void connect(String id, String name, {bool demo = false}) {
+  Future<void> connect(String id, String name, {bool demo = false}) async {
+    if (locked || !mounted) return;
+    setState(() => joining = true);
+    try {
+      await FlutterBluePlus.stopScan();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          joining = false;
+          error = 'Nu am putut opri scanarea: $e';
+        });
+      }
+      return;
+    }
+    if (!mounted) return;
     Navigator.pop(context);
     unawaited(c.connect(id, name, simulated: demo));
+  }
+
+  Future<void> scanQr() async {
+    if (openingQr || locked) return;
+    targetScanStarted = null;
+    setState(() => openingQr = true);
+    String? mac;
+    try {
+      await FlutterBluePlus.stopScan();
+      if (!mounted) return;
+      mac = await Navigator.push<String>(
+          context, MaterialPageRoute(builder: (_) => const BatteryQrScanner()));
+    } catch (e) {
+      if (mounted) setState(() => error = 'Scannerul nu a pornit: $e');
+    } finally {
+      if (mounted) setState(() => openingQr = false);
+    }
+    if (!mounted || mac == null) return;
+    if (c.connected && normalizeBatteryMac(c.selected?.id ?? '') == mac) {
+      Navigator.pop(context);
+      return;
+    }
+    setState(() {
+      targetMac = mac;
+      targetScanStarted = DateTime.now();
+      error = '';
+    });
+    await scan();
   }
 
   @override
@@ -139,18 +228,55 @@ class _DeviceSheetState extends State<DeviceSheet> {
                                                       Text('Elimină din listă'))
                                             ]))),
                           const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                              onPressed: locked || openingQr ? null : scanQr,
+                              icon: const Icon(Icons.qr_code_scanner),
+                              label: const Text('Scanează QR-ul bateriei')),
+                          if (targetMac != null)
+                            Card(
+                                child: ListTile(
+                                    leading: const Icon(Icons.qr_code),
+                                    title: Text('Bateria din QR: $targetMac'),
+                                    subtitle: Text(scanning
+                                        ? 'Caut această adresă prin Bluetooth…'
+                                        : 'Caută numai bateria de pe etichetă.'),
+                                    trailing: IconButton(
+                                        tooltip: 'Arată toate bateriile',
+                                        onPressed: locked
+                                            ? null
+                                            : () async {
+                                                if (mounted) {
+                                                  setState(() {
+                                                    targetMac = null;
+                                                    targetScanStarted = null;
+                                                    error = '';
+                                                    results = [];
+                                                  });
+                                                }
+                                                await FlutterBluePlus
+                                                    .stopScan();
+                                              },
+                                        icon: const Icon(Icons.close)))),
                           FilledButton.icon(
-                              onPressed: c.connecting || c.busy
+                              onPressed: locked
                                   ? null
                                   : scanning
-                                      ? () => FlutterBluePlus.stopScan()
-                                      : scan,
+                                      ? () {
+                                          targetScanStarted = null;
+                                          unawaited(FlutterBluePlus.stopScan());
+                                        }
+                                      : () {
+                                          targetScanStarted = DateTime.now();
+                                          unawaited(scan());
+                                        },
                               icon: Icon(scanning
                                   ? Icons.stop_rounded
                                   : Icons.bluetooth_searching),
                               label: Text(scanning
                                   ? 'Oprește scanarea'
-                                  : 'Caută baterii prin Bluetooth')),
+                                  : targetMac == null
+                                      ? 'Caută baterii prin Bluetooth'
+                                      : 'Reîncearcă bateria din QR')),
                           if (scanning)
                             const Padding(
                                 padding: EdgeInsets.all(16),
@@ -167,8 +293,12 @@ class _DeviceSheetState extends State<DeviceSheet> {
                               'Închide conexiunea din Xiaoxiang înainte de conectare. Lista poate include și alte dispozitive Bluetooth.',
                               style: TextStyle(color: muted, fontSize: 12)),
                           const SizedBox(height: 14),
-                          for (final r in results.where((r) => !c.batteries
-                              .any((b) => b.id == r.device.remoteId.str)))
+                          for (final r in results.where((r) =>
+                              (targetMac == null ||
+                                  normalizeBatteryMac(r.device.remoteId.str) ==
+                                      targetMac) &&
+                              !c.batteries
+                                  .any((b) => b.id == r.device.remoteId.str)))
                             ListTile(
                                 contentPadding: EdgeInsets.zero,
                                 leading: const Icon(Icons.bluetooth),
