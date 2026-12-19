@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'service_access.dart';
 import 'widgets.dart';
+import 'branding.dart';
 
 class ServicePage extends StatefulWidget {
   final ServiceAccess service;
@@ -64,8 +65,8 @@ class _ServicePageState extends State<ServicePage> {
         builder: (context, _) => PopScope(
             canPop: !service.working,
             child: Scaffold(
-              appBar: AppBar(
-                  title: const Text('Mod Service'),
+              appBar: RonicAppBar(
+                  title: 'Mod Service',
                   automaticallyImplyLeading: !service.working),
               body: SafeArea(
                   child: ListView(padding: const EdgeInsets.all(20), children: [

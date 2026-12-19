@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'battery_qr.dart';
 import 'widgets.dart';
+import 'branding.dart';
 
 class BatteryQrScanner extends StatefulWidget {
   const BatteryQrScanner({super.key});
@@ -78,7 +79,7 @@ class _BatteryQrScannerState extends State<BatteryQrScanner>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Scanează QR-ul bateriei'), actions: [
+        appBar: RonicAppBar(title: 'Scanează QR-ul bateriei', actions: [
           IconButton(
               tooltip: 'Lanternă',
               onPressed: () async {

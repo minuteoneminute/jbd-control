@@ -22,7 +22,7 @@ class MonitorService : Service() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "bms_monitor") else Notification.Builder(this)
         val notification = builder.setSmallIcon(ro.localbms.jbd_companion.R.drawable.battery_icon)
-            .setContentTitle("RONIC ENERGY · ${intent?.getStringExtra("name") ?: "Baterie"}")
+            .setContentTitle("${applicationInfo.loadLabel(packageManager)} · ${intent?.getStringExtra("name") ?: "Baterie"}")
             .setContentText("Monitorizare Bluetooth activă. Atinge pentru starea bateriei.")
             .setContentIntent(open).setOngoing(true).setCategory(Notification.CATEGORY_SERVICE).build()
         if (Build.VERSION.SDK_INT >= 29) startForeground(11, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)

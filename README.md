@@ -1,8 +1,10 @@
-# RONIC ENERGY
+# Ronic Battery Manager
 
 Aplicație Android pentru monitorizarea și controlul BMS-urilor JBD, cu interfață în română.
 
-Numele de pe telefon este **RONIC**. Aplicația păstrează identificatorul și cheia de semnare JBD Control, deci actualizarea se instalează peste versiunile existente. Sigla și pictograma provin de pe [ronicenergy.com](https://www.ronicenergy.com/).
+Numele aplicației și cel de pe telefon este **Ronic Battery Manager**. Sigla RONIC este afișată în antetul tuturor paginilor și al meniurilor de baterii și copii de siguranță. Pictograma Android folosește fișierul [`favicon.png`](favicon.png) furnizat, inclusiv în format adaptiv pentru telefoanele moderne. Sigla din antet provine de pe [ronicenergy.com](https://www.ronicenergy.com/).
+
+Aplicația păstrează identificatorul și cheia de semnare JBD Control, deci actualizarea se instalează peste versiunile existente și păstrează datele și parola Service.
 
 ## Raport BMS pentru analiză
 

@@ -1,3 +1,4 @@
+import 'branding.dart';
 import 'package:flutter/material.dart';
 import 'updates.dart';
 import 'widgets.dart';
@@ -15,7 +16,7 @@ class UpdateCard extends StatelessWidget {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('RONIC ENERGY ${updater.installedName}',
+                      Text('$appName ${updater.installedName}',
                           style: const TextStyle(
                               fontSize: 17, fontWeight: FontWeight.w600)),
                       SwitchListTile(

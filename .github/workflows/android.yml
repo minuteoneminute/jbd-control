@@ -96,7 +96,7 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/* --clobber
           else
-            gh release create "$tag" dist/* --draft --target "$GITHUB_SHA" --title "RONIC ENERGY ${VERSION_NAME}" --notes-file RELEASE_NOTES.md
+            gh release create "$tag" dist/* --draft --target "$GITHUB_SHA" --title "Ronic Battery Manager ${VERSION_NAME}" --notes-file RELEASE_NOTES.md
           fi
           gh release edit "$tag" --draft=false --latest
       - name: Remove runner signing material

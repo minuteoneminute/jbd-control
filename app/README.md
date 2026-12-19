@@ -1,11 +1,11 @@
-# RONIC ENERGY
+# Ronic Battery Manager
 
 Aplicație Android independentă pentru BMS JBD, cu interfață în română. Proiectul nu conține cod sau firmware copiat din APK-ul XiaoXiangElectric. Inventarul APK-ului original se află separat în `../apk-inspection.json`.
 
 ## Utilizare
 
 1. Instalează APK-ul din [GitHub Releases](https://github.com/minuteoneminute/jbd-control/releases/latest) pe Android 6 sau mai nou. Are un identificator separat de Xiaoxiang și poate fi instalată alături de acesta.
-2. Închide conexiunea Bluetooth din Xiaoxiang. Deschide RONIC, alege **Conectează bateria**, pornește scanarea și acordă permisiunea Bluetooth. Pe Android 6–11 scanarea necesită și permisiunea de localizare și, în funcție de telefon, localizarea activată.
+2. Închide conexiunea Bluetooth din Xiaoxiang. Deschide Ronic Battery Manager, alege **Conectează bateria**, pornește scanarea și acordă permisiunea Bluetooth. Pe Android 6–11 scanarea necesită și permisiunea de localizare și, în funcție de telefon, localizarea activată.
 3. Selectează bateria. Conexiunea este considerată validă numai după primirea și validarea informațiilor JBD și a listei de celule.
 4. **Baterie** afișează starea generală; **Celule** afișează tensiunile și balansarea; **Istoric** afișează grafice și evenimente; **Control** oferă MOS, configurare, preferințe și export.
 5. Modul demo nu comunică cu bateria. Datele sale sunt marcate și păstrate separat.
@@ -36,6 +36,8 @@ Monitorizarea în fundal pornește un serviciu Android cu notificare și un wake
 ## Dezvoltare
 
 Toolchain folosit: Flutter 3.24.4 / Dart 3.5.4, JDK 17, Android SDK 35, Gradle 8.10.2, Android Gradle Plugin 8.6.1. Dependențele exacte sunt în `pubspec.lock`.
+
+Antetul comun este în `lib/branding.dart`. Pictogramele Android sunt generate din `../favicon.png` prin `python tools/prepare_brand_icons.py`, rulat din rădăcina depozitului; scriptul necesită Pillow. Resursele generate sunt incluse în Git, astfel încât publicarea APK-ului nu necesită acest script sau Pillow.
 
 ```powershell
 ./build-release.ps1 -Flutter 'C:/flutter/flutter/bin/flutter.bat' -Jdk 'cale/jdk17' -AndroidSdk 'C:/androidSDK'

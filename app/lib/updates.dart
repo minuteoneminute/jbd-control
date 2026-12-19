@@ -1,3 +1,4 @@
+import 'branding.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -74,7 +75,8 @@ Future<HttpClientResponse> githubGet(HttpClient client, Uri uri) async {
     }
     final request = await client.getUrl(current);
     request.followRedirects = false;
-    request.headers.set(HttpHeaders.userAgentHeader, 'JBD-Control-Updater');
+    request.headers
+        .set(HttpHeaders.userAgentHeader, 'Ronic-Battery-Manager-Updater');
     final response = await request.close().timeout(const Duration(seconds: 20));
     if ([301, 302, 303, 307, 308].contains(response.statusCode)) {
       final location = response.headers.value(HttpHeaders.locationHeader);
@@ -280,7 +282,7 @@ class AppUpdater extends ChangeNotifier {
         .invokeMethod<String>('installUpdate', {'path': file.path});
     if (result == 'permission') {
       status =
-          'Permite instalarea pentru RONIC ENERGY, apoi revino și apasă „Instalează”.';
+          'Permite instalarea pentru $appName, apoi revino și apasă „Instalează”.';
       _update();
     }
     return result ?? '';

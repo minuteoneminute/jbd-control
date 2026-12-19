@@ -13,6 +13,8 @@ import 'widgets.dart';
 import 'updates.dart';
 import 'update_card.dart';
 import 'service_page.dart';
+import 'branding.dart';
+import 'licenses_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,7 +27,7 @@ class JbdApp extends StatelessWidget {
   const JbdApp({super.key, this.controller});
   @override
   Widget build(BuildContext context) => MaterialApp(
-      title: 'RONIC ENERGY',
+      title: appName,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -159,9 +161,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             '${dir.path}/jbd_${diagnostic ? 'diagnostic' : 'istoric'}_${DateTime.now().millisecondsSinceEpoch}.${diagnostic ? 'json' : 'csv'}');
         await file.writeAsString(content, flush: true);
         await Share.shareXFiles([XFile(file.path)],
-            text: diagnostic
-                ? 'Diagnostic RONIC ENERGY'
-                : 'Istoric RONIC ENERGY');
+            text: diagnostic ? 'Diagnostic $appName' : 'Istoric $appName');
       });
   Future<void> sendBmsReport() async {
     var includeParameters = false;
@@ -226,24 +226,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             if (!didPop) previousTab();
           },
           child: Scaffold(
-            appBar: AppBar(
+            appBar: RonicAppBar(
+                title: appName,
                 leading: tabHistory.length > 1
                     ? IconButton(
                         tooltip: 'Înapoi',
                         onPressed: previousTab,
                         icon: const Icon(Icons.arrow_back))
                     : null,
-                titleSpacing: 22,
-                title: const Row(children: [
-                  Icon(Icons.bolt_rounded, color: mint, size: 29),
-                  SizedBox(width: 7),
-                  Expanded(
-                      child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text('RONIC ENERGY',
-                              style: TextStyle(fontWeight: FontWeight.w700))))
-                ]),
                 actions: [
                   IconButton(
                       tooltip: 'Bateriile mele',
@@ -859,18 +849,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     }),
               ])),
           const SizedBox(height: 18),
-          Image.asset('assets/ronic-logo.png',
-              height: 68, semanticLabel: 'RONIC Solar Energy Systems'),
+          const Center(child: RonicLogo(width: 180, height: 68)),
           const SizedBox(height: 12),
           Text(
-              'RONIC ENERGY ${updater.installedName}\nDate locale, fără cont sau telemetrie. Internetul este folosit pentru actualizări GitHub. Istoricul este păstrat până la 30 de zile, în limita a 100.000 de citiri pentru toate bateriile. Compatibilitatea depinde de modulul și firmware-ul JBD.',
+              '$appName ${updater.installedName}\nDate locale, fără cont sau telemetrie. Internetul este folosit pentru actualizări GitHub. Istoricul este păstrat până la 30 de zile, în limita a 100.000 de citiri pentru toate bateriile. Compatibilitatea depinde de modulul și firmware-ul JBD.',
               textAlign: TextAlign.center,
               style: const TextStyle(color: muted, fontSize: 11)),
           TextButton(
-              onPressed: () => showLicensePage(
-                  context: context,
-                  applicationName: 'RONIC ENERGY',
-                  applicationVersion: updater.installedName),
+              onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                      builder: (_) =>
+                          RonicLicensesPage(version: updater.installedName))),
               child: const Text('Licențe componente')),
         ]);
   }

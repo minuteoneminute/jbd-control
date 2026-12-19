@@ -1,3 +1,4 @@
+import 'branding.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -742,7 +743,7 @@ class BmsController extends ChangeNotifier {
 
   Future<String> report() async => const JsonEncoder.withIndent('  ').convert({
         'schemaVersion': 2,
-        'application': 'RONIC ENERGY $applicationVersion',
+        'application': '$appName $applicationVersion',
         'reportCollection': reportCollection,
         'platform': Platform.operatingSystem,
         'platformVersion': Platform.operatingSystemVersion,

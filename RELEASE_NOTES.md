@@ -1,7 +1,7 @@
-Butonul „Revizuiește modificările” rămâne fix deasupra barei Android, inclusiv pe ecrane mici. Back revine la pagina sau meniul anterior și nu mai închide aplicația de pe pagina principală.
+Aplicația se numește **Ronic Battery Manager**, inclusiv în lista de aplicații Android, actualizări, notificări și rapoarte.
 
-Mod Service cu parolă locală aleasă la prima utilizare, schimbare parolă, blocare manuală, la trecerea în fundal și după 15 minute. Citirea parametrilor nu necesită deblocare; editarea și restaurarea sunt protejate.
+Sigla RONIC apare în partea de sus a tuturor paginilor, inclusiv Service, Parametri BMS, scanner QR și licențe, precum și în meniurile pentru baterii și copii de siguranță.
 
-Configurația inițială și ultimele 20 de copii de dinaintea modificărilor sunt păstrate separat pentru fiecare baterie. Copia este obligatorie înainte de scriere. Copiile pot fi exportate JSON, iar restaurarea trece prin previzualizare, confirmare și recitirea valorilor din BMS. Configurația inițială reprezintă prima citire salvată pe telefon, nu o resetare garantată la valorile din fabrică.
+Pictograma telefonului folosește fișierul favicon.png furnizat. Sunt incluse variante pentru toate densitățile și pictograma adaptivă pentru Android modern.
 
-Actualizarea se instalează peste versiunile existente cu aceeași semnătură și păstrează datele locale. Scrierea pe bateria fizică rămâne de verificat; testele automate folosesc simulatorul BMS.
+Actualizarea se instalează peste versiunile existente cu aceeași semnătură și păstrează datele locale, parola Service și copiile configurațiilor. Include funcțiile de Service, restaurare și navigare Back din versiunea precedentă.

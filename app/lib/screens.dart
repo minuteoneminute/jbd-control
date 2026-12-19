@@ -12,6 +12,7 @@ import 'battery_qr.dart';
 import 'qr_scanner.dart';
 import 'service_page.dart';
 import 'config_snapshot.dart';
+import 'branding.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -203,16 +204,11 @@ class _DeviceSheetState extends State<DeviceSheet> {
                             borderRadius: BorderRadius.circular(4))),
                     Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 22),
-                        child: Row(children: [
-                          const Expanded(
-                              child: Text('Bateriile mele',
-                                  style: TextStyle(
-                                      fontSize: 24,
-                                      fontWeight: FontWeight.w600))),
-                          IconButton(
-                              onPressed: () => Navigator.pop(context),
-                              icon: const Icon(Icons.close))
-                        ])),
+                        child: RonicMenuHeader(
+                            title: 'Bateriile mele',
+                            trailing: IconButton(
+                                onPressed: () => Navigator.pop(context),
+                                icon: const Icon(Icons.close)))),
                     if (c.connected || c.connecting)
                       Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 22),
@@ -625,8 +621,8 @@ class _ParameterPageState extends State<ParameterPage> {
                       child: Column(children: [
                         const Padding(
                             padding: EdgeInsets.all(20),
-                            child: Text('Copii configurație',
-                                style: TextStyle(fontSize: 22))),
+                            child:
+                                RonicMenuHeader(title: 'Copii configurație')),
                         const Padding(
                             padding: EdgeInsets.symmetric(horizontal: 20),
                             child: Text(
@@ -645,7 +641,7 @@ class _ParameterPageState extends State<ParameterPage> {
                                           const JsonEncoder.withIndent('  ')
                                               .convert({
                                             'schemaVersion': 1,
-                                            'application': 'RONIC ENERGY',
+                                            'application': appName,
                                             'snapshots': saved
                                                 .map((s) => s.toJson())
                                                 .toList()
@@ -653,8 +649,7 @@ class _ParameterPageState extends State<ParameterPage> {
                                           flush: true);
                                       await Share.shareXFiles(
                                           [XFile(file.path)],
-                                          text:
-                                              'Copii configurație RONIC ENERGY');
+                                          text: 'Copii configurație $appName');
                                     } catch (e) {
                                       if (context.mounted) {
                                         ScaffoldMessenger.of(context)
@@ -780,8 +775,8 @@ class _ParameterPageState extends State<ParameterPage> {
       builder: (context, _) => PopScope(
             canPop: !saving,
             child: Scaffold(
-                appBar: AppBar(
-                    title: const Text('Parametri BMS · V12'),
+                appBar: RonicAppBar(
+                    title: 'Parametri BMS · V12',
                     automaticallyImplyLeading: !saving,
                     actions: [
                       IconButton(
