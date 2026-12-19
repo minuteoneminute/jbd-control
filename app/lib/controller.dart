@@ -13,6 +13,8 @@ import 'storage.dart';
 import 'transport.dart';
 import 'service_access.dart';
 import 'config_snapshot.dart';
+import 'alerts.dart';
+import 'service_intervention.dart';
 
 class SavedBattery {
   final String id;
@@ -28,14 +30,21 @@ class BmsController extends ChangeNotifier {
   BmsController(
       {HistoryStore? store,
       ServiceAccess? service,
+      bool automaticPolling = true,
       BmsTransport Function()? demoTransportFactory})
       : store = store ?? HistoryStore(),
         service = service ?? ServiceAccess(),
+        _automaticPolling = automaticPolling,
         _demoTransportFactory = demoTransportFactory ?? DemoTransport.new;
   final ServiceAccess service;
+  final bool _automaticPolling;
   final BmsTransport Function() _demoTransportFactory;
   static const _platform = MethodChannel('ro.localbms/monitor');
   SharedPreferences? _prefs;
+  final Map<String, AlertSettings> _alertSettings = {};
+  final Map<String, AlertEngine> _alertEngines = {};
+  AlertSettings get alertSettings =>
+      _alertSettings[selected?.id] ?? const AlertSettings();
   BmsTransport? _transport;
   StreamSubscription<BluetoothConnectionState>? _connection;
   Timer? _timer, _reconnect;
@@ -70,6 +79,12 @@ class BmsController extends ChangeNotifier {
   DateTime? _lastStored;
   String? _wantedId;
   bool _disposed = false, _opening = false;
+  Future<void> Function(String id)? beforeConnect;
+  bool Function(String id)? usesExternalMonitor;
+  String? _openingTarget;
+  String? get connectionTarget => _opening
+      ? _openingTarget
+      : (connected || connecting ? selected?.id : null);
   bool get fresh =>
       connected &&
       sample != null &&
@@ -93,6 +108,11 @@ class BmsController extends ChangeNotifier {
       }
       autoReconnect = _prefs!.getBool('reconnect') ?? true;
       interval = (_prefs!.getInt('interval') ?? 3).clamp(2, 30);
+      final alerts = jsonDecode(_prefs!.getString('alerts') ?? '{}') as Map;
+      for (final entry in alerts.entries) {
+        _alertSettings[entry.key as String] =
+            AlertSettings.fromJson(Map<String, dynamic>.from(entry.value));
+      }
       final last = _prefs!.getString('last');
       selected = batteries.where((b) => b.id == last).firstOrNull;
       await store.open();
@@ -102,16 +122,20 @@ class BmsController extends ChangeNotifier {
       log(error);
     }
     ready = true;
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (connected &&
-          !busy &&
-          !connecting &&
-          (sample == null ||
-              DateTime.now().difference(sample!.time).inSeconds >= interval)) {
-        unawaited(poll());
-      }
-      _update();
-    });
+    if (_automaticPolling) {
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        unawaited(_evaluateAlerts());
+        if (connected &&
+            !busy &&
+            !connecting &&
+            (sample == null ||
+                DateTime.now().difference(sample!.time).inSeconds >=
+                    interval)) {
+          unawaited(poll());
+        }
+        _update();
+      });
+    }
     _update();
   }
 
@@ -161,6 +185,13 @@ class BmsController extends ChangeNotifier {
       {bool simulated = false, bool retry = false}) async {
     if (_opening || connecting || busy) return;
     _opening = true;
+    _openingTarget = id;
+    try {
+      await beforeConnect?.call(id);
+    } catch (_) {
+      _opening = false;
+      rethrow;
+    }
     await disconnect(manual: !retry);
     final generation = ++_generation;
     _wantedId = id;
@@ -303,6 +334,7 @@ class BmsController extends ChangeNotifier {
     _reconnect?.cancel();
     _reconnect = null;
     if (manual) _wantedId = null;
+    if (manual) await _evaluateAlerts();
     await _connection?.cancel();
     _connection = null;
     final transport = _transport;
@@ -314,7 +346,9 @@ class BmsController extends ChangeNotifier {
     } catch (e) {
       log('Închidere Bluetooth: $e');
     }
-    await _background(false);
+    // Keep the foreground service alive during automatic reconnection so
+    // Android can deliver the lost-reading alert and keep the retry running.
+    if (manual || !background) await _background(false);
     state = 'Deconectat';
     _update();
   }
@@ -340,6 +374,7 @@ class BmsController extends ChangeNotifier {
   Future<void> _accept(BatterySample value) async {
     final previous = sample;
     sample = value;
+    await _evaluateAlerts();
     if (previous != null && previous.protections != value.protections) {
       await _event(value.alarms.isEmpty
           ? 'Protecțiile s-au dezactivat.'
@@ -479,7 +514,8 @@ class BmsController extends ChangeNotifier {
   }
 
   Future<void> saveParameters(Map<int, int> next,
-          {ConfigSnapshot? restoreFrom}) =>
+          {ConfigSnapshot? restoreFrom,
+          String reason = 'Modificare parametri'}) =>
       action((transport) async {
         service.requireUnlocked();
         final generation = _generation;
@@ -509,6 +545,10 @@ class BmsController extends ChangeNotifier {
         final changed =
             parameters.where((p) => next[p.id] != before[p.id]).toList();
         if (changed.isEmpty) return;
+        if (reason.trim().isEmpty || reason.length > 1000) {
+          throw ArgumentError(
+              'Completează motivul intervenției (maximum 1000 de caractere).');
+        }
         await store.saveConfig(
             selected!.id, model, sample!.cellCount, chemistry.index, before,
             beforeWrite: true);
@@ -516,62 +556,167 @@ class BmsController extends ChangeNotifier {
         if (generation != _generation) {
           throw StateError('Conexiunea s-a schimbat înainte de scriere.');
         }
-        final audit = changed
-            .map((p) => '${p.label}: ${before[p.id]} → ${next[p.id]} (raw)')
-            .join('; ');
-        await _event('Început modificări V12: $audit');
-        var attemptedFactory = false;
+        final started = DateTime.now();
+        final intervention = ServiceIntervention(
+            id: '${selected!.id}-${started.microsecondsSinceEpoch}',
+            device: selected!.id,
+            model: model,
+            firmware: sample!.firmware,
+            reason: reason.trim(),
+            started: started,
+            before: before,
+            requested: next,
+            restoredSnapshotId: restoreFrom?.id,
+            restoredSnapshotTime: restoreFrom?.time);
+        await store.saveIntervention(intervention);
+        var writeAttempted = false;
+        Map<int, int>? readback;
         try {
-          attemptedFactory = true;
-          await transport.exchange(
-              JbdProtocol.request(0, write: true, data: [0x56, 0x78]));
-          for (final p in changed) {
-            final ack = await transport.exchange(JbdProtocol.request(0xfa,
-                write: true,
-                data: [
-                  ...JbdProtocol.bytes(p.id),
-                  1,
-                  ...JbdProtocol.bytes(next[p.id]!)
-                ]));
-            if (ack.data.length != 3 ||
-                JbdProtocol.word(ack.data, 0) != p.id ||
-                ack.data[2] != 1) {
-              throw const FormatException(
-                  'Confirmarea scrierii nu corespunde parametrului.');
-            }
+          service.requireUnlocked();
+          if (generation != _generation) {
+            throw StateError('Conexiunea s-a schimbat înainte de scriere.');
           }
-        } catch (e) {
-          parameterValues = {};
-          await _event(
-              'Scriere incompletă. Recitește configurația înainte de alte modificări.');
-          rethrow;
-        } finally {
-          if (attemptedFactory) {
-            try {
-              final exit = await transport.exchange(
-                  JbdProtocol.request(1, write: true, data: [0x28, 0x28]));
-              if (exit.data.isNotEmpty) {
+          final audit = changed
+              .map((p) => '${p.label}: ${before[p.id]} → ${next[p.id]} (raw)')
+              .join('; ');
+          await _event('Început modificări V12: $audit');
+          var attemptedFactory = false;
+          try {
+            // The journal write can take time; verify immediately before I/O.
+            service.requireUnlocked();
+            if (generation != _generation) {
+              throw StateError('Conexiunea s-a schimbat înainte de scriere.');
+            }
+            attemptedFactory = true;
+            writeAttempted = true;
+            await transport.exchange(
+                JbdProtocol.request(0, write: true, data: [0x56, 0x78]));
+            for (final p in changed) {
+              final ack = await transport.exchange(JbdProtocol.request(0xfa,
+                  write: true,
+                  data: [
+                    ...JbdProtocol.bytes(p.id),
+                    1,
+                    ...JbdProtocol.bytes(next[p.id]!)
+                  ]));
+              if (ack.data.length != 3 ||
+                  JbdProtocol.word(ack.data, 0) != p.id ||
+                  ack.data[2] != 1) {
                 throw const FormatException(
-                    'Confirmare de ieșire din configurare incompatibilă.');
+                    'Confirmarea scrierii nu corespunde parametrului.');
               }
-            } catch (e) {
-              parameterValues = {};
-              await _event(
-                  'Ieșirea din configurare nu a putut fi confirmată: $e');
-              rethrow;
+            }
+          } catch (e) {
+            parameterValues = {};
+            await _event(
+                'Scriere incompletă. Recitește configurația înainte de alte modificări.');
+            rethrow;
+          } finally {
+            if (attemptedFactory) {
+              try {
+                final exit = await transport.exchange(
+                    JbdProtocol.request(1, write: true, data: [0x28, 0x28]));
+                if (exit.data.isNotEmpty) {
+                  throw const FormatException(
+                      'Confirmare de ieșire din configurare incompatibilă.');
+                }
+              } catch (e) {
+                parameterValues = {};
+                await _event(
+                    'Ieșirea din configurare nu a putut fi confirmată: $e');
+                rethrow;
+              }
             }
           }
+          final afterReply =
+              await _read(transport, JbdProtocol.parameterRead(0, 32));
+          parameterValues = JbdProtocol.parameters(afterReply, 0, 32);
+          readback = parameterValues;
+          if (changed.any((p) => parameterValues[p.id] != next[p.id])) {
+            throw StateError(
+                'Unele valori recitite diferă. Verifică setările reale înainte de utilizare.');
+          }
+          parameterWriteConfirmed = true;
+          await _finishIntervention(intervention.complete(
+              'verified', 'Modificări confirmate prin recitire.',
+              actual: readback));
+          await _event(
+              'Modificări salvate și confirmate prin recitire: $audit');
+        } catch (e) {
+          await _finishIntervention(intervention.complete(
+              writeAttempted && readback == null ? 'uncertain' : 'failed', '$e',
+              actual: readback));
+          rethrow;
         }
-        final afterReply =
-            await _read(transport, JbdProtocol.parameterRead(0, 32));
-        parameterValues = JbdProtocol.parameters(afterReply, 0, 32);
-        if (changed.any((p) => parameterValues[p.id] != next[p.id])) {
-          throw StateError(
-              'Unele valori recitite diferă. Verifică setările reale înainte de utilizare.');
-        }
-        parameterWriteConfirmed = true;
-        await _event('Modificări salvate și confirmate prin recitire: $audit');
       });
+
+  Future<void> _finishIntervention(ServiceIntervention value) async {
+    try {
+      await store.saveIntervention(value);
+    } catch (e) {
+      storageError =
+          'Rezultatul fișei Service nu s-a putut salva: $e. Fișa inițială rămâne neconfirmată.';
+      log(storageError);
+    }
+  }
+
+  Future<void> setAlertSettings(AlertSettings value) async {
+    final id = selected?.id;
+    if (id == null) throw StateError('Alege bateria.');
+    if (value.enabled && Platform.isAndroid) {
+      final allowed =
+          await _platform.invokeMethod<bool>('requestAlertPermission') ?? false;
+      if (!allowed) {
+        throw StateError('Notificările sunt dezactivate în setările Android.');
+      }
+    }
+    final settings = {..._alertSettings, id: value};
+    final saved = await _prefs?.setString(
+        'alerts', jsonEncode(settings.map((k, v) => MapEntry(k, v.toJson()))));
+    if (saved != true) {
+      throw StateError('Alertele nu au putut fi salvate pe telefon.');
+    }
+    _alertSettings[id] = value;
+    await _evaluateAlerts();
+    _update();
+  }
+
+  Future<void> _evaluateAlerts() async {
+    final battery = selected;
+    if (battery == null) return;
+    if (_wantedId == null && usesExternalMonitor?.call(battery.id) == true) {
+      return;
+    }
+    await evaluateBatteryAlerts(battery, sample,
+        connected: connected, monitoring: _wantedId != null, simulated: demo);
+  }
+
+  Future<void> evaluateBatteryAlerts(SavedBattery battery, BatterySample? value,
+      {required bool connected,
+      required bool monitoring,
+      bool simulated = false}) async {
+    final transitions = _alertEngines
+        .putIfAbsent(battery.id, AlertEngine.new)
+        .evaluate(
+            _alertSettings[battery.id] ?? const AlertSettings(), DateTime.now(),
+            sample: value, connected: connected, monitoring: monitoring);
+    for (final a in transitions) {
+      try {
+        await store.event(battery.id, 'Alertă aplicație: ${a.message}');
+        if (Platform.isAndroid) {
+          await _platform.invokeMethod(a.active ? 'showAlert' : 'cancelAlert', {
+            'device': battery.id,
+            'kind': a.kind,
+            'title': '${simulated ? "DEMO · " : ""}${battery.name}',
+            'message': a.message
+          });
+        }
+      } catch (e) {
+        log('Alertă indisponibilă: $e');
+      }
+    }
+  }
+
   Future<void> rename(String name) async {
     if (selected == null || name.trim().isEmpty) return;
     selected!.name = name.trim();

@@ -565,6 +565,7 @@ class ParameterPage extends StatefulWidget {
 
 class _ParameterPageState extends State<ParameterPage> {
   final fields = <int, TextEditingController>{};
+  final interventionReason = TextEditingController();
   bool acknowledged = false, saving = false;
   String error = '';
   late final String batteryId;
@@ -710,6 +711,7 @@ class _ParameterPageState extends State<ParameterPage> {
     for (final field in fields.values) {
       field.dispose();
     }
+    interventionReason.dispose();
     super.dispose();
   }
 
@@ -738,6 +740,9 @@ class _ParameterPageState extends State<ParameterPage> {
         setState(() => error = 'Nu există modificări de salvat.');
         return;
       }
+      if (interventionReason.text.trim().isEmpty) {
+        throw ArgumentError('Completează motivul intervenției.');
+      }
       final accepted = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
@@ -755,7 +760,8 @@ class _ParameterPageState extends State<ParameterPage> {
                   ]));
       if (accepted != true || !mounted) return;
       setState(() => saving = true);
-      await c.saveParameters(next, restoreFrom: restoring);
+      await c.saveParameters(next,
+          restoreFrom: restoring, reason: interventionReason.text);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text(
@@ -799,6 +805,16 @@ class _ParameterPageState extends State<ParameterPage> {
                     bottom: false,
                     child:
                         ListView(padding: const EdgeInsets.all(20), children: [
+                      TextField(
+                          controller: interventionReason,
+                          enabled: c.service.unlocked && !saving,
+                          maxLength: 1000,
+                          minLines: 1,
+                          maxLines: 3,
+                          decoration: const InputDecoration(
+                              labelText: 'Motivul intervenției Service',
+                              hintText:
+                                  'De exemplu: configurare conform fișei bateriei')),
                       ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: Icon(

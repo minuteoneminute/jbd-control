@@ -2,12 +2,16 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 import 'protocol.dart';
 import 'config_snapshot.dart';
+import 'service_intervention.dart';
 
 class HistoryStore {
+  final String? path;
+  HistoryStore({this.path});
   Database? _db;
   Future<void> open() async {
-    _db = await openDatabase('${await getDatabasesPath()}/jbd_control.db',
-        version: 2, onCreate: (db, version) async {
+    _db = await openDatabase(
+        path ?? '${await getDatabasesPath()}/jbd_control.db',
+        version: 3, onCreate: (db, version) async {
       await db.execute(
           'CREATE TABLE samples (id INTEGER PRIMARY KEY, device TEXT NOT NULL, time INTEGER NOT NULL, data TEXT NOT NULL)');
       await db
@@ -15,10 +19,48 @@ class HistoryStore {
       await db.execute(
           'CREATE TABLE events (id INTEGER PRIMARY KEY, device TEXT NOT NULL, time INTEGER NOT NULL, message TEXT NOT NULL)');
       await _createConfigs(db);
+      await _createInterventions(db);
     }, onUpgrade: (db, oldVersion, newVersion) async {
       if (oldVersion < 2) await _createConfigs(db);
+      if (oldVersion < 3) await _createInterventions(db);
     });
   }
+
+  static Future<void> _createInterventions(Database db) async {
+    await db.execute(
+        'CREATE TABLE interventions (id TEXT PRIMARY KEY, device TEXT NOT NULL, time INTEGER NOT NULL, data TEXT NOT NULL)');
+    await db.execute(
+        'CREATE INDEX interventions_device_time ON interventions(device,time)');
+  }
+
+  // Persist the intent before writing, so even process death leaves an audit.
+  Future<void> saveIntervention(ServiceIntervention value) async {
+    final db = _db;
+    if (db == null) {
+      throw StateError(
+          'Fișa Service nu poate fi salvată. Scrierea a fost oprită.');
+    }
+    await db.insert(
+        'interventions',
+        {
+          'id': value.id,
+          'device': value.device,
+          'time': value.started.millisecondsSinceEpoch,
+          'data': jsonEncode(value.toJson())
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<List<ServiceIntervention>> interventions(String device) async =>
+      (await _db?.query('interventions',
+                  where: 'device = ?',
+                  whereArgs: [device],
+                  orderBy: 'time DESC',
+                  limit: 500) ??
+              [])
+          .map((r) =>
+              ServiceIntervention.fromJson(jsonDecode(r['data'] as String)))
+          .toList();
 
   static Future<void> _createConfigs(Database db) async {
     await db.execute(
@@ -94,7 +136,13 @@ class HistoryStore {
             limit: limit) ??
         [];
     return rows.reversed
-        .map((r) => BatterySample.fromJson(jsonDecode(r['data'] as String)))
+        .map((r) => BatterySample.fromJson({
+              ...jsonDecode(r['data'] as String) as Map<String, dynamic>,
+              // Epoch disambiguates older local-time JSON at DST transitions.
+              'time': DateTime.fromMillisecondsSinceEpoch(r['time'] as int,
+                      isUtc: true)
+                  .toIso8601String()
+            }))
         .toList();
   }
 

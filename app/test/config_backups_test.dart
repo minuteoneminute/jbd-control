@@ -26,8 +26,10 @@ void main() {
       'Snapshots precede writes, initial is immutable, restore is isolated and backup failure stops writes',
       () async {
     final store = MemoryStore(), transport = RecordingTransport();
-    final c =
-        BmsController(store: store, demoTransportFactory: () => transport);
+    final c = BmsController(
+        automaticPolling: false,
+        store: store,
+        demoTransportFactory: () => transport);
     await c.initialize();
     try {
       await c.connect('demo', 'Demo', simulated: true);
@@ -38,6 +40,7 @@ void main() {
           c.saveParameters({...c.parameterValues, 0: 11000}), throwsStateError);
       expect(transport.commands.any((r) => r[1] == 0x5a), false);
       await c.service.authenticate('000000');
+      await c.poll();
       await c.saveParameters({...c.parameterValues, 0: 11000});
       expect(c.parameterValues[0], 11000);
       expect(initial.values[0], 10000);

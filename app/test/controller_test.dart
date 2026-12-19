@@ -5,6 +5,7 @@ import 'package:jbd_companion/protocol.dart';
 import 'package:jbd_companion/storage.dart';
 import 'package:jbd_companion/transport.dart';
 import 'package:jbd_companion/config_snapshot.dart';
+import 'package:jbd_companion/service_intervention.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class MemoryStore extends HistoryStore {
@@ -12,6 +13,21 @@ class MemoryStore extends HistoryStore {
   final logs = <String, List<Map<String, Object?>>>{};
   final snapshots = <ConfigSnapshot>[];
   bool failBackup = false;
+  bool failIntervention = false;
+  final records = <String, ServiceIntervention>{};
+  @override
+  Future<void> saveIntervention(ServiceIntervention value) async {
+    if (failIntervention) throw StateError('Service storage unavailable');
+    records[value.id] = value;
+  }
+
+  @override
+  Future<List<ServiceIntervention>> interventions(String device) async =>
+      records.values
+          .where((r) => r.device == device)
+          .toList()
+          .reversed
+          .toList();
   @override
   Future<void> saveConfig(String device, String model, int cells, int chemistry,
       Map<int, int> values,
@@ -95,7 +111,7 @@ void main() {
   test(
       'Storage failures remain visible even after successful Bluetooth polling',
       () async {
-    final c = BmsController(store: FailingStore());
+    final c = BmsController(automaticPolling: false, store: FailingStore());
     await c.initialize();
     try {
       await c.connect('demo', 'Demo', simulated: true);
@@ -110,7 +126,7 @@ void main() {
   });
   test('Demo uses complete polling, readback, settings and isolated storage',
       () async {
-    final c = BmsController(store: MemoryStore());
+    final c = BmsController(automaticPolling: false, store: MemoryStore());
     await c.initialize();
     try {
       await c.connect('demo', 'Demo', simulated: true);
@@ -123,6 +139,7 @@ void main() {
       expect(c.sample!.dischargingEnabled, false);
       await c.readParameters();
       await c.service.authenticate('000000');
+      await c.poll();
       final next = {...c.parameterValues, 0: 11000};
       await c.saveParameters(next);
       expect(c.parameterValues[0], 11000);
@@ -144,7 +161,9 @@ void main() {
       'Positive command acknowledgement without matching readback is a failure',
       () async {
     final c = BmsController(
-        store: MemoryStore(), demoTransportFactory: RefusingMos.new);
+        automaticPolling: false,
+        store: MemoryStore(),
+        demoTransportFactory: RefusingMos.new);
     await c.initialize();
     try {
       await c.connect('demo', 'Demo', simulated: true);
@@ -157,7 +176,7 @@ void main() {
     }
   });
   test('Old sample cannot authorize writes', () async {
-    final c = BmsController(store: MemoryStore());
+    final c = BmsController(automaticPolling: false, store: MemoryStore());
     await c.initialize();
     try {
       await c.connect('demo', 'Demo', simulated: true);
@@ -178,12 +197,15 @@ void main() {
       () async {
     final transport = PartialWriteTransport();
     final c = BmsController(
-        store: MemoryStore(), demoTransportFactory: () => transport);
+        automaticPolling: false,
+        store: MemoryStore(),
+        demoTransportFactory: () => transport);
     await c.initialize();
     try {
       await c.connect('demo', 'Demo', simulated: true);
       await c.readParameters();
       await c.service.authenticate('000000');
+      await c.poll();
       final next = {...c.parameterValues, 0: 11000, 8: 3301};
       await expectLater(c.saveParameters(next), throwsStateError);
       expect(c.parameterValues, isEmpty);
@@ -200,17 +222,89 @@ void main() {
       () async {
     final transport = DemoTransport();
     final c = BmsController(
-        store: MemoryStore(), demoTransportFactory: () => transport);
+        automaticPolling: false,
+        store: MemoryStore(),
+        demoTransportFactory: () => transport);
     await c.initialize();
     try {
       await c.connect('demo', 'Demo', simulated: true);
       await c.readParameters();
       await c.service.authenticate('000000');
+      await c.poll();
       final next = {...c.parameterValues, 0: 11000};
       await transport.exchange(JbdProtocol.request(0xfa,
           write: true, data: [0, 0, 1, ...JbdProtocol.bytes(12000)]));
       await expectLater(c.saveParameters(next), throwsStateError);
       expect(c.parameterValues[0], 12000);
+    } finally {
+      c.dispose();
+    }
+  });
+  test('Service record stores verified values and survives clearing history',
+      () async {
+    final store = MemoryStore();
+    final c = BmsController(automaticPolling: false, store: store);
+    await c.initialize();
+    try {
+      await c.connect('demo', 'Demo', simulated: true);
+      await c.readParameters();
+      await c.service.authenticate('000000');
+      await c.poll();
+      final before = {...c.parameterValues};
+      await c.saveParameters({...before, 0: 11000},
+          reason: 'Conform specificației');
+      final record = store.records.values.single;
+      expect(record.before, before);
+      expect(record.requested[0], 11000);
+      expect(record.actual?[0], 11000);
+      expect(record.status, 'verified');
+      await c.clearHistory();
+      expect(await store.interventions('demo'), hasLength(1));
+    } finally {
+      c.dispose();
+    }
+  });
+  test('Missing Service audit storage prevents every hardware write', () async {
+    final store = MemoryStore()..failIntervention = true;
+    final transport = PartialWriteTransport();
+    final c = BmsController(
+        automaticPolling: false,
+        store: store,
+        demoTransportFactory: () => transport);
+    await c.initialize();
+    try {
+      await c.connect('demo', 'Demo', simulated: true);
+      await c.readParameters();
+      await c.service.authenticate('000000');
+      await c.poll();
+      await expectLater(
+          c.saveParameters({...c.parameterValues, 0: 11000}), throwsStateError);
+      expect(transport.commands.where((r) => r[1] == 0x5a), isEmpty);
+    } finally {
+      c.dispose();
+    }
+  });
+  test(
+      'Partial writes leave an uncertain Service record without invented readback',
+      () async {
+    final store = MemoryStore();
+    final c = BmsController(
+        automaticPolling: false,
+        store: store,
+        demoTransportFactory: PartialWriteTransport.new);
+    await c.initialize();
+    try {
+      await c.connect('demo', 'Demo', simulated: true);
+      await c.readParameters();
+      await c.service.authenticate('000000');
+      await c.poll();
+      await expectLater(
+          c.saveParameters({...c.parameterValues, 0: 11000, 8: 3301}),
+          throwsStateError);
+      final record = store.records.values.single;
+      expect(record.status, 'uncertain');
+      expect(record.actual, isNull);
+      expect(record.result, contains('Simulated parameter rejection'));
     } finally {
       c.dispose();
     }

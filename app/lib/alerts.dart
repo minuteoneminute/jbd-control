@@ -1,0 +1,126 @@
+import 'dart:math';
+import 'protocol.dart';
+
+class AlertSettings {
+  final bool enabled;
+  final int lowSoc, lostSeconds;
+  final double highTemperature, cellDeltaMv;
+  const AlertSettings(
+      {this.enabled = false,
+      this.lowSoc = 20,
+      this.highTemperature = 55,
+      this.cellDeltaMv = 100,
+      this.lostSeconds = 30});
+
+  Map<String, Object> toJson() => {
+        'enabled': enabled,
+        'lowSoc': lowSoc,
+        'highTemperature': highTemperature,
+        'cellDeltaMv': cellDeltaMv,
+        'lostSeconds': lostSeconds
+      };
+  factory AlertSettings.fromJson(Map<String, dynamic> j) => AlertSettings(
+      enabled: j['enabled'] == true,
+      lowSoc: (j['lowSoc'] as int? ?? 20).clamp(1, 99),
+      highTemperature:
+          (j['highTemperature'] as num? ?? 55).toDouble().clamp(0, 100),
+      cellDeltaMv: (j['cellDeltaMv'] as num? ?? 100).toDouble().clamp(10, 1000),
+      lostSeconds: (j['lostSeconds'] as int? ?? 30).clamp(10, 300));
+}
+
+class BatteryAlert {
+  final String kind, message;
+  final bool active;
+  const BatteryAlert(this.kind, this.message, {this.active = true});
+}
+
+/// Stateful, per-device episodes. A warning is sent once until recovery.
+/// App thresholds do not write to the battery's hardware protection settings.
+class AlertEngine {
+  final _since = <String, DateTime>{};
+  final _active = <String>{};
+  final _lastSent = <String, DateTime>{};
+  DateTime? _lastConnected;
+  bool _armed = false;
+  List<BatteryAlert> evaluate(AlertSettings settings, DateTime now,
+      {BatterySample? sample,
+      required bool connected,
+      bool monitoring = true}) {
+    final result = <BatteryAlert>[];
+    if (!settings.enabled || !monitoring) {
+      for (final kind in _active) {
+        result.add(BatteryAlert(kind, 'Monitorizare oprită', active: false));
+      }
+      _active.clear();
+      _since.clear();
+      _lastConnected = null;
+      _armed = false;
+      return result;
+    }
+    void check(String kind, bool trigger, bool recovered, String text,
+        {Duration delay = const Duration(seconds: 5)}) {
+      if (_active.contains(kind)) {
+        if (recovered) {
+          _active.remove(kind);
+          _since.remove(kind);
+          result.add(BatteryAlert(kind, 'Revenire: $text', active: false));
+        }
+        return;
+      }
+      if (!trigger) {
+        _since.remove(kind);
+        return;
+      }
+      final since = _since.putIfAbsent(kind, () => now);
+      if (now.difference(since) < delay) return;
+      final last = _lastSent[kind];
+      if (last != null && now.difference(last) < const Duration(minutes: 10)) {
+        return;
+      }
+      _active.add(kind);
+      _lastSent[kind] = now;
+      result.add(BatteryAlert(kind, text));
+    }
+
+    // Stale observations must not repeatedly satisfy a threshold.
+    final fresh = connected &&
+        sample != null &&
+        now.difference(sample.time).abs() <= const Duration(seconds: 90);
+    if (fresh) {
+      _armed = true;
+      _lastConnected = sample.time;
+      check(
+          'soc',
+          sample.soc <= settings.lowSoc,
+          sample.soc >= min(100, settings.lowSoc + 3),
+          'Nivel baterie ${sample.soc}% (prag ${settings.lowSoc}%)');
+      if (sample.temperatures.isNotEmpty) {
+        final temp = sample.temperatures.reduce(max);
+        check(
+            'temperature',
+            temp >= settings.highTemperature,
+            temp <= settings.highTemperature - 3,
+            'Temperatură ${temp.toStringAsFixed(1)} °C (prag ${settings.highTemperature} °C)');
+      }
+      if (sample.cells.length >= 2) {
+        final delta =
+            (sample.cells.reduce(max) - sample.cells.reduce(min)) * 1000;
+        check(
+            'delta',
+            delta >= settings.cellDeltaMv,
+            delta <= settings.cellDeltaMv - min(20, settings.cellDeltaMv / 5),
+            'Diferență celule ${delta.toStringAsFixed(0)} mV (prag ${settings.cellDeltaMv} mV)');
+      }
+    } else {
+      // Require a continuous run of fresh measurements for new warnings.
+      _since.removeWhere((key, _) => key != 'connection');
+    }
+    final lost = _armed &&
+        _lastConnected != null &&
+        now.difference(_lastConnected!).inSeconds >= settings.lostSeconds;
+    check('connection', lost, fresh && !lost,
+        'Conexiune pierdută; ultima citire nu mai este actuală.',
+        delay: Duration.zero);
+    return result;
+  }
+}

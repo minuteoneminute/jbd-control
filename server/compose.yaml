@@ -1,0 +1,23 @@
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    environment:
+      RONIC_CONFIG: /run/secrets/ronic.json
+      RONIC_DATABASE: /data/ronic.db
+    volumes:
+      - ./private/ronic.json:/run/secrets/ronic.json:ro
+      - readings:/data
+    expose: ["8000"]
+  https:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      RONIC_DOMAIN: ${RONIC_DOMAIN:?Set RONIC_DOMAIN to your hostname}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+volumes:
+  readings:
+  certificates:

@@ -209,7 +209,7 @@ class BatterySample {
   }
 
   Map<String, dynamic> toJson() => {
-        'time': time.toIso8601String(),
+        'time': time.toUtc().toIso8601String(),
         'voltage': voltage,
         'current': current,
         'remaining': remaining,
@@ -226,7 +226,7 @@ class BatterySample {
         'cells': cells
       };
   factory BatterySample.fromJson(Map<String, dynamic> j) => BatterySample(
-      time: DateTime.parse(j['time']),
+      time: DateTime.parse(j['time']).toLocal(),
       voltage: (j['voltage'] as num).toDouble(),
       current: (j['current'] as num).toDouble(),
       remaining: (j['remaining'] as num).toDouble(),

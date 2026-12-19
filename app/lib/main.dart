@@ -15,9 +15,22 @@ import 'update_card.dart';
 import 'service_page.dart';
 import 'branding.dart';
 import 'licenses_page.dart';
+import 'monitoring_pages.dart';
+import 'pdf_report.dart';
+import 'daily_statistics.dart';
+import 'fleet.dart';
+import 'fleet_page.dart';
+import 'remote_monitor.dart';
+import 'remote_page.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(
+        ['Lato'], await rootBundle.loadString('assets/fonts/OFL.txt'));
+  });
   FlutterBluePlus.setLogLevel(LogLevel.none);
   runApp(const JbdApp());
 }
@@ -67,6 +80,8 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   late final BmsController c;
+  late final FleetController fleet;
+  late final RemoteMonitor remote;
   late final AppUpdater updater;
   int tab = 0;
   final tabHistory = <int>[0];
@@ -100,6 +115,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     c = widget.controller ?? BmsController();
+    fleet = FleetController(c);
+    remote = RemoteMonitor(fleet);
+    unawaited(remote.initialize());
     updater = AppUpdater();
     updater.addListener(_versionChanged);
     unawaited(updater.initialize());
@@ -109,6 +127,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    remote.dispose();
+    fleet.dispose();
     if (widget.controller == null) c.dispose();
     updater.removeListener(_versionChanged);
     updater.dispose();
@@ -210,6 +230,31 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await export(diagnostic: true);
     });
   }
+
+  Future<void> exportPdf() => run(() async {
+        final battery = c.selected, sample = c.sample;
+        if (battery == null || sample == null) return;
+        final model = c.model, connected = c.connected, demo = c.demo;
+        final values = await c.store.samples(battery.id, limit: 100000);
+        final records = await c.store.interventions(battery.id);
+        final bytes = await BatteryPdfReport(
+                device: battery.id,
+                name: battery.name,
+                model: model,
+                version: updater.installedName,
+                sample: sample,
+                connected: connected,
+                demo: demo,
+                days: DailyStatistics.calculate(values),
+                interventions: records)
+            .generate();
+        final dir = await getTemporaryDirectory();
+        final file = File(
+            '${dir.path}/ronic_raport_${DateTime.now().millisecondsSinceEpoch}.pdf');
+        await file.writeAsBytes(bytes, flush: true);
+        await Share.shareXFiles([XFile(file.path)],
+            text: 'Raport baterie RONIC · ${battery.name}');
+      });
 
   void devices() => showModalBottomSheet<void>(
       context: context,
@@ -839,6 +884,51 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           child: CircularProgressIndicator(strokeWidth: 2)),
                       title: Text('Citesc informațiile pentru raport…')),
                 ListTile(
+                    leading: const Icon(Icons.cloud_outlined),
+                    title: const Text('Monitorizare la distanță'),
+                    onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => RemotePage(monitor: remote)))),
+                ListTile(
+                    leading: const Icon(Icons.battery_charging_full),
+                    title: const Text('Panou cu mai multe baterii'),
+                    onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => FleetPage(fleet: fleet)))),
+                ListTile(
+                    leading: const Icon(Icons.picture_as_pdf_outlined),
+                    title: const Text('Raport PDF RONIC'),
+                    subtitle: const Text(
+                        'Ultima citire, identificare Bluetooth și fișe Service'),
+                    enabled: c.selected != null && c.sample != null,
+                    onTap: exportPdf),
+                ListTile(
+                    leading: const Icon(Icons.notifications_active_outlined),
+                    title: const Text('Alerte aplicație'),
+                    enabled: c.selected != null,
+                    onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => AlertSettingsPage(c: c)))),
+                ListTile(
+                    leading: const Icon(Icons.bar_chart),
+                    title: const Text('Statistici zilnice'),
+                    enabled: c.selected != null,
+                    onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => DailyStatisticsPage(c: c)))),
+                ListTile(
+                    leading: const Icon(Icons.assignment_outlined),
+                    title: const Text('Fișe de intervenție Service'),
+                    enabled: c.selected != null,
+                    onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => InterventionsPage(c: c)))),
+                ListTile(
                     leading: const Icon(Icons.delete_outline),
                     title: const Text('Șterge istoricul acestei baterii'),
                     enabled: c.selected != null,
@@ -852,7 +942,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           const Center(child: RonicLogo(width: 180, height: 68)),
           const SizedBox(height: 12),
           Text(
-              '$appName ${updater.installedName}\nDate locale, fără cont sau telemetrie. Internetul este folosit pentru actualizări GitHub. Istoricul este păstrat până la 30 de zile, în limita a 100.000 de citiri pentru toate bateriile. Compatibilitatea depinde de modulul și firmware-ul JBD.',
+              '$appName ${updater.installedName}\nDate locale implicit. Internet pentru actualizări GitHub și, numai după configurare și activare, pentru monitorizare pe serverul tău. Istoricul local este păstrat până la 30 de zile, în limita a 100.000 de citiri pentru toate bateriile. Compatibilitatea depinde de modulul și firmware-ul JBD.',
               textAlign: TextAlign.center,
               style: const TextStyle(color: muted, fontSize: 11)),
           TextButton(

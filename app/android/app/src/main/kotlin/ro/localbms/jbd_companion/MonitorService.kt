@@ -12,7 +12,10 @@ import android.os.IBinder
 import android.os.PowerManager
 
 class MonitorService : Service() {
-    companion object { @Volatile var active: Boolean = false }
+    companion object {
+        @Volatile var active: Boolean = false
+        val owners = java.util.concurrent.ConcurrentHashMap<String, String>()
+    }
     private var wakeLock: PowerManager.WakeLock? = null
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -36,6 +39,7 @@ class MonitorService : Service() {
     }
     override fun onDestroy() {
         active = false
+        owners.clear()
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
         super.onDestroy()

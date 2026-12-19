@@ -6,9 +6,21 @@ Numele aplicației și cel de pe telefon este **Ronic Battery Manager**. Sigla R
 
 Aplicația păstrează identificatorul și cheia de semnare JBD Control, deci actualizarea se instalează peste versiunile existente și păstrează datele și parola Service.
 
+## Monitorizare și rapoarte
+
+În **Control → Datele tale** sunt disponibile alertele Android, raportul PDF RONIC, fișele de intervenție Service, statisticile zilnice, panoul cu mai multe baterii și configurarea monitorizării la distanță. Alertele au praguri proprii pentru fiecare baterie, separate de protecțiile hardware, și sunt oprite implicit. Pentru notificări cu ecranul închis activează și monitorizarea în fundal și permite notificările Android.
+
+PDF-ul include identificarea bateriei, momentul ultimei citiri, starea, alarmele, celulele, temperaturile, ultimele 7 zile cu statistici și până la 10 fișe Service. Este generat local, inclusiv fonturile pentru diacritice. Fișa Service salvează motivul, valorile înainte/cerute/recitite și rezultatul operației; salvarea intenției este obligatorie înainte de scriere. Scrierile parțiale sunt marcate neconfirmate. Fișele și copiile configurației rămân la ștergerea istoricului de măsurători.
+
+Statisticile estimează energia și sarcina din citiri consecutive la maximum 90 s distanță, cu separarea încărcării/descărcării și a zilelor calendaristice. Se afișează timpul acoperit; intervalele fără măsurători nu sunt interpolate. Aceste estimări și capacitatea configurată în BMS nu reprezintă o măsurare a sănătății bateriei.
+
+Panoul folosește sesiuni BLE separate, cu maximum 4 conexiuni inclusiv bateria deschisă pentru control. Istoricul și erorile sunt separate după MAC. Stabilitatea simultană necesită verificare pe bateriile și telefonul reale.
+
+Monitorizarea la distanță este opțională și oprită implicit. Necesită un telefon Android gateway lângă baterii și un server propriu cu HTTPS. Pe telefonul de vizualizare sunt disponibile doar citiri. Serverul și instrucțiunile sunt în [`server/README.md`](server/README.md). În această etapă software-ul este verificat cu date simulate; serverul public și echipamentul utilizatorului nu sunt încă instalate/configurate.
+
 ## Raport BMS pentru analiză
 
-Conectează bateria și deschide **Control → Datele tale → Trimite raportul BMS**. Aplicația recitește starea, celulele și modelul, apoi deschide meniul Android de partajare pentru fișierul JSON. Salvează fișierul sau trimite-l printr-o aplicație aleasă, apoi atașează-l în conversația ChatGPT. Nu există trimitere automată către un server sau către această conversație.
+Conectează bateria și deschide **Control → Datele tale → Trimite raportul BMS**. Aplicația recitește starea, celulele și modelul, apoi deschide meniul Android de partajare pentru fișierul JSON. Salvează fișierul sau trimite-l printr-o aplicație aleasă, apoi atașează-l în conversația ChatGPT. Raportul JSON nu este trimis automat către un server sau către această conversație.
 
 Raportul include numele și ID-ul Bluetooth, modelul și firmware-ul raportate, data fabricației, temperaturile, celulele, alarmele, serviciile GATT, ultimele răspunsuri pentru citirile folosite de aplicație și jurnalul recent. Nu include parole sau istoricul complet de măsurători. Revizia hardware rămâne necunoscută dacă nu este furnizată. Datele demo sunt marcate explicit.
 
@@ -36,7 +48,7 @@ Butonul de revizuire rămâne fix deasupra barei Android. Butonul Back revine di
 
 ## Actualizări
 
-Aplicația verifică automat GitHub Releases, cel mult o dată la 8 ore. Poți verifica manual în **Control → Aplicație → Verifică acum**. Actualizarea se descarcă prin HTTPS, se verifică dimensiunea și SHA-256, apoi Android verifică identificatorul, versiunea și semnătura APK-ului. Instalarea cere confirmarea standard Android. Nu există token GitHub în aplicație și nu sunt încărcate datele bateriei.
+Aplicația verifică automat GitHub Releases, cel mult o dată la 8 ore. Poți verifica manual în **Control → Aplicație → Verifică acum**. Actualizarea se descarcă prin HTTPS, se verifică dimensiunea și SHA-256, apoi Android verifică identificatorul, versiunea și semnătura APK-ului. Instalarea cere confirmarea standard Android. Nu există token GitHub în aplicație. Mecanismul de actualizare nu încarcă datele bateriei.
 
 Versiunea inițială 1.0.0 nu avea mecanism de actualizare: instalează o singură dată APK-ul nou peste ea. Datele se păstrează, deoarece identificatorul și cheia de semnare sunt aceleași.
 
