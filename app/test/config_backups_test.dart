@@ -37,7 +37,7 @@ void main() {
       await expectLater(
           c.saveParameters({...c.parameterValues, 0: 11000}), throwsStateError);
       expect(transport.commands.any((r) => r[1] == 0x5a), false);
-      await c.service.authenticate('service-backup-test');
+      await c.service.authenticate('000000');
       await c.saveParameters({...c.parameterValues, 0: 11000});
       expect(c.parameterValues[0], 11000);
       expect(initial.values[0], 10000);

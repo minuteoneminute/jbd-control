@@ -35,11 +35,10 @@ class _ServicePageState extends State<ServicePage> {
   Future<void> submit() async {
     setState(() => error = '');
     try {
-      final creating = !service.configured;
-      if ((creating || changing) && next.text != repeat.text) {
+      if (changing && next.text != repeat.text) {
         throw ArgumentError('Parolele noi nu coincid.');
       }
-      await service.authenticate(creating ? next.text : current.text,
+      await service.authenticate(current.text,
           newPassword: changing ? next.text : null);
       current.clear();
       next.clear();
@@ -102,16 +101,14 @@ class _ServicePageState extends State<ServicePage> {
                       child: const Text('Schimbă parola')),
                 ] else ...[
                   Text(
-                      !service.configured
-                          ? 'Alege parola Service'
-                          : changing
-                              ? 'Schimbă parola Service'
-                              : 'Deblochează modul Service',
+                      changing
+                          ? 'Schimbă parola Service'
+                          : 'Deblochează modul Service',
                       style: const TextStyle(
                           fontSize: 22, fontWeight: FontWeight.w600)),
-                  if (service.configured) field(current, 'Parola curentă'),
-                  if (!service.configured || changing) ...[
-                    field(next, 'Parolă nouă · minimum 8 caractere'),
+                  field(current, 'Parola Service'),
+                  if (changing) ...[
+                    field(next, 'Parolă nouă · minimum 6 caractere'),
                     field(repeat, 'Repetă parola nouă'),
                   ],
                   if (error.isNotEmpty)
@@ -125,11 +122,9 @@ class _ServicePageState extends State<ServicePage> {
                       onPressed: service.working ? null : submit,
                       child: Text(service.working
                           ? 'Verific…'
-                          : !service.configured
-                              ? 'Salvează parola și deblochează'
-                              : changing
-                                  ? 'Salvează parola nouă'
-                                  : 'Deblochează')),
+                          : changing
+                              ? 'Salvează parola nouă'
+                              : 'Deblochează')),
                 ],
               ])),
             )),

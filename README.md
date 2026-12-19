@@ -26,7 +26,7 @@ Monitorizare baterie și celule, temperaturi, alarme, grafice, istoric local, CS
 
 ## Mod Service și revenirea la configurație
 
-În **Control → Mod Service** alegi parola la prima utilizare. Citirea parametrilor rămâne disponibilă fără parolă; editarea și restaurarea necesită deblocare. Parola poate fi schimbată cu parola curentă. Sesiunea expiră după 15 minute și se blochează când aplicația trece în fundal. Parola este locală acestei aplicații și nu schimbă autentificarea Bluetooth a BMS-ului.
+În **Control → Mod Service** introduci parola pentru deblocare. Parola implicită este **`000000`**, exact șase zerouri. Nu există alegerea unei parole la prima pornire: aplicația pregătește parola implicită și rămâne blocată până când este introdusă corect. Citirea parametrilor rămâne disponibilă fără parolă; editarea, scrierea și restaurarea necesită deblocare. Parola poate fi schimbată numai folosind parola curentă, cu minimum 6 caractere pentru parola nouă. O parolă deja salvată în versiunile anterioare se păstrează la actualizare. Sesiunea expiră după 15 minute și se blochează când aplicația trece în fundal. Parola protejează operațiile din această aplicație și nu schimbă autentificarea Bluetooth a BMS-ului.
 
 La prima citire V12 se salvează **configurația inițială** a bateriei pe telefon. Înainte de fiecare scriere se salvează încă o copie; sunt păstrate configurația inițială și ultimele 20 de copii pentru fiecare baterie. Dacă salvarea copiei eșuează, scrierea este oprită. Ștergerea istoricului de măsurători păstrează copiile configurației.
 

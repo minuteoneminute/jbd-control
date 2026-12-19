@@ -122,7 +122,7 @@ void main() {
       await c.setMos(true, false);
       expect(c.sample!.dischargingEnabled, false);
       await c.readParameters();
-      await c.service.authenticate('test-service-password');
+      await c.service.authenticate('000000');
       final next = {...c.parameterValues, 0: 11000};
       await c.saveParameters(next);
       expect(c.parameterValues[0], 11000);
@@ -183,7 +183,7 @@ void main() {
     try {
       await c.connect('demo', 'Demo', simulated: true);
       await c.readParameters();
-      await c.service.authenticate('test-service-password');
+      await c.service.authenticate('000000');
       final next = {...c.parameterValues, 0: 11000, 8: 3301};
       await expectLater(c.saveParameters(next), throwsStateError);
       expect(c.parameterValues, isEmpty);
@@ -205,7 +205,7 @@ void main() {
     try {
       await c.connect('demo', 'Demo', simulated: true);
       await c.readParameters();
-      await c.service.authenticate('test-service-password');
+      await c.service.authenticate('000000');
       final next = {...c.parameterValues, 0: 11000};
       await transport.exchange(JbdProtocol.request(0xfa,
           write: true, data: [0, 0, 1, ...JbdProtocol.bytes(12000)]));

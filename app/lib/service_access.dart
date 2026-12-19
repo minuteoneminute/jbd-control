@@ -32,11 +32,21 @@ Future<List<int>> _serviceVerifier(Map<String, String> input) async {
       .bytes;
 }
 
+Future<String> _credentialRecord(String password) async {
+  final random = Random.secure();
+  final salt = base64Encode(List.generate(16, (_) => random.nextInt(256)));
+  final verifier =
+      await compute(_serviceVerifier, {'password': password, 'salt': salt});
+  return jsonEncode(
+      {'version': 1, 'salt': salt, 'verifier': base64Encode(verifier)});
+}
+
 class ServiceAccess extends ChangeNotifier {
   ServiceAccess({ServiceCredentialStore? store})
       : _store = store ?? SecureServiceCredentialStore();
   final ServiceCredentialStore _store;
   String? _record;
+  Future<void>? _initializing;
   bool ready = false, working = false, _disposed = false;
   String error = '';
   DateTime? _until, _blockedUntil;
@@ -50,8 +60,25 @@ class ServiceAccess extends ChangeNotifier {
 
   Future<void> initialize() async {
     if (ready) return;
+    final pending = _initializing;
+    if (pending != null) return pending;
+    final work = _loadCredentials();
+    _initializing = work;
     try {
-      _record = await _store.read();
+      await work;
+    } finally {
+      _initializing = null;
+    }
+  }
+
+  Future<void> _loadCredentials() async {
+    try {
+      var record = await _store.read();
+      if (record == null) {
+        record = await _credentialRecord('000000');
+        await _store.write(record);
+      }
+      _record = record;
       error = '';
       ready = true;
     } catch (_) {
@@ -93,33 +120,24 @@ class ServiceAccess extends ChangeNotifier {
       if (_blockedUntil?.isAfter(DateTime.now()) == true) {
         throw StateError('Prea multe încercări. Așteaptă 30 de secunde.');
       }
-      if (configured) {
-        final saved = jsonDecode(_record!) as Map<String, dynamic>;
-        final actual = await compute(_serviceVerifier,
-            {'password': password, 'salt': saved['salt'] as String});
-        final matches =
-            Mac(actual) == Mac(base64Decode(saved['verifier'] as String));
-        if (!matches) {
-          if (++_failures >= 5) {
-            _blockedUntil = DateTime.now().add(const Duration(seconds: 30));
-            _failures = 0;
-          }
-          throw StateError('Parolă Service incorectă.');
+      final saved = jsonDecode(_record!) as Map<String, dynamic>;
+      final actual = await compute(_serviceVerifier,
+          {'password': password, 'salt': saved['salt'] as String});
+      final matches =
+          Mac(actual) == Mac(base64Decode(saved['verifier'] as String));
+      if (!matches) {
+        if (++_failures >= 5) {
+          _blockedUntil = DateTime.now().add(const Duration(seconds: 30));
+          _failures = 0;
         }
+        throw StateError('Parolă Service incorectă.');
       }
-      if (!configured || newPassword != null) {
-        final next = newPassword ?? password;
-        if (next.length < 8 || next.length > 128) {
+      if (newPassword != null) {
+        if (newPassword.length < 6 || newPassword.length > 128) {
           throw ArgumentError(
-              'Parola trebuie să aibă între 8 și 128 de caractere.');
+              'Parola trebuie să aibă între 6 și 128 de caractere.');
         }
-        final random = Random.secure();
-        final salt =
-            base64Encode(List.generate(16, (_) => random.nextInt(256)));
-        final verifier =
-            await compute(_serviceVerifier, {'password': next, 'salt': salt});
-        final record = jsonEncode(
-            {'version': 1, 'salt': salt, 'verifier': base64Encode(verifier)});
+        final record = await _credentialRecord(newPassword);
         await _store.write(record);
         _record = record;
       }

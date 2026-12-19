@@ -1,7 +1,7 @@
-Aplicația se numește **Ronic Battery Manager**, inclusiv în lista de aplicații Android, actualizări, notificări și rapoarte.
+Modul Service are parola implicită **000000** (exact șase zerouri). La prima utilizare se cere această parolă; nu se mai oferă alegerea unei parole fără autentificare.
 
-Sigla RONIC apare în partea de sus a tuturor paginilor, inclusiv Service, Parametri BMS, scanner QR și licențe, precum și în meniurile pentru baterii și copii de siguranță.
+Editarea, scrierea și restaurarea parametrilor BMS necesită deblocare Service. Citirea și exportul rămân disponibile fără deblocare. Schimbarea parolei necesită parola curentă; sunt acceptate parole noi de minimum 6 caractere.
 
-Pictograma telefonului folosește fișierul favicon.png furnizat. Sunt incluse variante pentru toate densitățile și pictograma adaptivă pentru Android modern.
+Parolele deja salvate în versiunile anterioare rămân valabile la actualizare. Dacă nu există o parolă salvată, se pregătește automat cea implicită. Sesiunea se blochează în fundal și după cel mult 15 minute.
 
-Actualizarea se instalează peste versiunile existente cu aceeași semnătură și păstrează datele locale, parola Service și copiile configurațiilor. Include funcțiile de Service, restaurare și navigare Back din versiunea precedentă.
+Actualizarea păstrează datele locale, copiile configurațiilor, sigla RONIC și pictograma din favicon.png. Dacă parola implicită nu poate fi pregătită în stocarea securizată, aplicația nu permite deblocarea sau scrierea parametrilor.
