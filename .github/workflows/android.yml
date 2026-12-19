@@ -41,6 +41,11 @@ jobs:
       - name: Choose monotonically increasing version
         id: version
         run: |
+          current=$(gh api "repos/${GH_REPO}/git/ref/heads/main" --jq '.object.sha')
+          if [ "$current" != "$GITHUB_SHA" ]; then
+            echo 'A newer commit is queued; only the current main commit is released.'
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
           echo "name=1.0.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
           echo "code=$((GITHUB_RUN_NUMBER + 1))" >> "$GITHUB_OUTPUT"
           published=$(gh release view "v1.0.${GITHUB_RUN_NUMBER}" --json isDraft --jq '.isDraft' 2>/dev/null || true)
@@ -82,6 +87,11 @@ jobs:
         env:
           VERSION_NAME: ${{ steps.version.outputs.name }}
         run: |
+          current=$(gh api "repos/${GH_REPO}/git/ref/heads/main" --jq '.object.sha')
+          if [ "$current" != "$GITHUB_SHA" ]; then
+            echo 'Skipping obsolete build; a newer main commit will publish its release.'
+            exit 0
+          fi
           tag="v${VERSION_NAME}"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/* --clobber

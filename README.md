@@ -14,7 +14,7 @@ Versiunea inițială 1.0.0 nu avea mecanism de actualizare: instalează o singur
 
 ## Publicare automată
 
-Orice push pe `main`, după verificări și teste, generează un APK semnat și o versiune GitHub Release. Workflow-ul atribuie `1.0.<numărul rulării>` și un cod de versiune crescător. Release-ul se pregătește ca draft și se publică numai după încărcarea APK-ului și a manifestului `update.json`. O versiune deja publicată nu este înlocuită la rerularea aceluiași workflow.
+Orice push pe `main`, după verificări și teste, generează un APK semnat și o versiune GitHub Release. Dacă între timp ajunge un commit nou, compilarea veche nu se publică; următoarea rulare publică versiunea curentă din `main`. Workflow-ul atribuie `1.0.<numărul rulării>` și un cod de versiune crescător; numerele pot avea pauze. Release-ul se pregătește ca draft și se publică numai după încărcarea APK-ului și a manifestului `update.json`. O versiune deja publicată nu este înlocuită la rerularea aceluiași workflow.
 
 Cheia și parolele de semnare sunt păstrate numai în GitHub Actions Secrets și în fișierele private locale. Nu sunt în istoricul Git. Pull request-urile rulează verificări fără acces la cheia de semnare.
 
