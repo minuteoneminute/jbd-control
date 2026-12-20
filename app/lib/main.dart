@@ -740,14 +740,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       section('Controlul bateriei'),
       const SizedBox(height: 8),
       Text(
-          'Comenzile sunt disponibile doar cu o citire recentă. „Activ” reprezintă starea MOS raportată de BMS.',
+          'Comenzile sunt disponibile doar cu o citire recentă. Eticheta arată acțiunea, iar comutatorul arată starea raportată de BMS.',
           style: TextStyle(color: context.tones.muted, fontSize: 12)),
       const SizedBox(height: 12),
       Card(
           margin: EdgeInsets.zero,
           child: Column(children: [
             SwitchListTile(
-                title: const Text('Încărcare'),
+                title: Text(s == null
+                    ? 'Încărcare'
+                    : s.chargingEnabled
+                        ? 'Oprește încărcarea'
+                        : 'Pornește încărcarea'),
                 subtitle: Text(s == null
                     ? 'Necunoscută'
                     : s.chargingEnabled
@@ -758,7 +762,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     ? (v) => toggleMos(v, s!.dischargingEnabled)
                     : null),
             SwitchListTile(
-                title: const Text('Descărcare'),
+                title: Text(s == null
+                    ? 'Descărcare'
+                    : s.dischargingEnabled
+                        ? 'Oprește descărcarea'
+                        : 'Pornește descărcarea'),
                 subtitle: Text(s == null
                     ? 'Necunoscută'
                     : s.dischargingEnabled

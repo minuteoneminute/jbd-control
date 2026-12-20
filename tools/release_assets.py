@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'LiFePO₄ este profilul implicit pentru bateriile noi și înregistrările fără un profil salvat. Li-ion/NMC și Nespecificată rămân disponibile în Config → Chimia bateriei. Profilurile deja salvate se păstrează. Alegerea profilului nu modifică parametrii din BMS. Parola Service, istoricul și celelalte funcții se păstrează.'}
+    'notes': 'Comenzile afișează Oprește încărcarea / Pornește încărcarea și Oprește descărcarea / Pornește descărcarea, în funcție de starea raportată de BMS. Confirmarea și recitirea sunt păstrate; comenzile sunt dezactivate fără citire recentă. LiFePO₄ rămâne profilul implicit pentru bateriile noi. Profilurile salvate, parola Service și istoricul se păstrează.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'

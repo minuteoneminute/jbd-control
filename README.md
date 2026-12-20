@@ -8,6 +8,8 @@ Interfața folosește verdele și portocaliul din favicon pentru butoane, naviga
 
 Bara de navigare este **Baterie · Celule · Config · Control**. În **Celule → Istoric** sunt disponibile graficele și jurnalul; Back revine întâi la celule. **Config** reunește parametrii bateriei, profilul chimic și accesul Service. **Control** are patru meniuri: Comenzi baterie, Monitorizare, Rapoarte și date, Setări aplicație. Pagina de pornire invită la conectarea bateriei RONIC ENERGY și adaptează afișarea pe ecrane mici pentru a păstra butonul de conectare vizibil.
 
+În **Control → Comenzi baterie**, eticheta indică acțiunea disponibilă: **Oprește încărcarea / Oprește descărcarea** când funcția este activă, respectiv **Pornește încărcarea / Pornește descărcarea** când este oprită. Starea vine din BMS și este recitită după confirmarea comenzii. Fără o citire recentă, comenzile sunt dezactivate.
+
 Aplicația păstrează identificatorul și cheia de semnare JBD Control, deci actualizarea se instalează peste versiunile existente și păstrează datele și parola Service.
 
 ## Monitorizare și rapoarte
