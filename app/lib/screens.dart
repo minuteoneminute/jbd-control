@@ -860,7 +860,7 @@ class _ParameterPageState extends State<ParameterPage> {
                         const Padding(
                             padding: EdgeInsets.only(top: 12),
                             child: Text(
-                                'Selectează chimia bateriei din pagina Control pentru a permite modificări.',
+                                'Selectează chimia bateriei din pagina Config pentru a permite modificări.',
                                 style: TextStyle(color: Colors.amber))),
                       const SizedBox(height: 20),
                       for (final p in parameters)

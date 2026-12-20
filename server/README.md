@@ -39,8 +39,8 @@ Acesta este un pas de instalare pe serverul ales, nu este făcut automat prin in
 
 ## Configurarea telefoanelor
 
-1. Gateway: conectează pe rând fiecare baterie prin Bluetooth/QR ca să fie salvată. În **Control → Panou cu mai multe baterii**, bifează bateriile și activează **Continuă în fundal**. Se reține selecția pentru următoarea pornire a aplicației; monitorizarea în fundal se activează din nou explicit după repornire.
-2. În **Control → Monitorizare la distanță → Configurează conexiunea**, introdu `https://domeniul-tău`, bifează publicarea, introdu ID-ul `ronic-1` și cheia de publicare. La salvare autorizezi transmiterea bateriilor bifate. Datele demo ale paginii de control nu sunt publicate.
+1. Gateway: conectează pe rând fiecare baterie prin Bluetooth/QR ca să fie salvată. În **Control → Monitorizare → Panou cu mai multe baterii**, bifează bateriile și activează **Continuă în fundal**. Se reține selecția pentru următoarea pornire a aplicației; monitorizarea în fundal se activează din nou explicit după repornire.
+2. În **Control → Monitorizare → Monitorizare la distanță → Configurează conexiunea**, introdu `https://domeniul-tău`, bifează publicarea, introdu ID-ul `ronic-1` și cheia de publicare. La salvare autorizezi transmiterea bateriilor bifate. Datele demo ale paginii de control nu sunt publicate.
 3. Pe telefonul de vizualizare introdu aceeași adresă, bifează vizualizarea și introdu numai cheia de vizualizare. Nu este necesară conexiune Bluetooth la baterii.
 
 Aplicația publică/reîmprospătează aproximativ la 15 secunde. Cheile sunt salvate în stocarea securizată Android, separat de parola Service. Nu sunt acceptate redirecționări HTTP sau chei în URL. Telefonul de vizualizare nu poate trimite comenzi BMS.

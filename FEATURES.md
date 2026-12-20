@@ -2,6 +2,8 @@
 
 Obiectiv autorizat: toate funcțiile propuse, mai puțin gruparea pe locații.
 
+Reorganizare solicitată la 20.12.2026: mesaj de conectare RONIC ENERGY, Istoric în Celule, Config în bara de jos și meniuri Control separate pentru comenzi, monitorizare, rapoarte/date și setările aplicației. Config păstrează citirea fără parolă și deblocarea Service obligatorie pentru modificare/restaurare. Back revine din istoric la celule înainte de a părăsi secțiunea. Verificare: analiză statică fără erori și 69 de teste Flutter trecute, incluzând navigarea Back, cele patru meniuri Control, actualizarea comenzilor la deconectare, citirea fără PIN și blocarea/deblocarea câmpurilor parametrilor. Butonul de conectare este verificat deasupra barei de navigare pe ecran de 320×568.
+
 Extindere solicitată la 20.12.2026: estimări separate pentru timpul de încărcare și descărcare, plus culorile RONIC în interiorul aplicației. Sunt afișate în pagina bateriei, panoul cu mai multe baterii și vizualizarea la distanță; estimările folosesc capacitatea Ah și curentul recent pentru regimul activ. Verdele `#3ca500` și portocaliul `#ed5d18` provin din favicon, cu accente luminoase pentru text pe fundal închis.
 
 Verificare a acestei extinderi: analiza statică fără erori și 65 de teste Flutter trecute, incluzând calculele de timp, date neactuale/invalide, repaus, rotunjirea minutelor și afișarea la text mărit pe ecran de 320×568. Interfața de încărcare și descărcare a fost randată și verificată vizual; contrastul butoanelor și accentelor depășește 4,5:1 pe fundalurile folosite.

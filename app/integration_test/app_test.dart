@@ -31,6 +31,8 @@ void main() {
     expect(await controller.store.samples('demo'), isNotEmpty);
     await tester.tap(find.text('Control').last);
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Comenzi baterie'));
+    await tester.pumpAndSettle();
     final switches = find.byType(SwitchListTile);
     for (var i = 0; i < 30 && !controller.canControl; i++) {
       await tester.pump(const Duration(milliseconds: 200));
@@ -41,6 +43,11 @@ void main() {
     await tester.tap(find.text('Confirmă'));
     await tester.pumpAndSettle(const Duration(milliseconds: 200));
     expect(find.text('MOS oprit'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Config').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Parametri și protecții V12'));
     await tester.tap(find.text('Parametri și protecții V12'));
     await tester.pumpAndSettle(const Duration(milliseconds: 200));
     expect(find.text('Parametri BMS · V12'), findsOneWidget);

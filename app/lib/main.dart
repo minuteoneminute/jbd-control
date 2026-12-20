@@ -60,6 +60,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   late final RemoteMonitor remote;
   late final AppUpdater updater;
   int tab = 0;
+  int cellsTab = 0;
   final tabHistory = <int>[0];
   void selectTab(int value) {
     if (value == tab) return;
@@ -71,6 +72,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   void previousTab() {
+    if (tab == 1 && cellsTab == 1) {
+      setState(() => cellsTab = 0);
+      return;
+    }
     if (tabHistory.length > 1) {
       setState(() {
         tabHistory.removeLast();
@@ -249,7 +254,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           child: Scaffold(
             appBar: RonicAppBar(
                 title: appName,
-                leading: tabHistory.length > 1
+                leading: tabHistory.length > 1 || (tab == 1 && cellsTab == 1)
                     ? IconButton(
                         tooltip: 'Înapoi',
                         onPressed: previousTab,
@@ -331,7 +336,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                     style: const TextStyle(
                                         color: accentGreen, fontSize: 12))),
                             TextButton(
-                                onPressed: () => selectTab(3),
+                                onPressed: () {
+                                  selectTab(3);
+                                  unawaited(openControlSection(
+                                      'Setări aplicație', appSettings));
+                                },
                                 child: const Text('Vezi')),
                           ])),
                     if (c.error.isNotEmpty)
@@ -351,8 +360,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     Expanded(
                         child: IndexedStack(index: tab, children: [
                       overview(),
-                      cellPage(),
-                      HistoryPage(c: c, export: () => export()),
+                      cellsAndHistory(),
+                      configuration(),
                       settings()
                     ])),
                   ]),
@@ -367,54 +376,62 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   NavigationDestination(
                       icon: Icon(Icons.grid_view_rounded), label: 'Celule'),
                   NavigationDestination(
-                      icon: Icon(Icons.show_chart_rounded), label: 'Istoric'),
+                      icon: Icon(Icons.settings_outlined),
+                      selectedIcon: Icon(Icons.settings),
+                      label: 'Config'),
                   NavigationDestination(
                       icon: Icon(Icons.tune_rounded), label: 'Control')
                 ]),
           )));
 
   Widget empty(
-          {String title = 'Bateria ta, mai clar.',
+          {String title = 'Energia ta, sub control.',
           String text =
-              'Conectează un BMS JBD prin Bluetooth pentru a vedea starea bateriei, celulele și alarmele.'}) =>
-      Center(
-          child: SingleChildScrollView(
-              padding: const EdgeInsets.all(28),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Container(
-                    padding: const EdgeInsets.all(27),
-                    decoration: const BoxDecoration(
-                        color: surface, shape: BoxShape.circle),
-                    child: const Icon(Icons.battery_charging_full_rounded,
-                        color: accentGreen, size: 64)),
-                const SizedBox(height: 25),
-                Text(title,
-                    style: const TextStyle(
-                        fontSize: 31,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -1),
-                    textAlign: TextAlign.center),
-                const SizedBox(height: 12),
-                Text(text,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: muted)),
-                const SizedBox(height: 28),
-                FilledButton.icon(
-                    onPressed: devices,
-                    icon: const Icon(Icons.bluetooth_searching),
-                    label: const Text('Conectează bateria')),
-                const SizedBox(height: 10),
-                TextButton(
-                    onPressed: c.connecting || c.busy
-                        ? null
-                        : () => run(() => c.connect(
-                            'demo', 'Baterie demonstrativă',
-                            simulated: true)),
-                    child: const Text('Explorează modul demo')),
-                const SizedBox(height: 14),
-                const Text('Local · Fără cont · Date pe telefon',
-                    style: TextStyle(fontSize: 12, color: muted)),
-              ])));
+              'Conectează bateria ta RONIC ENERGY prin Bluetooth pentru a vedea nivelul de încărcare, celulele și alarmele.'}) =>
+      LayoutBuilder(builder: (context, box) {
+        final compact = box.maxHeight < 440;
+        return Center(
+            child: SingleChildScrollView(
+                padding: EdgeInsets.all(compact ? 20 : 28),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  if (!compact) ...[
+                    Container(
+                        padding: const EdgeInsets.all(27),
+                        decoration: const BoxDecoration(
+                            color: surface, shape: BoxShape.circle),
+                        child: const Icon(Icons.battery_charging_full_rounded,
+                            color: accentGreen, size: 64)),
+                    const SizedBox(height: 25),
+                  ],
+                  Text(title,
+                      style: TextStyle(
+                          fontSize: compact ? 26 : 31,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -1),
+                      textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  Text(text,
+                      textAlign: TextAlign.center,
+                      style:
+                          TextStyle(color: muted, fontSize: compact ? 13 : 14)),
+                  SizedBox(height: compact ? 18 : 28),
+                  FilledButton.icon(
+                      onPressed: devices,
+                      icon: const Icon(Icons.bluetooth_searching),
+                      label: const Text('Conectează bateria')),
+                  const SizedBox(height: 10),
+                  TextButton(
+                      onPressed: c.connecting || c.busy
+                          ? null
+                          : () => run(() => c.connect(
+                              'demo', 'Baterie demonstrativă',
+                              simulated: true)),
+                      child: const Text('Explorează modul demo')),
+                  SizedBox(height: compact ? 6 : 14),
+                  const Text('Local · Fără cont · Date pe telefon',
+                      style: TextStyle(fontSize: 12, color: muted)),
+                ])));
+      });
 
   Widget overview() {
     final s = c.sample;
@@ -544,6 +561,34 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ]));
   }
 
+  Widget cellsAndHistory() => Column(children: [
+        Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            child: SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<int>(
+                    segments: const [
+                      ButtonSegment(
+                          value: 0,
+                          label: Text('Celule'),
+                          icon: Icon(Icons.grid_view_rounded)),
+                      ButtonSegment(
+                          value: 1,
+                          label: Text('Istoric'),
+                          icon: Icon(Icons.show_chart_rounded)),
+                    ],
+                    selected: {
+                      cellsTab
+                    },
+                    onSelectionChanged: (value) =>
+                        setState(() => cellsTab = value.single)))),
+        Expanded(
+            child: IndexedStack(index: cellsTab, children: [
+          cellPage(),
+          HistoryPage(c: c, export: () => export()),
+        ])),
+      ]);
+
   Widget cellPage() {
     final s = c.sample;
     if (s == null || s.cells.isEmpty) {
@@ -666,268 +711,328 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
-  Widget settings() {
+  Widget menuList(List<Widget> children) => ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 25), children: children);
+
+  Future<void> openControlSection(String title, Widget Function() body) =>
+      Navigator.push<void>(
+          context,
+          MaterialPageRoute<void>(
+              builder: (_) => AnimatedBuilder(
+                  animation: Listenable.merge([c, updater]),
+                  builder: (context, _) => Scaffold(
+                      appBar: RonicAppBar(title: title),
+                      body: SafeArea(top: false, child: body())))));
+
+  Widget controlEntry(String title, String subtitle, IconData icon,
+          Widget Function() body) =>
+      Card(
+          margin: const EdgeInsets.only(bottom: 12),
+          child: ListTile(
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              leading: Icon(icon, color: accentGreen),
+              title: Text(title),
+              subtitle: Text(subtitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => unawaited(openControlSection(title, body))));
+
+  Widget settings() => menuList([
+        section('Controlul bateriei'),
+        const SizedBox(height: 12),
+        controlEntry(
+            'Comenzi baterie',
+            'Permite sau oprește încărcarea și descărcarea',
+            Icons.power_settings_new,
+            commandsPage),
+        controlEntry(
+            'Monitorizare',
+            'Alerte, mai multe baterii și acces la distanță',
+            Icons.monitor_heart_outlined,
+            monitoring),
+        controlEntry(
+            'Rapoarte și date',
+            'PDF, diagnostic BMS, CSV, statistici și intervenții',
+            Icons.folder_outlined,
+            reportsPage),
+        controlEntry(
+            'Setări aplicație',
+            'Conexiune Bluetooth, actualizări și preferințe',
+            Icons.settings_outlined,
+            appSettings),
+      ]);
+
+  Widget commandsPage() {
     final s = c.sample;
-    return ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 25),
-        children: [
-          section('Controlul bateriei'),
-          const SizedBox(height: 8),
-          const Text(
-              'Comenzile sunt disponibile doar cu o citire recentă. „Activ” reprezintă starea MOS raportată de BMS.',
-              style: TextStyle(color: muted, fontSize: 12)),
-          const SizedBox(height: 12),
-          Card(
-              margin: EdgeInsets.zero,
-              child: Column(children: [
-                SwitchListTile(
-                    title: const Text('Încărcare'),
-                    subtitle: Text(s == null
-                        ? 'Necunoscută'
-                        : s.chargingEnabled
-                            ? 'MOS activ'
-                            : 'MOS oprit'),
-                    value: s?.chargingEnabled ?? false,
-                    onChanged: c.canControl
-                        ? (v) => toggleMos(v, s!.dischargingEnabled)
-                        : null),
-                SwitchListTile(
-                    title: const Text('Descărcare'),
-                    subtitle: Text(s == null
-                        ? 'Necunoscută'
-                        : s.dischargingEnabled
-                            ? 'MOS activ'
-                            : 'MOS oprit'),
-                    value: s?.dischargingEnabled ?? false,
-                    onChanged: c.canControl
-                        ? (v) => toggleMos(s!.chargingEnabled, v)
-                        : null)
-              ])),
-          const SizedBox(height: 22),
-          section('Configurare BMS'),
-          Card(
-              child: ListTile(
-                  leading: Icon(
-                      c.service.unlocked ? Icons.lock_open : Icons.lock_outline,
-                      color: accentGreen),
-                  title: const Text('Mod Service'),
-                  subtitle: Text(c.service.unlocked
-                      ? 'Deblocat · modificare și restaurare parametri'
-                      : 'Blocat · parametri disponibili pentru citire'),
+    return menuList([
+      section('Controlul bateriei'),
+      const SizedBox(height: 8),
+      const Text(
+          'Comenzile sunt disponibile doar cu o citire recentă. „Activ” reprezintă starea MOS raportată de BMS.',
+          style: TextStyle(color: muted, fontSize: 12)),
+      const SizedBox(height: 12),
+      Card(
+          margin: EdgeInsets.zero,
+          child: Column(children: [
+            SwitchListTile(
+                title: const Text('Încărcare'),
+                subtitle: Text(s == null
+                    ? 'Necunoscută'
+                    : s.chargingEnabled
+                        ? 'MOS activ'
+                        : 'MOS oprit'),
+                value: s?.chargingEnabled ?? false,
+                onChanged: c.canControl
+                    ? (v) => toggleMos(v, s!.dischargingEnabled)
+                    : null),
+            SwitchListTile(
+                title: const Text('Descărcare'),
+                subtitle: Text(s == null
+                    ? 'Necunoscută'
+                    : s.dischargingEnabled
+                        ? 'MOS activ'
+                        : 'MOS oprit'),
+                value: s?.dischargingEnabled ?? false,
+                onChanged: c.canControl
+                    ? (v) => toggleMos(s!.chargingEnabled, v)
+                    : null)
+          ])),
+    ]);
+  }
+
+  Widget configuration() => menuList([
+        section('Configurația bateriei'),
+        const SizedBox(height: 8),
+        const Text(
+            'Citire fără parolă. Modificarea și restaurarea parametrilor necesită deblocarea Service.',
+            style: TextStyle(color: muted, fontSize: 12)),
+        const SizedBox(height: 12),
+        Card(
+            child: ListTile(
+                leading: Icon(
+                    c.service.unlocked ? Icons.lock_open : Icons.lock_outline,
+                    color: accentGreen),
+                title: const Text('Mod Service'),
+                subtitle: Text(c.service.unlocked
+                    ? 'Deblocat · modificare și restaurare parametri'
+                    : 'Blocat · parametri disponibili pentru citire'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                        builder: (_) => ServicePage(service: c.service))))),
+        Card(
+            margin: const EdgeInsets.only(top: 12),
+            child: Column(children: [
+              ListTile(
+                  leading: const Icon(Icons.tune_rounded, color: accentGreen),
+                  title: const Text('Parametri și protecții V12'),
+                  subtitle: const Text(
+                      'Citire, modificări și verificare după salvare'),
                   trailing: const Icon(Icons.chevron_right),
+                  enabled: c.canControl,
+                  onTap: () => run(() async {
+                        final device = c.selected?.id;
+                        await c.readParameters();
+                        if (mounted && tab == 2 && c.selected?.id == device) {
+                          await Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                  builder: (_) => ParameterPage(c: c)));
+                        }
+                      })),
+              ListTile(
+                  leading: const Icon(Icons.memory_rounded, color: accentGreen),
+                  title: const Text('Model'),
+                  subtitle: Text(
+                      c.model.isEmpty ? 'Va fi citit la conectare' : c.model)),
+              ListTile(
+                  leading:
+                      const Icon(Icons.battery_std_rounded, color: accentGreen),
+                  title: const Text('Chimia bateriei'),
+                  subtitle: Text(chemistryName(c.chemistry)),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: c.selected == null
+                      ? null
+                      : () async {
+                          final value = await showDialog<Chemistry>(
+                              context: context,
+                              builder: (context) => SimpleDialog(
+                                  title: const Text(
+                                      'Chimia din specificația bateriei'),
+                                  children: Chemistry.values
+                                      .map((v) => SimpleDialogOption(
+                                          onPressed: () =>
+                                              Navigator.pop(context, v),
+                                          child: Padding(
+                                              padding: const EdgeInsets.all(8),
+                                              child: Text(chemistryName(v)))))
+                                      .toList()));
+                          if (value != null) await c.setChemistry(value);
+                        }),
+            ])),
+      ]);
+
+  Widget monitoring() => menuList([
+        Card(
+            child: Column(children: [
+          ListTile(
+              leading: const Icon(Icons.battery_charging_full),
+              title: const Text('Panou cu mai multe baterii'),
+              onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                      builder: (_) => FleetPage(fleet: fleet)))),
+          ListTile(
+              leading: const Icon(Icons.notifications_active_outlined),
+              title: const Text('Alerte aplicație'),
+              enabled: c.selected != null,
+              onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                      builder: (_) => AlertSettingsPage(c: c)))),
+          ListTile(
+              leading: const Icon(Icons.cloud_outlined),
+              title: const Text('Monitorizare la distanță'),
+              onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                      builder: (_) => RemotePage(monitor: remote)))),
+        ])),
+      ]);
+
+  Widget reportsPage() => menuList([
+        Card(
+            margin: const EdgeInsets.only(top: 12),
+            child: Column(children: [
+              ListTile(
+                  leading: const Icon(Icons.ios_share_rounded),
+                  title: const Text('Exportă istoricul CSV'),
+                  subtitle: const Text('Măsurători, celule și temperaturi'),
+                  enabled: c.selected != null,
+                  onTap: () => export()),
+              ListTile(
+                  leading: const Icon(Icons.description_outlined),
+                  title: const Text('Trimite raportul BMS'),
+                  subtitle: const Text(
+                      'Identificare, funcții confirmate și diagnostic'),
+                  enabled: c.selected != null && !c.busy && !c.connecting,
+                  onTap: sendBmsReport),
+              if (c.busy &&
+                  c.reportCollection == 'Citire pentru raport în curs…')
+                const ListTile(
+                    leading: SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(strokeWidth: 2)),
+                    title: Text('Citesc informațiile pentru raport…')),
+              ListTile(
+                  leading: const Icon(Icons.picture_as_pdf_outlined),
+                  title: const Text('Raport PDF RONIC'),
+                  subtitle: const Text(
+                      'Ultima citire, identificare Bluetooth și fișe Service'),
+                  enabled: c.selected != null && c.sample != null,
+                  onTap: exportPdf),
+              ListTile(
+                  leading: const Icon(Icons.bar_chart),
+                  title: const Text('Statistici zilnice'),
+                  enabled: c.selected != null,
                   onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(
-                          builder: (_) => ServicePage(service: c.service))))),
-          Card(
-              margin: const EdgeInsets.only(top: 12),
-              child: Column(children: [
-                ListTile(
-                    leading:
-                        const Icon(Icons.memory_rounded, color: accentGreen),
-                    title: const Text('Model'),
-                    subtitle: Text(c.model.isEmpty
-                        ? 'Va fi citit la conectare'
-                        : c.model)),
-                ListTile(
-                    leading: const Icon(Icons.battery_std_rounded,
-                        color: accentGreen),
-                    title: const Text('Chimia bateriei'),
-                    subtitle: Text(chemistryName(c.chemistry)),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: c.selected == null
-                        ? null
-                        : () async {
-                            final value = await showDialog<Chemistry>(
-                                context: context,
-                                builder: (context) => SimpleDialog(
-                                    title: const Text(
-                                        'Chimia din specificația bateriei'),
-                                    children: Chemistry.values
-                                        .map((v) => SimpleDialogOption(
-                                            onPressed: () =>
-                                                Navigator.pop(context, v),
-                                            child: Padding(
-                                                padding:
-                                                    const EdgeInsets.all(8),
-                                                child: Text(chemistryName(v)))))
-                                        .toList()));
-                            if (value != null) await c.setChemistry(value);
-                          }),
-                ListTile(
-                    leading: const Icon(Icons.tune_rounded, color: accentGreen),
-                    title: const Text('Parametri și protecții V12'),
-                    subtitle: const Text(
-                        'Citire, modificări și verificare după salvare'),
-                    trailing: const Icon(Icons.chevron_right),
-                    enabled: c.canControl,
-                    onTap: () => run(() async {
-                          await c.readParameters();
-                          if (mounted) {
-                            await Navigator.push(
-                                context,
-                                MaterialPageRoute<void>(
-                                    builder: (_) => ParameterPage(c: c)));
-                          }
-                        })),
-              ])),
-          const SizedBox(height: 22),
-          section('Aplicație'),
-          UpdateCard(updater: updater),
-          Card(
-              margin: const EdgeInsets.only(top: 12),
-              child: Column(children: [
-                ListTile(
-                    title: const Text('Interval de citire'),
-                    subtitle: const Text(
-                        'Istoricul se salvează la minimum 10 secunde'),
-                    trailing: DropdownButton<int>(
-                        value: c.interval,
-                        underline: const SizedBox(),
-                        items: [2, 3, 5, 10, 30]
-                            .map((v) =>
-                                DropdownMenuItem(value: v, child: Text('$v s')))
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) {
-                            unawaited(c.preferences(pollInterval: v));
-                          }
-                        })),
-                SwitchListTile(
-                    title: const Text('Reconectare automată'),
-                    subtitle:
-                        const Text('După pierderea unei conexiuni active'),
-                    value: c.autoReconnect,
-                    onChanged: (v) => run(() => c.preferences(reconnect: v))),
-                SwitchListTile(
-                    title: const Text('Monitorizare în fundal'),
-                    subtitle: const Text(
-                        'Notificare persistentă în timpul conexiunii. Oprirea forțată închide monitorizarea.'),
-                    value: c.background,
-                    onChanged: (v) =>
-                        run(() => c.preferences(keepBackground: v))),
-                ListTile(
-                    leading: const Icon(Icons.edit_outlined),
-                    title: const Text('Redenumește bateria'),
-                    enabled: c.selected != null,
-                    onTap: () async {
-                      final input =
-                          TextEditingController(text: c.selected?.name);
-                      final value = await showDialog<String>(
-                          context: context,
-                          builder: (context) => AlertDialog(
-                                  title: const Text('Numele bateriei'),
-                                  content: TextField(
-                                      controller: input,
-                                      maxLength: 48,
-                                      autofocus: true),
-                                  actions: [
-                                    TextButton(
-                                        onPressed: () => Navigator.pop(context),
-                                        child: const Text('Anulează')),
-                                    FilledButton(
-                                        onPressed: () =>
-                                            Navigator.pop(context, input.text),
-                                        child: const Text('Salvează'))
-                                  ]));
-                      if (value != null) await c.rename(value);
-                    }),
-              ])),
-          const SizedBox(height: 22),
-          section('Datele tale'),
-          Card(
-              margin: const EdgeInsets.only(top: 12),
-              child: Column(children: [
-                ListTile(
-                    leading: const Icon(Icons.ios_share_rounded),
-                    title: const Text('Exportă istoricul CSV'),
-                    subtitle: const Text('Măsurători, celule și temperaturi'),
-                    enabled: c.selected != null,
-                    onTap: () => export()),
-                ListTile(
-                    leading: const Icon(Icons.description_outlined),
-                    title: const Text('Trimite raportul BMS'),
-                    subtitle: const Text(
-                        'Identificare, funcții confirmate și diagnostic'),
-                    enabled: c.selected != null && !c.busy && !c.connecting,
-                    onTap: sendBmsReport),
-                if (c.busy &&
-                    c.reportCollection == 'Citire pentru raport în curs…')
-                  const ListTile(
-                      leading: SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(strokeWidth: 2)),
-                      title: Text('Citesc informațiile pentru raport…')),
-                ListTile(
-                    leading: const Icon(Icons.cloud_outlined),
-                    title: const Text('Monitorizare la distanță'),
-                    onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                            builder: (_) => RemotePage(monitor: remote)))),
-                ListTile(
-                    leading: const Icon(Icons.battery_charging_full),
-                    title: const Text('Panou cu mai multe baterii'),
-                    onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                            builder: (_) => FleetPage(fleet: fleet)))),
-                ListTile(
-                    leading: const Icon(Icons.picture_as_pdf_outlined),
-                    title: const Text('Raport PDF RONIC'),
-                    subtitle: const Text(
-                        'Ultima citire, identificare Bluetooth și fișe Service'),
-                    enabled: c.selected != null && c.sample != null,
-                    onTap: exportPdf),
-                ListTile(
-                    leading: const Icon(Icons.notifications_active_outlined),
-                    title: const Text('Alerte aplicație'),
-                    enabled: c.selected != null,
-                    onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                            builder: (_) => AlertSettingsPage(c: c)))),
-                ListTile(
-                    leading: const Icon(Icons.bar_chart),
-                    title: const Text('Statistici zilnice'),
-                    enabled: c.selected != null,
-                    onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                            builder: (_) => DailyStatisticsPage(c: c)))),
-                ListTile(
-                    leading: const Icon(Icons.assignment_outlined),
-                    title: const Text('Fișe de intervenție Service'),
-                    enabled: c.selected != null,
-                    onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                            builder: (_) => InterventionsPage(c: c)))),
-                ListTile(
-                    leading: const Icon(Icons.delete_outline),
-                    title: const Text('Șterge istoricul acestei baterii'),
-                    enabled: c.selected != null,
-                    onTap: () async {
-                      if (await confirm('Șterge istoricul?',
-                          'Măsurătorile și jurnalul pentru ${c.selected!.name} vor fi șterse de pe telefon.',
-                          action: 'Șterge')) await run(c.clearHistory);
-                    }),
-              ])),
-          const SizedBox(height: 18),
-          const Center(child: RonicLogo(width: 180, height: 68)),
-          const SizedBox(height: 12),
-          Text(
-              '$appName ${updater.installedName}\nDate locale implicit. Internet pentru actualizări GitHub și, numai după configurare și activare, pentru monitorizare pe serverul tău. Istoricul local este păstrat până la 30 de zile, în limita a 100.000 de citiri pentru toate bateriile. Compatibilitatea depinde de modulul și firmware-ul JBD.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: muted, fontSize: 11)),
-          TextButton(
-              onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                      builder: (_) =>
-                          RonicLicensesPage(version: updater.installedName))),
-              child: const Text('Licențe componente')),
-        ]);
-  }
+                          builder: (_) => DailyStatisticsPage(c: c)))),
+              ListTile(
+                  leading: const Icon(Icons.assignment_outlined),
+                  title: const Text('Fișe de intervenție Service'),
+                  enabled: c.selected != null,
+                  onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                          builder: (_) => InterventionsPage(c: c)))),
+              ListTile(
+                  leading: const Icon(Icons.delete_outline),
+                  title: const Text('Șterge istoricul acestei baterii'),
+                  enabled: c.selected != null,
+                  onTap: () async {
+                    if (await confirm('Șterge istoricul?',
+                        'Măsurătorile și jurnalul pentru ${c.selected!.name} vor fi șterse de pe telefon.',
+                        action: 'Șterge')) await run(c.clearHistory);
+                  }),
+            ])),
+      ]);
+
+  Widget appSettings() => menuList([
+        UpdateCard(updater: updater),
+        Card(
+            margin: const EdgeInsets.only(top: 12),
+            child: Column(children: [
+              ListTile(
+                  title: const Text('Interval de citire'),
+                  subtitle:
+                      const Text('Istoricul se salvează la minimum 10 secunde'),
+                  trailing: DropdownButton<int>(
+                      value: c.interval,
+                      underline: const SizedBox(),
+                      items: [2, 3, 5, 10, 30]
+                          .map((v) =>
+                              DropdownMenuItem(value: v, child: Text('$v s')))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) {
+                          unawaited(c.preferences(pollInterval: v));
+                        }
+                      })),
+              SwitchListTile(
+                  title: const Text('Reconectare automată'),
+                  subtitle: const Text('După pierderea unei conexiuni active'),
+                  value: c.autoReconnect,
+                  onChanged: (v) => run(() => c.preferences(reconnect: v))),
+              SwitchListTile(
+                  title: const Text('Monitorizare în fundal'),
+                  subtitle: const Text(
+                      'Notificare persistentă în timpul conexiunii. Oprirea forțată închide monitorizarea.'),
+                  value: c.background,
+                  onChanged: (v) =>
+                      run(() => c.preferences(keepBackground: v))),
+              ListTile(
+                  leading: const Icon(Icons.edit_outlined),
+                  title: const Text('Redenumește bateria'),
+                  enabled: c.selected != null,
+                  onTap: () async {
+                    final input = TextEditingController(text: c.selected?.name);
+                    final value = await showDialog<String>(
+                        context: context,
+                        builder: (context) => AlertDialog(
+                                title: const Text('Numele bateriei'),
+                                content: TextField(
+                                    controller: input,
+                                    maxLength: 48,
+                                    autofocus: true),
+                                actions: [
+                                  TextButton(
+                                      onPressed: () => Navigator.pop(context),
+                                      child: const Text('Anulează')),
+                                  FilledButton(
+                                      onPressed: () =>
+                                          Navigator.pop(context, input.text),
+                                      child: const Text('Salvează'))
+                                ]));
+                    if (value != null) await c.rename(value);
+                  }),
+            ])),
+        const SizedBox(height: 18),
+        const Center(child: RonicLogo(width: 180, height: 68)),
+        const SizedBox(height: 12),
+        Text(
+            '$appName ${updater.installedName}\nDate locale implicit. Internet pentru actualizări GitHub și, numai după configurare și activare, pentru monitorizare pe serverul tău. Istoricul local este păstrat până la 30 de zile, în limita a 100.000 de citiri pentru toate bateriile. Compatibilitatea depinde de modulul și firmware-ul JBD.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: muted, fontSize: 11)),
+        TextButton(
+            onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                    builder: (_) =>
+                        RonicLicensesPage(version: updater.installedName))),
+            child: const Text('Licențe componente')),
+      ]);
 }

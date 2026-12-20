@@ -6,13 +6,15 @@ Numele aplicației și cel de pe telefon este **Ronic Battery Manager**. Sigla R
 
 Interfața folosește verdele și portocaliul din favicon pentru butoane, navigare, grafice și indicatori, cu nuanțe mai luminoase pentru lizibilitate pe fundal închis.
 
+Bara de navigare este **Baterie · Celule · Config · Control**. În **Celule → Istoric** sunt disponibile graficele și jurnalul; Back revine întâi la celule. **Config** reunește parametrii bateriei, profilul chimic și accesul Service. **Control** are patru meniuri: Comenzi baterie, Monitorizare, Rapoarte și date, Setări aplicație. Pagina de pornire invită la conectarea bateriei RONIC ENERGY și adaptează afișarea pe ecrane mici pentru a păstra butonul de conectare vizibil.
+
 Aplicația păstrează identificatorul și cheia de semnare JBD Control, deci actualizarea se instalează peste versiunile existente și păstrează datele și parola Service.
 
 ## Monitorizare și rapoarte
 
 Pagina bateriei, panoul cu mai multe baterii și vizualizarea la distanță afișează separat **Încărcare la 100%** și **Descărcare la 0%**. Încărcarea este estimată din `(capacitate − Ah rămași) / curent pozitiv`, iar autonomia din `Ah rămași / |curent negativ|`. Ambele câmpuri sunt vizibile, iar valoarea este disponibilă în regimul corespunzător. La repaus (maximum 0,1 A în valoare absolută), cu date neactuale, capacitate inconsistentă sau o estimare de peste 999 h, aplicația afișează motivul indisponibilității. Sunt estimări la curent constant, nu un cronometru sau o predicție a protecțiilor: reducerea curentului la finalul încărcării și modificarea consumului schimbă timpul real.
 
-În **Control → Datele tale** sunt disponibile alertele Android, raportul PDF RONIC, fișele de intervenție Service, statisticile zilnice, panoul cu mai multe baterii și configurarea monitorizării la distanță. Alertele au praguri proprii pentru fiecare baterie, separate de protecțiile hardware, și sunt oprite implicit. Pentru notificări cu ecranul închis activează și monitorizarea în fundal și permite notificările Android.
+În **Control → Monitorizare** sunt disponibile alertele Android, panoul cu mai multe baterii și configurarea monitorizării la distanță. **Control → Rapoarte și date** include PDF, diagnostic BMS, CSV, statistici și fișele de intervenție Service. Alertele au praguri proprii pentru fiecare baterie, separate de protecțiile hardware, și sunt oprite implicit. Pentru notificări cu ecranul închis activează și monitorizarea în fundal din **Control → Setări aplicație** și permite notificările Android.
 
 PDF-ul include identificarea bateriei, momentul ultimei citiri, starea, alarmele, celulele, temperaturile, ultimele 7 zile cu statistici și până la 10 fișe Service. Este generat local, inclusiv fonturile pentru diacritice. Fișa Service salvează motivul, valorile înainte/cerute/recitite și rezultatul operației; salvarea intenției este obligatorie înainte de scriere. Scrierile parțiale sunt marcate neconfirmate. Fișele și copiile configurației rămân la ștergerea istoricului de măsurători.
 
@@ -26,7 +28,7 @@ Pachetul separat **Ronic-Monitor-Server-<versiune>.zip** se publică alături de
 
 ## Raport BMS pentru analiză
 
-Conectează bateria și deschide **Control → Datele tale → Trimite raportul BMS**. Aplicația recitește starea, celulele și modelul, apoi deschide meniul Android de partajare pentru fișierul JSON. Salvează fișierul sau trimite-l printr-o aplicație aleasă, apoi atașează-l în conversația ChatGPT. Raportul JSON nu este trimis automat către un server sau către această conversație.
+Conectează bateria și deschide **Control → Rapoarte și date → Trimite raportul BMS**. Aplicația recitește starea, celulele și modelul, apoi deschide meniul Android de partajare pentru fișierul JSON. Salvează fișierul sau trimite-l printr-o aplicație aleasă, apoi atașează-l în conversația ChatGPT. Raportul JSON nu este trimis automat către un server sau către această conversație.
 
 Raportul include numele și ID-ul Bluetooth, modelul și firmware-ul raportate, data fabricației, temperaturile, celulele, alarmele, serviciile GATT, ultimele răspunsuri pentru citirile folosite de aplicație și jurnalul recent. Nu include parole sau istoricul complet de măsurători. Revizia hardware rămâne necunoscută dacă nu este furnizată. Datele demo sunt marcate explicit.
 
@@ -44,17 +46,17 @@ Monitorizare baterie și celule, temperaturi, alarme, grafice, istoric local, CS
 
 ## Mod Service și revenirea la configurație
 
-În **Control → Mod Service** introduci parola pentru deblocare. Parola implicită este **`000000`**, exact șase zerouri. Nu există alegerea unei parole la prima pornire: aplicația pregătește parola implicită și rămâne blocată până când este introdusă corect. Citirea parametrilor rămâne disponibilă fără parolă; editarea, scrierea și restaurarea necesită deblocare. Parola poate fi schimbată numai folosind parola curentă, cu minimum 6 caractere pentru parola nouă. O parolă deja salvată în versiunile anterioare se păstrează la actualizare. Sesiunea expiră după 15 minute și se blochează când aplicația trece în fundal. Parola protejează operațiile din această aplicație și nu schimbă autentificarea Bluetooth a BMS-ului.
+În **Config → Mod Service** introduci parola pentru deblocare. Parola implicită este **`000000`**, exact șase zerouri. Nu există alegerea unei parole la prima pornire: aplicația pregătește parola implicită și rămâne blocată până când este introdusă corect. Citirea parametrilor rămâne disponibilă fără parolă; editarea, scrierea și restaurarea necesită deblocare. Parola poate fi schimbată numai folosind parola curentă, cu minimum 6 caractere pentru parola nouă. O parolă deja salvată în versiunile anterioare se păstrează la actualizare. Sesiunea expiră după 15 minute și se blochează când aplicația trece în fundal. Parola protejează operațiile din această aplicație și nu schimbă autentificarea Bluetooth a BMS-ului.
 
 La prima citire V12 se salvează **configurația inițială** a bateriei pe telefon. Înainte de fiecare scriere se salvează încă o copie; sunt păstrate configurația inițială și ultimele 20 de copii pentru fiecare baterie. Dacă salvarea copiei eșuează, scrierea este oprită. Ștergerea istoricului de măsurători păstrează copiile configurației.
 
-În **Parametri BMS → Copii și restaurare** alegi copia, revizuiești diferențele și confirmi scrierea. Sunt restaurați parametrii editabili, cu verificarea bateriei, modelului, numărului de celule și unităților, apoi recitire. Prima configurație salvată nu este garantat configurația din fabrică. Poți exporta copiile în JSON pentru păstrare în afara telefonului; dezinstalarea sau ștergerea datelor aplicației elimină copiile locale și parola.
+În **Config → Parametri și protecții V12 → Copii și restaurare** alegi copia, revizuiești diferențele și confirmi scrierea. Sunt restaurați parametrii editabili, cu verificarea bateriei, modelului, numărului de celule și unităților, apoi recitire. Prima configurație salvată nu este garantat configurația din fabrică. Poți exporta copiile în JSON pentru păstrare în afara telefonului; dezinstalarea sau ștergerea datelor aplicației elimină copiile locale și parola.
 
 Butonul de revizuire rămâne fix deasupra barei Android. Butonul Back revine din paginile secundare și apoi prin meniurile vizitate, fără să închidă aplicația de pe pagina principală.
 
 ## Actualizări
 
-Aplicația verifică automat GitHub Releases, cel mult o dată la 8 ore. Poți verifica manual în **Control → Aplicație → Verifică acum**. Actualizarea se descarcă prin HTTPS, se verifică dimensiunea și SHA-256, apoi Android verifică identificatorul, versiunea și semnătura APK-ului. Instalarea cere confirmarea standard Android. Nu există token GitHub în aplicație. Mecanismul de actualizare nu încarcă datele bateriei.
+Aplicația verifică automat GitHub Releases, cel mult o dată la 8 ore. Poți verifica manual în **Control → Setări aplicație → Verifică acum**. Actualizarea se descarcă prin HTTPS, se verifică dimensiunea și SHA-256, apoi Android verifică identificatorul, versiunea și semnătura APK-ului. Instalarea cere confirmarea standard Android. Nu există token GitHub în aplicație. Mecanismul de actualizare nu încarcă datele bateriei.
 
 Versiunea inițială 1.0.0 nu avea mecanism de actualizare: instalează o singură dată APK-ul nou peste ea. Datele se păstrează, deoarece identificatorul și cheia de semnare sunt aceleași.
 

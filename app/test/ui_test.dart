@@ -16,21 +16,33 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Control').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Istoric').last);
+    await tester.tap(find.text('Celule').last);
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Istoric'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<SegmentedButton<int>>(find.byType(SegmentedButton<int>))
+            .selected,
+        {0});
+    expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        1);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
         3);
-    final navigator =
-        tester.state<NavigatorState>(find.byType(Navigator).first);
-    navigator.push(MaterialPageRoute<void>(
-        builder: (_) => const Scaffold(body: Text('Nested page'))));
+    await tester.ensureVisible(find.text('Setări aplicație'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Setări aplicație'));
+    await tester.pumpAndSettle();
+    expect(find.text('Verifică acum'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Nested page'), findsNothing);
+    expect(find.text('Verifică acum'), findsNothing);
     expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
         3);
@@ -89,6 +101,9 @@ void main() {
     expect(find.text('78%'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Celule').last);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('CELULA 01'), 80,
+        scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     expect(find.text('CELULA 01'), findsOneWidget);
     expect(tester.takeException(), isNull);
