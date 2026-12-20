@@ -23,6 +23,9 @@ import 'fleet_page.dart';
 import 'remote_monitor.dart';
 import 'remote_page.dart';
 import 'battery_time_panel.dart';
+import 'appearance.dart';
+import 'cells_view.dart';
+import 'connection_view.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -36,20 +39,46 @@ void main() {
   runApp(const JbdApp());
 }
 
-class JbdApp extends StatelessWidget {
+class JbdApp extends StatefulWidget {
   final BmsController? controller;
-  const JbdApp({super.key, this.controller});
+  final AppearanceSettings? appearance;
+  const JbdApp({super.key, this.controller, this.appearance});
   @override
-  Widget build(BuildContext context) => MaterialApp(
-      title: appName,
-      debugShowCheckedModeBanner: false,
-      theme: ronicTheme(),
-      home: HomePage(controller: controller));
+  State<JbdApp> createState() => _JbdAppState();
+}
+
+class _JbdAppState extends State<JbdApp> {
+  late final AppearanceSettings appearance;
+  @override
+  void initState() {
+    super.initState();
+    appearance = widget.appearance ?? AppearanceSettings();
+    unawaited(appearance.initialize());
+  }
+
+  @override
+  void dispose() {
+    if (widget.appearance == null) appearance.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+      animation: appearance,
+      builder: (context, _) => MaterialApp(
+          title: appName,
+          debugShowCheckedModeBanner: false,
+          theme: ronicTheme(brightness: Brightness.light),
+          darkTheme: ronicTheme(),
+          themeMode: appearance.mode,
+          home:
+              HomePage(controller: widget.controller, appearance: appearance)));
 }
 
 class HomePage extends StatefulWidget {
   final BmsController? controller;
-  const HomePage({super.key, this.controller});
+  final AppearanceSettings appearance;
+  const HomePage({super.key, this.controller, required this.appearance});
   @override
   State<HomePage> createState() => _HomePageState();
 }
@@ -240,12 +269,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void devices() => showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: surface,
+      backgroundColor: context.tones.surface,
       builder: (_) => DeviceSheet(c: c));
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-      animation: Listenable.merge([c, updater]),
+      animation: Listenable.merge([c, updater, widget.appearance]),
       builder: (context, _) => PopScope(
           canPop: false,
           onPopInvokedWithResult: (didPop, _) {
@@ -253,6 +282,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           },
           child: Scaffold(
             appBar: RonicAppBar(
+                textScaler: MediaQuery.textScalerOf(context),
                 title: appName,
                 leading: tabHistory.length > 1 || (tab == 1 && cellsTab == 1)
                     ? IconButton(
@@ -269,102 +299,86 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 ]),
             body: !c.ready
                 ? const Center(child: CircularProgressIndicator())
-                : Column(children: [
-                    Padding(
-                        padding: const EdgeInsets.fromLTRB(22, 4, 22, 12),
-                        child: InkWell(
-                            onTap: devices,
-                            child: Row(children: [
-                              Container(
-                                  width: 9,
-                                  height: 9,
-                                  decoration: BoxDecoration(
-                                      color: c.demo && c.connected
-                                          ? Colors.amber
-                                          : c.fresh
-                                              ? accentGreen
-                                              : muted,
-                                      shape: BoxShape.circle)),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                  child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                    Text(
-                                        c.selected?.name ??
-                                            'Nicio baterie selectată',
-                                        style: const TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w600)),
-                                    Text(c.state,
-                                        style: const TextStyle(
-                                            fontSize: 12, color: muted))
-                                  ])),
-                              if (c.connecting)
-                                const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2))
-                              else
-                                const Icon(Icons.expand_more_rounded,
-                                    color: muted)
-                            ]))),
-                    if (c.demo)
-                      const Padding(
-                          padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
-                          child: Notice(
-                              icon: Icons.science_outlined,
-                              text:
-                                  'MOD DEMO · Date simulate, fără conexiune la baterie.',
-                              color: Colors.amber)),
-                    if (c.storageError.isNotEmpty)
-                      Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-                          child: Notice(
-                              icon: Icons.storage,
-                              text: c.storageError,
-                              color: Colors.orangeAccent)),
-                    if (updater.available)
-                      Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-                          child: Row(children: [
-                            Expanded(
-                                child: Text(
-                                    'Actualizare ${updater.release!.name} disponibilă',
-                                    style: const TextStyle(
-                                        color: accentGreen, fontSize: 12))),
-                            TextButton(
-                                onPressed: () {
-                                  selectTab(3);
-                                  unawaited(openControlSection(
-                                      'Setări aplicație', appSettings));
-                                },
-                                child: const Text('Vezi')),
+                : LayoutBuilder(
+                    builder: (context, box) => Column(children: [
+                          ConnectionHeader(controller: c, onSelect: devices),
+                          if (c.demo ||
+                              c.storageError.isNotEmpty ||
+                              updater.available ||
+                              c.error.isNotEmpty)
+                            ConstrainedBox(
+                                constraints: BoxConstraints(
+                                    maxHeight: min(120, box.maxHeight * .25)),
+                                child: SingleChildScrollView(
+                                    child: Column(children: [
+                                  if (c.demo)
+                                    Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                            20, 0, 20, 8),
+                                        child: Notice(
+                                            icon: Icons.science_outlined,
+                                            text:
+                                                'MOD DEMO · Date simulate, fără conexiune la baterie.',
+                                            color: context.tones.warning)),
+                                  if (c.storageError.isNotEmpty)
+                                    Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                            20, 0, 20, 8),
+                                        child: ConnectionIssue(
+                                            detail: c.storageError,
+                                            summary:
+                                                'Istoricul nu s-a putut salva.',
+                                            connected: c.connected,
+                                            export: c.selected == null
+                                                ? null
+                                                : () =>
+                                                    export(diagnostic: true))),
+                                  if (updater.available)
+                                    Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                            20, 0, 20, 8),
+                                        child: Row(children: [
+                                          Expanded(
+                                              child: Text(
+                                                  'Actualizare ${updater.release!.name} disponibilă',
+                                                  style: TextStyle(
+                                                      color: context
+                                                          .tones.accentGreen,
+                                                      fontSize: 12))),
+                                          TextButton(
+                                              onPressed: () {
+                                                selectTab(3);
+                                                unawaited(openControlSection(
+                                                    'Setări aplicație',
+                                                    appSettings));
+                                              },
+                                              child: const Text('Vezi'))
+                                        ])),
+                                  if (c.error.isNotEmpty)
+                                    Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                            20, 0, 20, 8),
+                                        child: ConnectionIssue(
+                                            detail: c.error,
+                                            connected: c.connected,
+                                            retry: c.selected == null ||
+                                                    c.busy ||
+                                                    c.connecting
+                                                ? null
+                                                : () => run(c.retryReading),
+                                            export: c.selected == null
+                                                ? null
+                                                : () =>
+                                                    export(diagnostic: true))),
+                                ]))),
+                          Expanded(
+                              child: IndexedStack(index: tab, children: [
+                            overview(),
+                            cellsAndHistory(),
+                            configuration(),
+                            settings()
                           ])),
-                    if (c.error.isNotEmpty)
-                      Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-                          child: Notice(
-                              icon: Icons.info_outline,
-                              text: c.error,
-                              color: Colors.orangeAccent)),
-                    if (c.error.isNotEmpty && c.selected != null)
-                      Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton.icon(
-                              onPressed: () => export(diagnostic: true),
-                              icon: const Icon(Icons.description_outlined),
-                              label: const Text('Exportă diagnosticul'))),
-                    Expanded(
-                        child: IndexedStack(index: tab, children: [
-                      overview(),
-                      cellsAndHistory(),
-                      configuration(),
-                      settings()
-                    ])),
-                  ]),
+                        ])),
             bottomNavigationBar: NavigationBar(
                 selectedIndex: tab,
                 onDestinationSelected: selectTab,
@@ -397,10 +411,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   if (!compact) ...[
                     Container(
                         padding: const EdgeInsets.all(27),
-                        decoration: const BoxDecoration(
-                            color: surface, shape: BoxShape.circle),
-                        child: const Icon(Icons.battery_charging_full_rounded,
-                            color: accentGreen, size: 64)),
+                        decoration: BoxDecoration(
+                            color: context.tones.surface,
+                            shape: BoxShape.circle),
+                        child: Icon(Icons.battery_charging_full_rounded,
+                            color: context.tones.accentGreen, size: 64)),
                     const SizedBox(height: 25),
                   ],
                   Text(title,
@@ -412,8 +427,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   const SizedBox(height: 12),
                   Text(text,
                       textAlign: TextAlign.center,
-                      style:
-                          TextStyle(color: muted, fontSize: compact ? 13 : 14)),
+                      style: TextStyle(
+                          color: context.tones.muted,
+                          fontSize: compact ? 13 : 14)),
                   SizedBox(height: compact ? 18 : 28),
                   FilledButton.icon(
                       onPressed: devices,
@@ -428,8 +444,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                               simulated: true)),
                       child: const Text('Explorează modul demo')),
                   SizedBox(height: compact ? 6 : 14),
-                  const Text('Local · Fără cont · Date pe telefon',
-                      style: TextStyle(fontSize: 12, color: muted)),
+                  Text('Local · Fără cont · Date pe telefon',
+                      style:
+                          TextStyle(fontSize: 12, color: context.tones.muted)),
                 ])));
       });
 
@@ -446,17 +463,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     icon: Icons.history,
                     text:
                         'Ultima citire: ${dateTime(s.time)}. Valorile nu sunt în timp real.',
-                    color: Colors.amber),
+                    color: context.tones.warning),
               Card(
                   margin: const EdgeInsets.only(top: 12, bottom: 14),
                   child: Padding(
                       padding: const EdgeInsets.all(22),
                       child: Column(children: [
                         Row(children: [
-                          const Expanded(
+                          Expanded(
                               child: Text('ENERGIE DISPONIBILĂ',
                                   style: TextStyle(
-                                      color: muted,
+                                      color: context.tones.muted,
                                       fontSize: 11,
                                       letterSpacing: 1.6))),
                           Icon(
@@ -465,49 +482,85 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                   : s.current < -.1
                                       ? Icons.north_east
                                       : Icons.pause,
-                              color:
-                                  s.current < -.1 ? accentOrange : accentGreen,
+                              color: s.current < -.1
+                                  ? context.tones.accentOrange
+                                  : context.tones.accentGreen,
                               size: 17),
                           const SizedBox(width: 4),
-                          Text(
-                              s.current > .1
-                                  ? 'Încărcare'
-                                  : s.current < -.1
-                                      ? 'Consum'
-                                      : 'Repaus',
-                              style: const TextStyle(fontSize: 12))
+                          Flexible(
+                              child: Text(
+                                  s.current > .1
+                                      ? 'Încărcare'
+                                      : s.current < -.1
+                                          ? 'Consum'
+                                          : 'Repaus',
+                                  style: const TextStyle(fontSize: 12)))
                         ]),
                         const SizedBox(height: 20),
-                        SizedBox(
-                            width: 190,
-                            height: 190,
-                            child: CustomPaint(
-                                painter: SocPainter(s.soc / 100),
-                                child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text('${s.soc}%',
-                                          style: const TextStyle(
-                                              fontSize: 52,
-                                              fontWeight: FontWeight.w700,
-                                              letterSpacing: -2)),
-                                      Text(
-                                          '${s.remaining.toStringAsFixed(1)} / ${s.capacity.toStringAsFixed(1)} Ah',
-                                          style: const TextStyle(
-                                              color: muted, fontSize: 13))
-                                    ]))),
+                        if (MediaQuery.textScalerOf(context).scale(14) > 18)
+                          Column(children: [
+                            Text('${s.soc}%',
+                                style: const TextStyle(
+                                    fontSize: 36, fontWeight: FontWeight.w700)),
+                            Text(
+                                '${s.remaining.toStringAsFixed(1)} / ${s.capacity.toStringAsFixed(1)} Ah',
+                                style: TextStyle(
+                                    color: context.tones.muted, fontSize: 13)),
+                          ])
+                        else
+                          SizedBox(
+                              width: 190,
+                              height: 190,
+                              child: CustomPaint(
+                                  painter: SocPainter(s.soc / 100,
+                                      color: context.tones.accentGreen,
+                                      track: context.tones.outline),
+                                  child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Text('${s.soc}%',
+                                            style: const TextStyle(
+                                                fontSize: 52,
+                                                fontWeight: FontWeight.w700,
+                                                letterSpacing: -2)),
+                                        Text(
+                                            '${s.remaining.toStringAsFixed(1)} / ${s.capacity.toStringAsFixed(1)} Ah',
+                                            style: TextStyle(
+                                                color: context.tones.muted,
+                                                fontSize: 13))
+                                      ]))),
                       ]))),
-              BatteryTimePanel(sample: s, fresh: c.fresh),
+              BatteryTimePanel(
+                  sample: s, fresh: c.fresh, average: c.currentAverage),
               const SizedBox(height: 16),
               LayoutBuilder(
                   builder: (context, box) =>
                       Wrap(spacing: 10, runSpacing: 10, children: [
-                        metric('Tensiune', s.voltage.toStringAsFixed(2), 'V',
-                            Icons.electric_bolt, (box.maxWidth - 10) / 2),
-                        metric('Curent', s.current.toStringAsFixed(2), 'A',
-                            Icons.swap_vert_rounded, (box.maxWidth - 10) / 2),
-                        metric('Putere', s.power.abs().toStringAsFixed(0), 'W',
-                            Icons.speed_rounded, (box.maxWidth - 10) / 2),
+                        metric(
+                            'Tensiune',
+                            s.voltage.toStringAsFixed(2),
+                            'V',
+                            Icons.electric_bolt,
+                            (MediaQuery.textScalerOf(context).scale(14) > 18
+                                ? box.maxWidth
+                                : (box.maxWidth - 10) / 2)),
+                        metric(
+                            'Curent',
+                            s.current.toStringAsFixed(2),
+                            'A',
+                            Icons.swap_vert_rounded,
+                            (MediaQuery.textScalerOf(context).scale(14) > 18
+                                ? box.maxWidth
+                                : (box.maxWidth - 10) / 2)),
+                        metric(
+                            'Putere',
+                            s.power.abs().toStringAsFixed(0),
+                            'W',
+                            Icons.speed_rounded,
+                            (MediaQuery.textScalerOf(context).scale(14) > 18
+                                ? box.maxWidth
+                                : (box.maxWidth - 10) / 2)),
                         metric(
                             'Temperatură maximă',
                             s.temperatures.isEmpty
@@ -515,7 +568,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                 : s.temperatures.reduce(max).toStringAsFixed(1),
                             '°C',
                             Icons.thermostat_rounded,
-                            (box.maxWidth - 10) / 2)
+                            (MediaQuery.textScalerOf(context).scale(14) > 18
+                                ? box.maxWidth
+                                : (box.maxWidth - 10) / 2))
                       ])),
               const SizedBox(height: 22),
               section('Stare și protecții'),
@@ -541,8 +596,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                       ? Icons.check_circle_outline
                                       : Icons.warning_amber_rounded,
                                   color: s.alarms.isEmpty
-                                      ? accentGreen
-                                      : Colors.orangeAccent,
+                                      ? context.tones.accentGreen
+                                      : context.tones.warning,
                                   size: 20),
                               const SizedBox(width: 10),
                               Expanded(
@@ -567,25 +622,33 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             child: SizedBox(
                 width: double.infinity,
                 child: SegmentedButton<int>(
-                    segments: const [
+                    showSelectedIcon:
+                        MediaQuery.textScalerOf(context).scale(14) <= 18,
+                    segments: [
                       ButtonSegment(
                           value: 0,
-                          label: Text('Celule'),
-                          icon: Icon(Icons.grid_view_rounded)),
+                          label: const Text('Celule'),
+                          icon: MediaQuery.textScalerOf(context).scale(14) > 18
+                              ? null
+                              : const Icon(Icons.grid_view_rounded)),
                       ButtonSegment(
                           value: 1,
-                          label: Text('Istoric'),
-                          icon: Icon(Icons.show_chart_rounded)),
+                          label: const Text('Istoric'),
+                          icon: MediaQuery.textScalerOf(context).scale(14) > 18
+                              ? null
+                              : const Icon(Icons.show_chart_rounded)),
                     ],
-                    selected: {
-                      cellsTab
-                    },
+                    selected: {cellsTab},
                     onSelectionChanged: (value) =>
                         setState(() => cellsTab = value.single)))),
         Expanded(
             child: IndexedStack(index: cellsTab, children: [
           cellPage(),
-          HistoryPage(c: c, export: () => export()),
+          HistoryPage(
+              key: ValueKey('history:${c.selected?.id}'),
+              c: c,
+              export: () => export(),
+              active: tab == 1 && cellsTab == 1),
         ])),
       ]);
 
@@ -595,106 +658,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       return empty(
           title: 'Fiecare celulă contează.',
           text:
-              'După conectare, aici apar tensiunile individuale și balansarea raportată de BMS.');
+              'După conectare, aici apar tensiunile individuale și balansarea raportată de baterie.');
     }
-    final lo = s.cells.reduce(min), hi = s.cells.reduce(max);
-    return ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-        children: [
-          section('${s.cellCount} celule',
-              trailing:
-                  '${((hi - lo) * 1000).toStringAsFixed(0)} mV diferență'),
-          const SizedBox(height: 7),
-          Text(
-              'Min ${lo.toStringAsFixed(3)} V  ·  Max ${hi.toStringAsFixed(3)} V',
-              style: const TextStyle(color: muted)),
-          if (!c.fresh)
-            const Padding(
-                padding: EdgeInsets.only(top: 12),
-                child: Notice(
-                    icon: Icons.history,
-                    text: 'Ultimele valori salvate. BMS nu este actualizat.',
-                    color: Colors.amber)),
-          const SizedBox(height: 18),
-          LayoutBuilder(builder: (context, box) {
-            final count = box.maxWidth > 600 ? 4 : 2;
-            final width = (box.maxWidth - (count - 1) * 10) / count;
-            return Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: List.generate(s.cells.length, (i) {
-                  final value = s.cells[i],
-                      balancing = s.balance & (1 << i) != 0;
-                  return SizedBox(
-                      width: width,
-                      child: Card(
-                          margin: EdgeInsets.zero,
-                          child: Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(children: [
-                                      Expanded(
-                                          child: Text(
-                                              'CELULA ${(i + 1).toString().padLeft(2, '0')}',
-                                              style: const TextStyle(
-                                                  fontSize: 10,
-                                                  color: muted,
-                                                  letterSpacing: 1))),
-                                      if (balancing)
-                                        const Icon(Icons.balance_rounded,
-                                            color: accentGreen, size: 16)
-                                    ]),
-                                    const SizedBox(height: 12),
-                                    FittedBox(
-                                        child: Text(
-                                            '${value.toStringAsFixed(3)} V',
-                                            style: const TextStyle(
-                                                fontSize: 25,
-                                                fontWeight: FontWeight.w600))),
-                                    const SizedBox(height: 12),
-                                    ClipRRect(
-                                        borderRadius: BorderRadius.circular(4),
-                                        child: LinearProgressIndicator(
-                                            value: hi == lo
-                                                ? .5
-                                                : .15 +
-                                                    .85 *
-                                                        ((value - lo) /
-                                                            (hi - lo)),
-                                            minHeight: 4,
-                                            backgroundColor: outline,
-                                            color: value == lo
-                                                ? const Color(0xffe6c47b)
-                                                : accentGreen)),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                        balancing
-                                            ? 'Balansare activă'
-                                            : value == lo
-                                                ? 'Minim'
-                                                : value == hi
-                                                    ? 'Maxim'
-                                                    : ' ',
-                                        style: const TextStyle(
-                                            color: muted, fontSize: 11)),
-                                  ]))));
-                }));
-          }),
-          const SizedBox(height: 12),
-          const Text(
-              'Barele compară celulele între ele; nu reprezintă procentul de încărcare.',
-              style: TextStyle(color: muted, fontSize: 12)),
-          const SizedBox(height: 22),
-          section('Senzori de temperatură'),
-          for (var i = 0; i < s.temperatures.length; i++)
-            detail('Senzor ${i + 1}',
-                '${s.temperatures[i].toStringAsFixed(1)} °C'),
-          if (s.temperatures.isEmpty)
-            const Text('BMS nu raportează senzori de temperatură.',
-                style: TextStyle(color: muted)),
-        ]);
+    return CellsOverview(
+        key: ValueKey('cells:${c.selected?.id}'),
+        sample: s,
+        chemistry: c.chemistry,
+        fresh: c.fresh);
   }
 
   Future<void> toggleMos(bool charge, bool discharge) async {
@@ -719,9 +689,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           context,
           MaterialPageRoute<void>(
               builder: (_) => AnimatedBuilder(
-                  animation: Listenable.merge([c, updater]),
+                  animation: Listenable.merge([c, updater, widget.appearance]),
                   builder: (context, _) => Scaffold(
-                      appBar: RonicAppBar(title: title),
+                      appBar: RonicAppBar(
+                          textScaler: MediaQuery.textScalerOf(context),
+                          title: title),
                       body: SafeArea(top: false, child: body())))));
 
   Widget controlEntry(String title, String subtitle, IconData icon,
@@ -731,7 +703,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           child: ListTile(
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-              leading: Icon(icon, color: accentGreen),
+              leading: Icon(icon, color: context.tones.accentGreen),
               title: Text(title),
               subtitle: Text(subtitle),
               trailing: const Icon(Icons.chevron_right),
@@ -767,9 +739,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return menuList([
       section('Controlul bateriei'),
       const SizedBox(height: 8),
-      const Text(
+      Text(
           'Comenzile sunt disponibile doar cu o citire recentă. „Activ” reprezintă starea MOS raportată de BMS.',
-          style: TextStyle(color: muted, fontSize: 12)),
+          style: TextStyle(color: context.tones.muted, fontSize: 12)),
       const SizedBox(height: 12),
       Card(
           margin: EdgeInsets.zero,
@@ -803,15 +775,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget configuration() => menuList([
         section('Configurația bateriei'),
         const SizedBox(height: 8),
-        const Text(
+        Text(
             'Citire fără parolă. Modificarea și restaurarea parametrilor necesită deblocarea Service.',
-            style: TextStyle(color: muted, fontSize: 12)),
+            style: TextStyle(color: context.tones.muted, fontSize: 12)),
         const SizedBox(height: 12),
         Card(
             child: ListTile(
                 leading: Icon(
                     c.service.unlocked ? Icons.lock_open : Icons.lock_outline,
-                    color: accentGreen),
+                    color: context.tones.accentGreen),
                 title: const Text('Mod Service'),
                 subtitle: Text(c.service.unlocked
                     ? 'Deblocat · modificare și restaurare parametri'
@@ -825,7 +797,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             margin: const EdgeInsets.only(top: 12),
             child: Column(children: [
               ListTile(
-                  leading: const Icon(Icons.tune_rounded, color: accentGreen),
+                  leading: Icon(Icons.tune_rounded,
+                      color: context.tones.accentGreen),
                   title: const Text('Parametri și protecții V12'),
                   subtitle: const Text(
                       'Citire, modificări și verificare după salvare'),
@@ -842,13 +815,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         }
                       })),
               ListTile(
-                  leading: const Icon(Icons.memory_rounded, color: accentGreen),
+                  leading: Icon(Icons.memory_rounded,
+                      color: context.tones.accentGreen),
                   title: const Text('Model'),
                   subtitle: Text(
                       c.model.isEmpty ? 'Va fi citit la conectare' : c.model)),
               ListTile(
-                  leading:
-                      const Icon(Icons.battery_std_rounded, color: accentGreen),
+                  leading: Icon(Icons.battery_std_rounded,
+                      color: context.tones.accentGreen),
                   title: const Text('Chimia bateriei'),
                   subtitle: Text(chemistryName(c.chemistry)),
                   trailing: const Icon(Icons.chevron_right),
@@ -962,6 +936,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ]);
 
   Widget appSettings() => menuList([
+        Card(
+            child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: DropdownButtonFormField<ThemeMode>(
+                    value: widget.appearance.mode,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Temă'),
+                    items: const [
+                      DropdownMenuItem(
+                          value: ThemeMode.dark, child: Text('Întunecat')),
+                      DropdownMenuItem(
+                          value: ThemeMode.light, child: Text('Luminos')),
+                      DropdownMenuItem(
+                          value: ThemeMode.system,
+                          child: Text('Automat · după telefon')),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        unawaited(run(() => widget.appearance.setMode(value)));
+                      }
+                    }))),
         UpdateCard(updater: updater),
         Card(
             margin: const EdgeInsets.only(top: 12),
@@ -1026,7 +1021,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         Text(
             '$appName ${updater.installedName}\nDate locale implicit. Internet pentru actualizări GitHub și, numai după configurare și activare, pentru monitorizare pe serverul tău. Istoricul local este păstrat până la 30 de zile, în limita a 100.000 de citiri pentru toate bateriile. Compatibilitatea depinde de modulul și firmware-ul JBD.',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: muted, fontSize: 11)),
+            style: TextStyle(color: context.tones.muted, fontSize: 11)),
         TextButton(
             onPressed: () => Navigator.push(
                 context,

@@ -15,6 +15,7 @@ import 'service_access.dart';
 import 'config_snapshot.dart';
 import 'alerts.dart';
 import 'service_intervention.dart';
+import 'current_average.dart';
 
 class SavedBattery {
   final String id;
@@ -37,6 +38,10 @@ class BmsController extends ChangeNotifier {
         _automaticPolling = automaticPolling,
         _demoTransportFactory = demoTransportFactory ?? DemoTransport.new;
   final ServiceAccess service;
+  final _currentWindow = RecentCurrentWindow();
+  CurrentAverage? get currentAverage => _currentWindow.value;
+  bool get reconnecting =>
+      _reconnect?.isActive == true || (connecting && _retry > 0);
   final bool _automaticPolling;
   final BmsTransport Function() _demoTransportFactory;
   static const _platform = MethodChannel('ro.localbms/monitor');
@@ -330,6 +335,7 @@ class BmsController extends ChangeNotifier {
   }
 
   Future<void> disconnect({bool manual = true}) async {
+    _currentWindow.clear();
     _generation++;
     _reconnect?.cancel();
     _reconnect = null;
@@ -372,6 +378,7 @@ class BmsController extends ChangeNotifier {
   }
 
   Future<void> _accept(BatterySample value) async {
+    _currentWindow.add(value, maxGap: Duration(seconds: max(12, interval * 3)));
     final previous = sample;
     sample = value;
     await _evaluateAlerts();
@@ -393,6 +400,15 @@ class BmsController extends ChangeNotifier {
             'Măsurătorile se citesc, dar istoricul nu s-a putut salva: $e';
         log(storageError);
       }
+    }
+  }
+
+  Future<void> retryReading() async {
+    if (busy || connecting || _opening || selected == null) return;
+    if (connected) {
+      await poll();
+    } else {
+      await connect(selected!.id, selected!.name, simulated: demo);
     }
   }
 

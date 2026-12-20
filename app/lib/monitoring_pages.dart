@@ -77,7 +77,9 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-      appBar: const RonicAppBar(title: 'Alerte aplicație'),
+      appBar: RonicAppBar(
+          textScaler: MediaQuery.textScalerOf(context),
+          title: 'Alerte aplicație'),
       bottomNavigationBar: SafeArea(
           top: false,
           child: Padding(
@@ -109,14 +111,14 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(labelText: f.$2))),
-        const Text(
+        Text(
             'Un prag depășit trebuie să persiste 5 secunde. După o alertă se așteaptă revenirea; aceeași alertă nu se repetă mai des de 10 minute. Deconectarea manuală oprește alertele de conexiune.',
-            style: TextStyle(color: muted)),
+            style: TextStyle(color: context.tones.muted)),
         if (error.isNotEmpty)
           Padding(
               padding: const EdgeInsets.only(top: 16),
-              child: Text(error,
-                  style: const TextStyle(color: Colors.orangeAccent))),
+              child:
+                  Text(error, style: TextStyle(color: context.tones.warning))),
       ]));
 }
 
@@ -127,7 +129,9 @@ class DailyStatisticsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final id = c.selected!.id;
     return Scaffold(
-        appBar: const RonicAppBar(title: 'Statistici zilnice'),
+        appBar: RonicAppBar(
+            textScaler: MediaQuery.textScalerOf(context),
+            title: 'Statistici zilnice'),
         body: FutureBuilder(
             future: c.store.samples(id, limit: 100000),
             builder: (context, snapshot) {
@@ -203,7 +207,9 @@ class InterventionsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-      appBar: const RonicAppBar(title: 'Fișe de intervenție'),
+      appBar: RonicAppBar(
+          textScaler: MediaQuery.textScalerOf(context),
+          title: 'Fișe de intervenție'),
       body: FutureBuilder(
           future: c.store.interventions(c.selected!.id),
           builder: (context, snapshot) {

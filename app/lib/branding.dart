@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:math';
 import 'palette.dart';
 
 const appName = 'Ronic Battery Manager';
@@ -22,15 +23,18 @@ class RonicAppBar extends StatelessWidget implements PreferredSizeWidget {
   final Widget? leading;
   final List<Widget>? actions;
   final bool automaticallyImplyLeading;
+  final TextScaler textScaler;
   const RonicAppBar(
       {super.key,
       required this.title,
       this.leading,
       this.actions,
+      this.textScaler = TextScaler.noScaling,
       this.automaticallyImplyLeading = true});
 
+  double get titleHeight => max(32, textScaler.scale(22) + 8);
   @override
-  Size get preferredSize => const Size.fromHeight(96);
+  Size get preferredSize => Size.fromHeight(64 + titleHeight);
 
   @override
   Widget build(BuildContext context) => AppBar(
@@ -41,9 +45,9 @@ class RonicAppBar extends StatelessWidget implements PreferredSizeWidget {
       automaticallyImplyLeading: automaticallyImplyLeading,
       actions: actions,
       bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(32),
+          preferredSize: Size.fromHeight(titleHeight),
           child: Container(
-              height: 32,
+              height: titleHeight,
               alignment: Alignment.centerLeft,
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
               child: Row(children: [

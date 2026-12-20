@@ -1,7 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'parameters.dart';
-import 'protocol.dart';
 import 'palette.dart';
 export 'palette.dart';
 
@@ -25,54 +24,69 @@ class Notice extends StatelessWidget {
       ]));
 }
 
-Widget section(String title, {String? trailing}) => Row(children: [
-      Expanded(
-          child: Text(title,
-              style:
-                  const TextStyle(fontSize: 19, fontWeight: FontWeight.w600))),
-      if (trailing != null)
-        Text(trailing, style: const TextStyle(color: accentGreen, fontSize: 12))
-    ]);
-Widget detail(String label, String value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: Row(children: [
-      Text(label, style: const TextStyle(color: muted, fontSize: 13)),
-      const SizedBox(width: 16),
-      Expanded(
-          child: Text(value,
-              textAlign: TextAlign.end, style: const TextStyle(fontSize: 13)))
-    ]));
-Widget status(String title, bool enabled) =>
-    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(color: muted, fontSize: 11)),
-      const SizedBox(height: 6),
-      Text(enabled ? 'Activ' : 'Oprit',
-          style: TextStyle(
-              color: enabled ? accentGreen : Colors.orangeAccent,
-              fontWeight: FontWeight.w600))
-    ]);
+Widget section(String title, {String? trailing}) => Builder(
+    builder: (context) => Row(children: [
+          Expanded(
+              child: Text(title,
+                  style: const TextStyle(
+                      fontSize: 19, fontWeight: FontWeight.w600))),
+          if (trailing != null)
+            Text(trailing,
+                style:
+                    TextStyle(color: context.tones.accentGreen, fontSize: 12))
+        ]));
+Widget detail(String label, String value) => Builder(
+    builder: (context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(children: [
+          Expanded(
+              child: Text(label,
+                  style: TextStyle(color: context.tones.muted, fontSize: 13))),
+          const SizedBox(width: 16),
+          Expanded(
+              child: Text(value,
+                  textAlign: TextAlign.end,
+                  style: const TextStyle(fontSize: 13)))
+        ])));
+Widget status(String title, bool enabled) => Builder(
+    builder: (context) =>
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title,
+              style: TextStyle(color: context.tones.muted, fontSize: 11)),
+          const SizedBox(height: 6),
+          Text(enabled ? 'Activ' : 'Oprit',
+              style: TextStyle(
+                  color: enabled
+                      ? context.tones.accentGreen
+                      : context.tones.warning,
+                  fontWeight: FontWeight.w600))
+        ]));
 Widget metric(
         String label, String value, String unit, IconData icon, double width) =>
-    SizedBox(
-        width: width,
-        child: Card(
-            margin: EdgeInsets.zero,
-            child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(icon, color: accentGreen, size: 19),
-                      const SizedBox(height: 15),
-                      FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text('$value $unit',
-                              style: const TextStyle(
-                                  fontSize: 26, fontWeight: FontWeight.w600))),
-                      const SizedBox(height: 5),
-                      Text(label,
-                          style: const TextStyle(color: muted, fontSize: 11))
-                    ]))));
+    Builder(
+        builder: (context) => SizedBox(
+            width: width,
+            child: Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(icon,
+                              color: context.tones.accentGreen, size: 19),
+                          const SizedBox(height: 15),
+                          FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text('$value $unit',
+                                  style: const TextStyle(
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.w600))),
+                          const SizedBox(height: 5),
+                          Text(label,
+                              style: TextStyle(
+                                  color: context.tones.muted, fontSize: 11))
+                        ])))));
 String dateTime(DateTime t) =>
     '${t.day.toString().padLeft(2, '0')}.${t.month.toString().padLeft(2, '0')} ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
 String chemistryName(Chemistry v) => switch (v) {
@@ -83,7 +97,8 @@ String chemistryName(Chemistry v) => switch (v) {
 
 class SocPainter extends CustomPainter {
   final double value;
-  SocPainter(this.value);
+  final Color color, track;
+  SocPainter(this.value, {this.color = accentGreen, this.track = outline});
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Rect.fromLTWH(8, 8, size.width - 16, size.height - 16);
@@ -91,65 +106,14 @@ class SocPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 9
       ..strokeCap = StrokeCap.round;
-    canvas.drawArc(rect, pi * .75, pi * 1.5, false, p..color = outline);
-    canvas.drawArc(rect, pi * .75, pi * 1.5 * value.clamp(0, 1), false,
-        p..color = accentGreen);
+    canvas.drawArc(rect, pi * .75, pi * 1.5, false, p..color = track);
+    canvas.drawArc(
+        rect, pi * .75, pi * 1.5 * value.clamp(0, 1), false, p..color = color);
   }
 
   @override
-  bool shouldRepaint(SocPainter oldDelegate) => oldDelegate.value != value;
-}
-
-class TrendPainter extends CustomPainter {
-  final List<BatterySample> data;
-  final double Function(BatterySample) value;
-  TrendPainter(this.data, this.value);
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (data.isEmpty) return;
-    final low = data.map(value).reduce(min), high = data.map(value).reduce(max);
-    final range = max(high - low, .01),
-        start = data.first.time.millisecondsSinceEpoch;
-    final duration = max(1, data.last.time.millisecondsSinceEpoch - start);
-    for (var i = 0; i < 4; i++) {
-      final y = 8 + (size.height - 16) * i / 3;
-      canvas.drawLine(
-          Offset(0, y),
-          Offset(size.width, y),
-          Paint()
-            ..color = outline
-            ..strokeWidth = 1);
-    }
-    final path = Path();
-    final step = max(1, (data.length / 500).ceil());
-    bool newSegment = true;
-    for (var i = 0; i < data.length; i++) {
-      if (i > 0 && data[i].time.difference(data[i - 1].time).inSeconds > 65) {
-        newSegment = true;
-      }
-      if (i % step != 0 && i != data.length - 1 && !newSegment) continue;
-      final item = data[i];
-      final x =
-          (item.time.millisecondsSinceEpoch - start) / duration * size.width;
-      final y =
-          size.height - 8 - (value(item) - low) / range * (size.height - 16);
-      if (newSegment) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
-      newSegment = false;
-      canvas.drawCircle(
-          Offset(x, y), data.length == 1 ? 4 : 1, Paint()..color = accentGreen);
-    }
-    canvas.drawPath(
-        path,
-        Paint()
-          ..color = accentGreen
-          ..strokeWidth = 2
-          ..style = PaintingStyle.stroke);
-  }
-
-  @override
-  bool shouldRepaint(TrendPainter oldDelegate) => true;
+  bool shouldRepaint(SocPainter oldDelegate) =>
+      oldDelegate.value != value ||
+      oldDelegate.color != color ||
+      oldDelegate.track != track;
 }

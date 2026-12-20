@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-// Original favicon colors, with lighter accents for text on dark surfaces.
-const ronicGreen = Color(0xff3ca500),
-    ronicOrange = Color(0xffed5d18),
-    accentGreen = Color(0xff8bd34b),
+// Original RONIC favicon colors.
+const ronicGreen = Color(0xff3ca500), ronicOrange = Color(0xffed5d18);
+// Dark defaults retained for non-widget painters and external callers.
+const accentGreen = Color(0xff8bd34b),
     accentOrange = Color(0xffff9a5c),
     muted = Color(0xffa7afa3),
     surface = Color(0xff1a211a),
@@ -11,46 +11,117 @@ const ronicGreen = Color(0xff3ca500),
     outline = Color(0xff34402e),
     brandTint = Color(0xff2e4320);
 
-ThemeData ronicTheme() => ThemeData(
+class RonicPalette {
+  final Color accentGreen,
+      accentOrange,
+      muted,
+      surface,
+      backgroundColor,
+      outline,
+      brandTint,
+      warning,
+      error,
+      text;
+  const RonicPalette(
+      {required this.accentGreen,
+      required this.accentOrange,
+      required this.muted,
+      required this.surface,
+      required this.backgroundColor,
+      required this.outline,
+      required this.brandTint,
+      required this.warning,
+      required this.error,
+      required this.text});
+  static const dark = RonicPalette(
+      accentGreen: Color(0xff8bd34b),
+      accentOrange: Color(0xffff9a5c),
+      muted: Color(0xffa7afa3),
+      surface: Color(0xff1a211a),
+      backgroundColor: Color(0xff101610),
+      outline: Color(0xff526149),
+      brandTint: Color(0xff2e4320),
+      warning: Color(0xffffc36a),
+      error: Color(0xffffaaa0),
+      text: Color(0xffeff2ea));
+  static const light = RonicPalette(
+      accentGreen: Color(0xff286900),
+      accentOrange: Color(0xffa4400b),
+      muted: Color(0xff4f5c50),
+      surface: Color(0xffffffff),
+      backgroundColor: Color(0xfff4f7f1),
+      outline: Color(0xff78886f),
+      brandTint: Color(0xffe1efd5),
+      warning: Color(0xff835000),
+      error: Color(0xffb3261e),
+      text: Color(0xff1b281b));
+}
+
+extension RonicThemeContext on BuildContext {
+  RonicPalette get tones => Theme.of(this).brightness == Brightness.light
+      ? RonicPalette.light
+      : RonicPalette.dark;
+}
+
+ThemeData ronicTheme({Brightness brightness = Brightness.dark}) {
+  final light = brightness == Brightness.light;
+  final p = light ? RonicPalette.light : RonicPalette.dark;
+  final scheme =
+      ColorScheme.fromSeed(seedColor: ronicGreen, brightness: brightness)
+          .copyWith(
+              primary: p.accentGreen,
+              onPrimary: light ? Colors.white : backgroundColor,
+              primaryContainer: p.brandTint,
+              onPrimaryContainer: p.accentGreen,
+              secondary: p.accentOrange,
+              onSecondary: light ? Colors.white : backgroundColor,
+              secondaryContainer:
+                  light ? const Color(0xffffe3d3) : const Color(0xff4b2b1d),
+              onSecondaryContainer: p.accentOrange,
+              surface: p.surface,
+              onSurface: p.text,
+              onSurfaceVariant: p.muted,
+              outline: p.outline,
+              error: p.error);
+  return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: backgroundColor,
-      colorScheme: const ColorScheme.dark(
-          primary: accentGreen,
-          onPrimary: backgroundColor,
-          primaryContainer: brandTint,
-          onPrimaryContainer: accentGreen,
-          secondary: accentOrange,
-          onSecondary: backgroundColor,
-          secondaryContainer: Color(0xff4b2b1d),
-          onSecondaryContainer: accentOrange,
-          surface: surface,
-          onSurface: Color(0xffeff2ea),
-          onSurfaceVariant: muted,
-          outline: outline,
-          error: Color(0xffffa899)),
-      appBarTheme: const AppBarTheme(
-          backgroundColor: backgroundColor,
+      brightness: brightness,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: p.backgroundColor,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      visualDensity: VisualDensity.standard,
+      appBarTheme: AppBarTheme(
+          backgroundColor: p.backgroundColor,
           surfaceTintColor: Colors.transparent),
       cardTheme: CardTheme(
-          color: surface,
+          color: p.surface,
           elevation: 0,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(22))),
-      navigationBarTheme: const NavigationBarThemeData(
-          backgroundColor: surface, indicatorColor: brandTint),
+      navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: p.surface, indicatorColor: p.brandTint),
       filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
               backgroundColor: ronicGreen,
               foregroundColor: backgroundColor,
               minimumSize: const Size(48, 48))),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
-          color: accentGreen, linearTrackColor: outline),
-      dividerTheme: const DividerThemeData(color: outline),
+      textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48))),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48))),
+      iconButtonTheme: IconButtonThemeData(
+          style: IconButton.styleFrom(minimumSize: const Size(48, 48))),
+      segmentedButtonTheme: const SegmentedButtonThemeData(
+          style: ButtonStyle(
+              minimumSize: WidgetStatePropertyAll(Size(48, 48)),
+              tapTargetSize: MaterialTapTargetSize.padded)),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+          color: p.accentGreen, linearTrackColor: p.outline.withOpacity(.25)),
+      dividerTheme: DividerThemeData(color: p.outline.withOpacity(.4)),
       inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: backgroundColor,
+          fillColor: p.backgroundColor,
           border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide.none)),
-    );
+              borderSide: BorderSide.none)));
+}

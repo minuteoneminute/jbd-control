@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'Navigare nouă: Baterie, Celule, Config, Control. Istoricul este în Celule; parametrii și accesul Service sunt în Config. Control este împărțit în Comenzi baterie, Monitorizare, Rapoarte și date, Setări aplicație. Mesaj de conectare RONIC ENERGY și afișare adaptată ecranelor mici. Parola și datele existente se păstrează.'}
+    'notes': 'Grafice interactive cu valori, unități, oră exactă, procent și temperatură. Celule compacte cu minim, maxim, balansare și scară comună. Stări de conexiune mai clare, Reîncearcă și Detalii. Estimări din media curentului pe maximum 60 s. Temă luminoasă, întunecată sau automată în Control → Setări aplicație, text adaptabil și comenzi de minimum 48 dp. Parola și datele existente se păstrează.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'

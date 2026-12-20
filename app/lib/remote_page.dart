@@ -11,7 +11,9 @@ class RemotePage extends StatelessWidget {
   Widget build(BuildContext context) => AnimatedBuilder(
       animation: monitor,
       builder: (context, _) => Scaffold(
-          appBar: const RonicAppBar(title: 'Monitorizare la distanță'),
+          appBar: RonicAppBar(
+              textScaler: MediaQuery.textScalerOf(context),
+              title: 'Monitorizare la distanță'),
           body: ListView(padding: const EdgeInsets.all(20), children: [
             const Text(
                 'Un telefon gateway rămâne lângă baterii și publică citirile pe serverul tău. Pe telefonul de vizualizare ai acces la starea lor prin internet.'),
@@ -38,15 +40,15 @@ class RemotePage extends StatelessWidget {
               Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Text(monitor.error,
-                      style: const TextStyle(color: Colors.orangeAccent))),
+                      style: TextStyle(color: context.tones.warning))),
             if (monitor.settings.view) ...[
               const SizedBox(height: 20),
               section('Baterii de pe server'),
               Text(
                   'Ultima actualizare: ${monitor.lastRead == null ? "încă nu există" : dateTime(monitor.lastRead!)}'),
-              const Text(
+              Text(
                   'Vizualizare fără comenzi de scriere. Dacă gateway-ul sau internetul se oprește, citirile rămân afișate ca neactuale.',
-                  style: TextStyle(color: muted)),
+                  style: TextStyle(color: context.tones.muted)),
               if (monitor.batteries.isEmpty)
                 const Padding(
                     padding: EdgeInsets.all(24),
@@ -71,7 +73,8 @@ class RemotePage extends StatelessWidget {
                         const SizedBox(height: 12),
                         BatteryTimePanel(
                             sample: b.sample!,
-                            fresh: monitor.recent && b.fresh),
+                            fresh: monitor.recent && b.fresh,
+                            average: monitor.currentAverageFor(b)),
                         const SizedBox(height: 12),
                         Text(
                             'Firmware: ${b.sample!.firmware} · ${b.sample!.cellCount} celule'),
@@ -158,7 +161,9 @@ class _RemoteSettingsPageState extends State<RemoteSettingsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-      appBar: const RonicAppBar(title: 'Conexiune la distanță'),
+      appBar: RonicAppBar(
+          textScaler: MediaQuery.textScalerOf(context),
+          title: 'Conexiune la distanță'),
       bottomNavigationBar: SafeArea(
           top: false,
           child: Padding(
@@ -220,7 +225,7 @@ class _RemoteSettingsPageState extends State<RemoteSettingsPage> {
         if (error.isNotEmpty)
           Padding(
               padding: const EdgeInsets.only(top: 16),
-              child: Text(error,
-                  style: const TextStyle(color: Colors.orangeAccent))),
+              child:
+                  Text(error, style: TextStyle(color: context.tones.warning))),
       ]));
 }

@@ -28,13 +28,15 @@ class UpdateCard extends StatelessWidget {
                           onChanged: updater.setAutomatic),
                       if (updater.status.isNotEmpty)
                         Text(updater.status,
-                            style: const TextStyle(color: muted, fontSize: 12)),
+                            style: TextStyle(
+                                color: context.tones.muted, fontSize: 12)),
                       if (updater.error.isNotEmpty)
                         Padding(
                             padding: const EdgeInsets.only(top: 8),
                             child: Text(updater.error,
-                                style: const TextStyle(
-                                    color: Colors.orangeAccent, fontSize: 12))),
+                                style: TextStyle(
+                                    color: context.tones.warning,
+                                    fontSize: 12))),
                       if (updater.available)
                         Padding(
                             padding: const EdgeInsets.only(top: 10),
@@ -83,9 +85,10 @@ class UpdateCard extends StatelessWidget {
                               child: const Text('Anulează descărcarea')),
                       ]),
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                           'Android îți cere confirmarea instalării. Actualizarea repornește aplicația și întrerupe temporar monitorizarea.',
-                          style: TextStyle(color: muted, fontSize: 11)),
+                          style: TextStyle(
+                              color: context.tones.muted, fontSize: 11)),
                     ])),
           ));
 }

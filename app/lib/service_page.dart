@@ -65,13 +65,14 @@ class _ServicePageState extends State<ServicePage> {
             canPop: !service.working,
             child: Scaffold(
               appBar: RonicAppBar(
+                  textScaler: MediaQuery.textScalerOf(context),
                   title: 'Mod Service',
                   automaticallyImplyLeading: !service.working),
               body: SafeArea(
                   child: ListView(padding: const EdgeInsets.all(20), children: [
-                const Notice(
+                Notice(
                     icon: Icons.lock_outline,
-                    color: accentGreen,
+                    color: context.tones.accentGreen,
                     text:
                         'Parola protejează modificarea și restaurarea parametrilor în această aplicație. Este diferită de parola Bluetooth a BMS-ului.'),
                 const SizedBox(height: 16),
@@ -115,8 +116,7 @@ class _ServicePageState extends State<ServicePage> {
                     Padding(
                         padding: const EdgeInsets.only(top: 16),
                         child: Text(error,
-                            style:
-                                const TextStyle(color: Colors.orangeAccent))),
+                            style: TextStyle(color: context.tones.warning))),
                   const SizedBox(height: 20),
                   FilledButton(
                       onPressed: service.working ? null : submit,

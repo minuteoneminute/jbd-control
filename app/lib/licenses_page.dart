@@ -25,7 +25,9 @@ class _RonicLicensesPageState extends State<RonicLicensesPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-      appBar: const RonicAppBar(title: 'Licențe componente'),
+      appBar: RonicAppBar(
+          textScaler: MediaQuery.textScalerOf(context),
+          title: 'Licențe componente'),
       body: SafeArea(
           child: FutureBuilder<Map<String, List<LicenseEntry>>>(
               future: licenses,
@@ -53,7 +55,10 @@ class _RonicLicensesPageState extends State<RonicLicensesPage> {
                               context,
                               MaterialPageRoute<void>(
                                   builder: (_) => Scaffold(
-                                      appBar: RonicAppBar(title: package),
+                                      appBar: RonicAppBar(
+                                          textScaler:
+                                              MediaQuery.textScalerOf(context),
+                                          title: package),
                                       body: SafeArea(
                                           child: SingleChildScrollView(
                                               padding: const EdgeInsets.all(20),

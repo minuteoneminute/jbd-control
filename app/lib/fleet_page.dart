@@ -3,6 +3,7 @@ import 'branding.dart';
 import 'fleet.dart';
 import 'widgets.dart';
 import 'battery_time_panel.dart';
+import 'connection_view.dart';
 
 class FleetPage extends StatelessWidget {
   final FleetController fleet;
@@ -22,17 +23,18 @@ class FleetPage extends StatelessWidget {
   Widget build(BuildContext context) => AnimatedBuilder(
       animation: fleet,
       builder: (context, _) => Scaffold(
-          appBar: const RonicAppBar(title: 'Panou baterii'),
+          appBar: RonicAppBar(
+              textScaler: MediaQuery.textScalerOf(context),
+              title: 'Panou baterii'),
           body: ListView(padding: const EdgeInsets.all(20), children: [
             if (fleet.error.isNotEmpty)
-              Text(fleet.error,
-                  style: const TextStyle(color: Colors.orangeAccent)),
+              Text(fleet.error, style: TextStyle(color: context.tones.warning)),
             const Text(
                 'Alege bateriile pentru monitorizare simultană. Pagina de control preia conexiunea bateriei selectate, iar celelalte continuă să fie citite separat.'),
             const SizedBox(height: 12),
             Text(
                 'Maximum ${fleet.maxConnections} conexiuni în această versiune, în funcție de telefon și BMS. Stabilitatea simultană trebuie verificată pe echipamentele reale.',
-                style: const TextStyle(color: muted)),
+                style: TextStyle(color: context.tones.muted)),
             SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Continuă în fundal'),
@@ -50,10 +52,21 @@ class FleetPage extends StatelessWidget {
                   child: Column(children: [
                 SwitchListTile(
                     title: Text(r.battery.name),
-                    subtitle: Text('${r.battery.id}\n${r.state}'),
+                    subtitle: Text(
+                        '${r.battery.id}\n${connectionCaption(hasBattery: true, connected: r.connected, connecting: r.state.contains("conectează"), reconnecting: r.state.contains("reconectează"), fresh: r.fresh, measuredAt: r.sample?.time, now: DateTime.now())}'),
                     value: fleet.wanted.contains(r.battery.id),
                     onChanged: (v) => run(
                         context, () => fleet.setMonitoring(r.battery.id, v))),
+                if (r.error.isNotEmpty)
+                  Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: ConnectionIssue(
+                          detail: r.error,
+                          connected: r.connected,
+                          retry: fleet.wanted.contains(r.battery.id)
+                              ? () => run(context,
+                                  () => fleet.retryReading(r.battery.id))
+                              : null)),
                 if (r.sample != null)
                   Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -69,14 +82,17 @@ class FleetPage extends StatelessWidget {
                                 '${r.fresh ? "Citire recentă" : "Ultima citire, date neactuale"}: ${dateTime(r.sample!.time)}',
                                 style: TextStyle(
                                     color: r.fresh
-                                        ? accentGreen
-                                        : Colors.orangeAccent)),
+                                        ? context.tones.accentGreen
+                                        : context.tones.warning)),
                             const SizedBox(height: 12),
-                            BatteryTimePanel(sample: r.sample!, fresh: r.fresh),
+                            BatteryTimePanel(
+                                sample: r.sample!,
+                                fresh: r.fresh,
+                                average: r.currentAverage),
                             if (r.sample!.alarms.isNotEmpty)
                               Text(r.sample!.alarms.join('\n'),
-                                  style: const TextStyle(
-                                      color: Colors.orangeAccent)),
+                                  style:
+                                      TextStyle(color: context.tones.warning)),
                           ])),
                 Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -116,9 +132,9 @@ class FleetPage extends StatelessWidget {
                         DataCell(Text(r.fresh ? 'Recentă' : 'Neactuală'))
                       ])
                   ])),
-              const Text(
+              Text(
                   'Valorile nu sunt însumate: aplicația nu cunoaște legăturile electrice dintre baterii.',
-                  style: TextStyle(color: muted)),
+                  style: TextStyle(color: context.tones.muted)),
             ],
           ])));
 }

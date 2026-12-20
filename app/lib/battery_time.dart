@@ -1,4 +1,5 @@
 import 'protocol.dart';
+import 'current_average.dart';
 
 enum BatteryTimeState {
   available,
@@ -12,7 +13,8 @@ enum BatteryTimeState {
 class BatteryTimeEstimate {
   final BatteryTimeState state;
   final Duration? duration;
-  const BatteryTimeEstimate(this.state, [this.duration]);
+  final CurrentAverage? average;
+  const BatteryTimeEstimate(this.state, [this.duration, this.average]);
 
   String get label {
     final value = duration;
@@ -26,7 +28,10 @@ class BatteryTimeEstimate {
   }
 
   String explanation({required bool charging}) => switch (state) {
-        BatteryTimeState.available => 'La curentul actual',
+        BatteryTimeState.available => average != null &&
+                average!.coverage.inSeconds >= 5
+            ? 'Medie pe ${average!.coverage.inSeconds} s · ${average!.current.abs().toStringAsFixed(2)} A'
+            : 'Estimare inițială · curent actual',
         BatteryTimeState.inactive => charging
             ? 'Disponibil în timpul încărcării'
             : 'Disponibil în timpul descărcării',
@@ -41,7 +46,8 @@ class BatteryTimes {
   final BatteryTimeEstimate charging, discharging;
   const BatteryTimes(this.charging, this.discharging);
 
-  factory BatteryTimes.calculate(BatterySample sample, {required bool fresh}) {
+  factory BatteryTimes.calculate(BatterySample sample,
+      {required bool fresh, CurrentAverage? average}) {
     BatteryTimes unavailable(BatteryTimeState state) =>
         BatteryTimes(BatteryTimeEstimate(state), BatteryTimeEstimate(state));
     if (!fresh) return unavailable(BatteryTimeState.stale);
@@ -58,16 +64,28 @@ class BatteryTimes {
     if (sample.current.abs() <= .1) {
       return unavailable(BatteryTimeState.lowCurrent);
     }
+    final validAverage = average != null &&
+            average.measuredAt == sample.time &&
+            average.current.isFinite &&
+            average.current.abs() > .1 &&
+            average.current.sign == sample.current.sign &&
+            average.coverage >= Duration.zero &&
+            average.coverage <= RecentCurrentWindow.window
+        ? average
+        : null;
+    final current = validAverage?.current ?? sample.current;
     BatteryTimeEstimate estimate(double ampHours) {
-      final hours = ampHours / sample.current.abs();
+      final hours = ampHours / current.abs();
       if (!hours.isFinite || hours > 999) {
         return const BatteryTimeEstimate(BatteryTimeState.tooLong);
       }
       // Round to seconds so floating point noise at an exact minute does not
       // add a whole minute to the displayed ETA. Keep positive subsecond ETAs.
       final seconds = (hours * 3600).round();
-      return BatteryTimeEstimate(BatteryTimeState.available,
-          Duration(seconds: ampHours > 0 && seconds == 0 ? 1 : seconds));
+      return BatteryTimeEstimate(
+          BatteryTimeState.available,
+          Duration(seconds: ampHours > 0 && seconds == 0 ? 1 : seconds),
+          validAverage);
     }
 
     const inactive = BatteryTimeEstimate(BatteryTimeState.inactive);

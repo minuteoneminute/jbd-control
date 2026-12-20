@@ -79,16 +79,19 @@ class _BatteryQrScannerState extends State<BatteryQrScanner>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: RonicAppBar(title: 'Scanează QR-ul bateriei', actions: [
-          IconButton(
-              tooltip: 'Lanternă',
-              onPressed: () async {
-                try {
-                  await camera.toggleTorch();
-                } catch (_) {/* No torch available. */}
-              },
-              icon: const Icon(Icons.flashlight_on_outlined)),
-        ]),
+        appBar: RonicAppBar(
+            textScaler: MediaQuery.textScalerOf(context),
+            title: 'Scanează QR-ul bateriei',
+            actions: [
+              IconButton(
+                  tooltip: 'Lanternă',
+                  onPressed: () async {
+                    try {
+                      await camera.toggleTorch();
+                    } catch (_) {/* No torch available. */}
+                  },
+                  icon: const Icon(Icons.flashlight_on_outlined)),
+            ]),
         body: SafeArea(
             child: Column(children: [
           Expanded(
@@ -119,7 +122,7 @@ class _BatteryQrScannerState extends State<BatteryQrScanner>
                     width: 240,
                     height: 240,
                     decoration: BoxDecoration(
-                        border: Border.all(color: accentGreen, width: 3),
+                        border: Border.all(color: ronicGreen, width: 3),
                         borderRadius: BorderRadius.circular(20)))),
           ])),
           Padding(
@@ -132,7 +135,7 @@ class _BatteryQrScannerState extends State<BatteryQrScanner>
                   Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(error,
-                          style: const TextStyle(color: Colors.orangeAccent))),
+                          style: TextStyle(color: context.tones.warning))),
                 const SizedBox(height: 12),
                 TextField(
                     controller: manual,

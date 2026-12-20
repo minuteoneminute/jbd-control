@@ -10,6 +10,7 @@ import 'controller.dart';
 import 'protocol.dart';
 import 'storage.dart';
 import 'transport.dart';
+import 'current_average.dart';
 
 typedef MonitorTransportFactory = Future<BmsTransport> Function(String, bool);
 
@@ -20,6 +21,7 @@ class BatteryMonitorSession extends ChangeNotifier {
   final MonitorTransportFactory factory;
   final int Function() interval;
   BatterySample? sample;
+  final currentWindow = RecentCurrentWindow();
   String model = '', error = '';
   bool connected = false, busy = false, _closed = false;
   BmsTransport? _transport;
@@ -55,6 +57,13 @@ class BatteryMonitorSession extends ChangeNotifier {
 
   Future<void> tick({DateTime? at}) =>
       _operation ??= _tick(at: at).whenComplete(() => _operation = null);
+  Future<void> retryReading() {
+    if (_closed || busy) return Future.value();
+    _retryAt = null;
+    _lastAttempt = null;
+    return tick();
+  }
+
   Future<void> _tick({DateTime? at}) async {
     final now = at ?? DateTime.now();
     if (_closed ||
@@ -101,6 +110,8 @@ class BatteryMonitorSession extends ChangeNotifier {
       }
       if (_closed) return;
       connected = true;
+      currentWindow.add(sample!,
+          maxGap: Duration(seconds: max(12, interval() * 3)));
       _retryAt = null;
       _retries = 0;
       error = '';
@@ -116,6 +127,7 @@ class BatteryMonitorSession extends ChangeNotifier {
     } catch (e) {
       if (_closed) return;
       connected = false;
+      currentWindow.clear();
       error = '$e';
       final transport = _transport;
       _transport = null;
@@ -130,6 +142,7 @@ class BatteryMonitorSession extends ChangeNotifier {
   }
 
   Future<void> close() async {
+    currentWindow.clear();
     _closed = true;
     connected = false;
     final transport = _transport;
@@ -148,8 +161,13 @@ class FleetReading {
   final BatterySample? sample;
   final String model, state;
   final bool connected, fresh;
+  final CurrentAverage? currentAverage;
+  final String error;
   const FleetReading(this.battery, this.sample, this.model, this.state,
-      {required this.connected, required this.fresh});
+      {required this.connected,
+      required this.fresh,
+      this.currentAverage,
+      this.error = ''});
 }
 
 class FleetController extends ChangeNotifier {
@@ -195,21 +213,24 @@ class FleetController extends ChangeNotifier {
           if (primary.selected?.id == b.id &&
               (primary.connected || primary.connecting))
             FleetReading(b, primary.sample, primary.model, primary.state,
-                connected: primary.connected, fresh: primary.fresh)
+                connected: primary.connected,
+                fresh: primary.fresh,
+                currentAverage: primary.currentAverage,
+                error: primary.error)
           else
             FleetReading(
                 b,
                 sessions[b.id]?.sample,
                 sessions[b.id]?.model ?? '',
-                sessions[b.id]?.error.isNotEmpty == true
-                    ? sessions[b.id]!.error
-                    : sessions[b.id]?.connected == true
-                        ? 'Conectat'
-                        : wanted.contains(b.id)
-                            ? 'Se conectează / reconectează'
-                            : 'Oprit',
+                sessions[b.id]?.connected == true
+                    ? 'Conectat'
+                    : wanted.contains(b.id)
+                        ? 'Se conectează / reconectează'
+                        : 'Oprit',
                 connected: sessions[b.id]?.connected == true,
-                fresh: sessions[b.id]?.fresh == true)
+                fresh: sessions[b.id]?.fresh == true,
+                currentAverage: sessions[b.id]?.currentWindow.value,
+                error: sessions[b.id]?.error ?? '')
       ];
 
   void _changed() {
@@ -247,6 +268,17 @@ class FleetController extends ChangeNotifier {
     await prefs.setStringList('fleet_devices', wanted.toList());
     await reconcile();
     _changed();
+  }
+
+  Future<void> retryReading(String id) async {
+    if (primary.selected?.id == id &&
+        (primary.connectionTarget == id || primary.reconnecting)) {
+      await primary.retryReading();
+      return;
+    }
+    if (!wanted.contains(id)) return;
+    await reconcile();
+    await sessions[id]?.retryReading();
   }
 
   Future<void> reconcile() async {

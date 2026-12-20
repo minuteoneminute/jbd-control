@@ -22,7 +22,7 @@ void main() {
     expect(find.textContaining('MOD DEMO'), findsOneWidget);
     await tester.tap(find.text('Celule').last);
     await tester.pumpAndSettle();
-    expect(find.text('CELULA 01'), findsOneWidget);
+    expect(find.text('C01'), findsOneWidget);
     await tester.tap(find.text('Istoric').last);
     await tester.pumpAndSettle();
     expect(find.text('Istoricul bateriei'), findsOneWidget);

@@ -13,6 +13,7 @@ import 'qr_scanner.dart';
 import 'service_page.dart';
 import 'config_snapshot.dart';
 import 'branding.dart';
+import 'history_chart.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -200,7 +201,7 @@ class _DeviceSheetState extends State<DeviceSheet> {
                         width: 36,
                         height: 4,
                         decoration: BoxDecoration(
-                            color: muted,
+                            color: context.tones.muted,
                             borderRadius: BorderRadius.circular(4))),
                     Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 22),
@@ -225,8 +226,8 @@ class _DeviceSheetState extends State<DeviceSheet> {
                           for (final b in c.batteries)
                             Card(
                                 child: ListTile(
-                                    leading: const Icon(Icons.battery_std,
-                                        color: accentGreen),
+                                    leading: Icon(Icons.battery_std,
+                                        color: context.tones.accentGreen),
                                     title: Text(b.name),
                                     subtitle: Text(b.id),
                                     onTap: c.busy || c.connecting
@@ -314,11 +315,12 @@ class _DeviceSheetState extends State<DeviceSheet> {
                                 child: Notice(
                                     icon: Icons.info_outline,
                                     text: error,
-                                    color: Colors.orangeAccent)),
+                                    color: context.tones.warning)),
                           const SizedBox(height: 12),
-                          const Text(
+                          Text(
                               'Închide conexiunea din Xiaoxiang înainte de conectare. Lista poate include și alte dispozitive Bluetooth.',
-                              style: TextStyle(color: muted, fontSize: 12)),
+                              style: TextStyle(
+                                  color: context.tones.muted, fontSize: 12)),
                           const SizedBox(height: 14),
                           for (final r in results.where((r) =>
                               (targetMac == null ||
@@ -345,11 +347,12 @@ class _DeviceSheetState extends State<DeviceSheet> {
                                             ? 'Baterie ${r.device.remoteId.str.substring(max(0, r.device.remoteId.str.length - 5))}'
                                             : r.advertisementData.advName)),
                           if (!scanning && results.isEmpty)
-                            const Padding(
-                                padding: EdgeInsets.all(18),
+                            Padding(
+                                padding: const EdgeInsets.all(18),
                                 child: Text('Pornește scanarea lângă baterie.',
                                     textAlign: TextAlign.center,
-                                    style: TextStyle(color: muted))),
+                                    style:
+                                        TextStyle(color: context.tones.muted))),
                           const Divider(),
                           TextButton.icon(
                               onPressed: c.busy || c.connecting
@@ -366,12 +369,29 @@ class _DeviceSheetState extends State<DeviceSheet> {
 class HistoryPage extends StatefulWidget {
   final BmsController c;
   final VoidCallback export;
-  const HistoryPage({super.key, required this.c, required this.export});
+  final bool active;
+  const HistoryPage(
+      {super.key, required this.c, required this.export, this.active = true});
   @override
   State<HistoryPage> createState() => _HistoryPageState();
 }
 
 class _HistoryPageState extends State<HistoryPage> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.active) scheduleLoad();
+  }
+
+  @override
+  void didUpdateWidget(covariant HistoryPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && !oldWidget.active) scheduleLoad();
+  }
+
+  void scheduleLoad() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !loading) unawaited(load());
+      });
   int metricIndex = 0, hours = 24;
   List<BatterySample>? loaded;
   String? loadedDevice;
@@ -419,15 +439,7 @@ class _HistoryPageState extends State<HistoryPage> {
     }.values.toList()
       ..sort((a, b) => a.time.compareTo(b.time));
     final data = all.where((s) => s.time.isAfter(cutoff)).toList();
-    final units = ['V', 'A', 'W', 'mV'];
-    double value(BatterySample s) => switch (metricIndex) {
-          0 => s.voltage,
-          1 => s.current,
-          2 => s.power,
-          _ => s.cells.isEmpty
-              ? 0
-              : (s.cells.reduce(max) - s.cells.reduce(min)) * 1000,
-        };
+    final metric = HistoryMetric.values[metricIndex];
     return ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 25),
         children: [
@@ -452,60 +464,24 @@ class _HistoryPageState extends State<HistoryPage> {
           const SizedBox(height: 10),
           DropdownButtonFormField<int>(
               value: metricIndex,
-              items: ['Tensiune', 'Curent', 'Putere', 'Diferență celule']
+              isExpanded: true,
+              items: HistoryMetric.values
                   .asMap()
                   .entries
                   .map((e) => DropdownMenuItem(
                       value: e.key,
-                      child: Text('${e.value} (${units[e.key]})')))
+                      child: Text('${e.value.label} (${e.value.unit})',
+                          maxLines: 1, overflow: TextOverflow.ellipsis)))
                   .toList(),
               onChanged: (v) => setState(() => metricIndex = v ?? 0)),
           Card(
               margin: const EdgeInsets.only(top: 16, bottom: 12),
               child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: data.isEmpty
-                      ? const SizedBox(
-                          height: 200,
-                          child: Center(
-                              child: Text(
-                                  'Încă nu există citiri în intervalul ales.\nIstoricul începe după conectare.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(color: muted))))
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                              Text(
-                                  '${value(data.last).toStringAsFixed(2)} ${units[metricIndex]}',
-                                  style: const TextStyle(
-                                      fontSize: 32,
-                                      fontWeight: FontWeight.w600)),
-                              const Text('Ultima valoare din interval',
-                                  style: TextStyle(color: muted, fontSize: 12)),
-                              const SizedBox(height: 20),
-                              SizedBox(
-                                  height: 170,
-                                  width: double.infinity,
-                                  child: CustomPaint(
-                                      painter: TrendPainter(data, value))),
-                              const SizedBox(height: 10),
-                              Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(dateTime(data.first.time),
-                                        style: const TextStyle(
-                                            color: muted, fontSize: 10)),
-                                    Text(dateTime(data.last.time),
-                                        style: const TextStyle(
-                                            color: muted, fontSize: 10))
-                                  ]),
-                              const SizedBox(height: 12),
-                              Text(
-                                  'Min ${data.map(value).reduce(min).toStringAsFixed(2)} · Max ${data.map(value).reduce(max).toStringAsFixed(2)} ${units[metricIndex]}',
-                                  style: const TextStyle(
-                                      color: muted, fontSize: 12)),
-                            ]))),
+                  padding: const EdgeInsets.all(16),
+                  child: InteractiveHistoryChart(
+                      key: ValueKey('${c.selected?.id}:${metric.name}'),
+                      samples: data,
+                      metric: metric))),
           Row(children: [
             Expanded(
                 child: OutlinedButton.icon(
@@ -520,25 +496,25 @@ class _HistoryPageState extends State<HistoryPage> {
                 icon: const Icon(Icons.ios_share))
           ]),
           const SizedBox(height: 10),
-          const Text(
+          Text(
               'Se înregistrează cât timp aplicația comunică cu bateria. Întreruperile nu sunt completate cu date inventate.',
-              style: TextStyle(color: muted, fontSize: 12)),
+              style: TextStyle(color: context.tones.muted, fontSize: 12)),
           const SizedBox(height: 22),
           section('Jurnal de evenimente'),
           const SizedBox(height: 10),
           if (c.events.isEmpty)
-            const Text('Niciun eveniment înregistrat.',
-                style: TextStyle(color: muted)),
+            Text('Niciun eveniment înregistrat.',
+                style: TextStyle(color: context.tones.muted)),
           for (final e in c.events.take(40))
             Padding(
                 padding: const EdgeInsets.only(bottom: 14),
                 child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Padding(
-                          padding: EdgeInsets.only(top: 3),
-                          child:
-                              Icon(Icons.circle, size: 7, color: accentGreen)),
+                      Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Icon(Icons.circle,
+                              size: 7, color: context.tones.accentGreen)),
                       const SizedBox(width: 12),
                       Expanded(
                           child: Column(
@@ -549,8 +525,8 @@ class _HistoryPageState extends State<HistoryPage> {
                             Text(
                                 dateTime(DateTime.fromMillisecondsSinceEpoch(
                                     e['time'] as int)),
-                                style:
-                                    const TextStyle(color: muted, fontSize: 11))
+                                style: TextStyle(
+                                    color: context.tones.muted, fontSize: 11))
                           ])),
                     ])),
         ]);
@@ -661,11 +637,12 @@ class _ParameterPageState extends State<ParameterPage> {
                                     }
                                   }),
                         if (!c.service.unlocked)
-                          const Padding(
-                              padding: EdgeInsets.all(12),
+                          Padding(
+                              padding: const EdgeInsets.all(12),
                               child: Text(
                                   'Deblochează modul Service pentru restaurare.',
-                                  style: TextStyle(color: Colors.amber))),
+                                  style:
+                                      TextStyle(color: context.tones.warning))),
                         Expanded(
                             child: saved.isEmpty
                                 ? const Center(
@@ -783,6 +760,7 @@ class _ParameterPageState extends State<ParameterPage> {
             canPop: !saving,
             child: Scaffold(
                 appBar: RonicAppBar(
+                    textScaler: MediaQuery.textScalerOf(context),
                     title: 'Parametri BMS · V12',
                     automaticallyImplyLeading: !saving,
                     actions: [
@@ -796,7 +774,7 @@ class _ParameterPageState extends State<ParameterPage> {
                           icon: const Icon(Icons.restore)),
                     ]),
                 bottomNavigationBar: Material(
-                    color: surface,
+                    color: context.tones.surface,
                     child: SafeArea(
                         top: false,
                         child: Padding(
@@ -822,7 +800,7 @@ class _ParameterPageState extends State<ParameterPage> {
                               c.service.unlocked
                                   ? Icons.lock_open
                                   : Icons.lock_outline,
-                              color: accentGreen),
+                              color: context.tones.accentGreen),
                           title: Text(c.service.unlocked
                               ? 'Mod Service deblocat'
                               : 'Mod citire · Service blocat'),
@@ -837,11 +815,11 @@ class _ParameterPageState extends State<ParameterPage> {
                               child: Text(c.service.unlocked
                                   ? 'Service'
                                   : 'Deblochează'))),
-                      const Notice(
+                      Notice(
                           icon: Icons.info_outline,
                           text:
                               'Valorile sunt citite din BMS. Profilul ales limitează introducerea, dar pragurile trebuie să respecte specificația celulelor și a bateriei.',
-                          color: Colors.amber),
+                          color: context.tones.warning),
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
                           onPressed: saving ? null : copies,
@@ -850,18 +828,19 @@ class _ParameterPageState extends State<ParameterPage> {
                       if (restoring != null)
                         Notice(
                             icon: Icons.restore,
-                            color: Colors.amber,
+                            color: context.tones.warning,
                             text:
                                 'Copia din ${dateTime(restoring!.time)} este încărcată în formular. Revizuiește diferențele și confirmă pentru a o scrie în BMS.'),
                       Text(
                           'Profil: ${chemistryName(c.chemistry)} · ${c.sample?.cellCount ?? 0} celule',
-                          style: const TextStyle(color: muted)),
+                          style: TextStyle(color: context.tones.muted)),
                       if (c.chemistry == Chemistry.unknown)
-                        const Padding(
-                            padding: EdgeInsets.only(top: 12),
+                        Padding(
+                            padding: const EdgeInsets.only(top: 12),
                             child: Text(
                                 'Selectează chimia bateriei din pagina Config pentru a permite modificări.',
-                                style: TextStyle(color: Colors.amber))),
+                                style:
+                                    TextStyle(color: context.tones.warning))),
                       const SizedBox(height: 20),
                       for (final p in parameters)
                         Padding(
@@ -898,7 +877,7 @@ class _ParameterPageState extends State<ParameterPage> {
                             child: Notice(
                                 icon: Icons.warning_amber,
                                 text: error,
-                                color: Colors.orangeAccent)),
+                                color: context.tones.warning)),
                     ]))),
           ));
   Widget saveButton() => SizedBox(

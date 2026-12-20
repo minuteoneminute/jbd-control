@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'fleet.dart';
 import 'remote_api.dart';
+import 'current_average.dart';
 
 class RemoteSettings {
   final String endpoint, gateway, writerToken, viewerToken;
@@ -53,6 +54,10 @@ class RemoteMonitor extends ChangeNotifier {
   final FlutterSecureStorage storage;
   RemoteSettings settings = const RemoteSettings();
   List<RemoteBattery> batteries = [];
+  final _currentWindows = <String, RecentCurrentWindow>{};
+  String _batteryKey(RemoteBattery b) => '${b.gateway}\u0000${b.id}';
+  CurrentAverage? currentAverageFor(RemoteBattery b) =>
+      _currentWindows[_batteryKey(b)]?.value;
   DateTime? lastRead, lastPublished;
   String error = '';
   bool working = false, ready = false, _disposed = false;
@@ -99,6 +104,7 @@ class RemoteMonitor extends ChangeNotifier {
     _revision++;
     settings = next;
     batteries = [];
+    _currentWindows.clear();
     lastRead = null;
     lastPublished = null;
     error = '';
@@ -146,10 +152,25 @@ class RemoteMonitor extends ChangeNotifier {
       if (config.view) {
         final values = await api.read(config.endpoint, config.viewerToken);
         if (_disposed || revision != _revision) return;
+        _currentWindows
+            .removeWhere((key, _) => !values.any((b) => _batteryKey(b) == key));
+        for (final b in values) {
+          final window = _currentWindows.putIfAbsent(
+              _batteryKey(b), RecentCurrentWindow.new);
+          if (!b.connected ||
+              !b.fresh ||
+              !b.gatewayOnline ||
+              b.sample == null) {
+            window.clear();
+          } else {
+            window.add(b.sample!);
+          }
+        }
         batteries = values;
         lastRead = DateTime.now();
       }
     } catch (_) {
+      _currentWindows.clear();
       if (!_disposed && revision == _revision) {
         error =
             'Sincronizarea nu a reușit. Verifică internetul, adresa serverului și cheia pentru rolul ales. Ultimele date pot fi neactuale.';

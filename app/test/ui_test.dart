@@ -5,6 +5,7 @@ import 'package:jbd_companion/main.dart';
 import 'package:jbd_companion/protocol.dart';
 import 'package:jbd_companion/transport.dart';
 import 'package:jbd_companion/screens.dart';
+import 'package:jbd_companion/cells_view.dart';
 import 'controller_test.dart' show MemoryStore;
 
 void main() {
@@ -35,7 +36,8 @@ void main() {
     expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
         3);
-    await tester.ensureVisible(find.text('Setări aplicație'));
+    await tester.scrollUntilVisible(find.text('Setări aplicație'), 120,
+        scrollable: find.byType(Scrollable).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Setări aplicație'));
     await tester.pumpAndSettle();
@@ -102,10 +104,14 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Celule').last);
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('CELULA 01'), 80,
-        scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('C01'), 80,
+        scrollable: find
+            .descendant(
+                of: find.byType(CellsOverview),
+                matching: find.byType(Scrollable))
+            .first);
     await tester.pumpAndSettle();
-    expect(find.text('CELULA 01'), findsOneWidget);
+    expect(find.text('C01'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Control').last);
     await tester.pumpAndSettle();

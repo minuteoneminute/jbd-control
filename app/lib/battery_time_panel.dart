@@ -2,26 +2,29 @@ import 'package:flutter/material.dart';
 import 'battery_time.dart';
 import 'palette.dart';
 import 'protocol.dart';
+import 'current_average.dart';
 
 class BatteryTimePanel extends StatelessWidget {
   final BatterySample sample;
   final bool fresh;
+  final CurrentAverage? average;
   const BatteryTimePanel(
-      {super.key, required this.sample, required this.fresh});
+      {super.key, required this.sample, required this.fresh, this.average});
 
   @override
   Widget build(BuildContext context) {
-    final times = BatteryTimes.calculate(sample, fresh: fresh);
+    final times =
+        BatteryTimes.calculate(sample, fresh: fresh, average: average);
     final tiles = [
       _TimeTile(
           estimate: times.charging,
           charging: true,
-          color: accentGreen,
+          color: context.tones.accentGreen,
           brand: ronicGreen),
       _TimeTile(
           estimate: times.discharging,
           charging: false,
-          color: accentOrange,
+          color: context.tones.accentOrange,
           brand: ronicOrange),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -38,9 +41,9 @@ class BatteryTimePanel extends StatelessWidget {
                 .toList());
       }),
       const SizedBox(height: 8),
-      const Text(
-          'Estimări la curent constant, pe baza capacității raportate de BMS. Încărcarea finală, consumul și protecțiile pot schimba timpul real.',
-          style: TextStyle(color: muted, fontSize: 11)),
+      Text(
+          'Estimări din curentul recent și capacitatea BMS. Încărcarea finală, consumul și protecțiile pot modifica durata.',
+          style: TextStyle(color: context.tones.muted, fontSize: 11)),
     ]);
   }
 }
@@ -69,13 +72,11 @@ class _TimeTile extends StatelessWidget {
         Text(charging ? 'Încărcare la 100%' : 'Descărcare la 0%',
             style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
         const SizedBox(height: 8),
-        FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(estimate.label,
-                style: TextStyle(
-                    color: color, fontSize: 22, fontWeight: FontWeight.w700))),
+        Text(estimate.label,
+            style: TextStyle(
+                color: color, fontSize: 22, fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
         Text(estimate.explanation(charging: charging),
-            style: const TextStyle(color: muted, fontSize: 11)),
+            style: TextStyle(color: context.tones.muted, fontSize: 11)),
       ]));
 }

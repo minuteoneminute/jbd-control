@@ -4,13 +4,21 @@ Aplicație Android pentru monitorizarea și controlul BMS-urilor JBD, cu interfa
 
 Numele aplicației și cel de pe telefon este **Ronic Battery Manager**. Sigla RONIC este afișată în antetul tuturor paginilor și al meniurilor de baterii și copii de siguranță. Pictograma Android folosește fișierul [`favicon.png`](favicon.png) furnizat, inclusiv în format adaptiv pentru telefoanele moderne. Sigla din antet provine de pe [ronicenergy.com](https://www.ronicenergy.com/).
 
-Interfața folosește verdele și portocaliul din favicon pentru butoane, navigare, grafice și indicatori, cu nuanțe mai luminoase pentru lizibilitate pe fundal închis.
+Interfața folosește verdele și portocaliul din favicon pentru butoane, navigare, grafice și indicatori. În **Control → Setări aplicație → Temă** poți alege **Întunecat**, **Luminos** sau **Automat · după telefon**. Alegerea se salvează local și nu schimbă bateria sau meniul deschis. Textul urmărește setarea telefonului, iar comenzile au zone de atingere de cel puțin 48 dp.
 
 Bara de navigare este **Baterie · Celule · Config · Control**. În **Celule → Istoric** sunt disponibile graficele și jurnalul; Back revine întâi la celule. **Config** reunește parametrii bateriei, profilul chimic și accesul Service. **Control** are patru meniuri: Comenzi baterie, Monitorizare, Rapoarte și date, Setări aplicație. Pagina de pornire invită la conectarea bateriei RONIC ENERGY și adaptează afișarea pe ecrane mici pentru a păstra butonul de conectare vizibil.
 
 Aplicația păstrează identificatorul și cheia de semnare JBD Control, deci actualizarea se instalează peste versiunile existente și păstrează datele și parola Service.
 
 ## Monitorizare și rapoarte
+
+**Celule → Istoric** are șase grafice: tensiune, curent, putere, diferență între celule, procent baterie și temperatură maximă raportată de senzori. Axa verticală arată valori și unități. Atingerea sau glisarea selectează citirea reală cea mai apropiată; săgețile trec între citiri, cu valoare și dată/oră până la secundă. Nu se inventează valori între citiri. Lipsa unui senzor și pauzele de peste 90 s întrerup linia. Procentul folosește scara 0–100%; pentru istorice mari, desenarea păstrează extremele și întreruperile.
+
+Celulele apar compact, cu minimul, maximul și balansarea etichetate; filtrele **Min / Max** și **Balansare** permit verificarea rapidă. Barele folosesc aceeași scară vizuală pentru toate celulele: 2,0–3,8 V pentru LiFePO₄, 2,5–4,3 V pentru Li-ion/NMC sau 0–5 V dacă profilul nu este ales. Aceasta nu reprezintă pragurile de protecție ale bateriei și nu schimbă parametrii BMS. Valorile în afara scării sunt afișate numeric și marcate.
+
+Antetul distinge conectarea, reconectarea, citirile recente și deconectarea, cu vârsta ultimei citiri. Mesajele scurte au **Detalii** pentru diagnosticul tehnic. **Reîncearcă** reia numai citirea sau conexiunea, fără repetarea scrierilor.
+
+Estimările de timp folosesc media ponderată în timp a curentului recent, pe maximum 60 s, independent pentru fiecare baterie. Fereastra se reinițializează la schimbarea sensului, repaus, deconectare sau pauze de citire; prima citire dă o estimare inițială. Se afișează durata mediei și curentul folosit.
 
 Pagina bateriei, panoul cu mai multe baterii și vizualizarea la distanță afișează separat **Încărcare la 100%** și **Descărcare la 0%**. Încărcarea este estimată din `(capacitate − Ah rămași) / curent pozitiv`, iar autonomia din `Ah rămași / |curent negativ|`. Ambele câmpuri sunt vizibile, iar valoarea este disponibilă în regimul corespunzător. La repaus (maximum 0,1 A în valoare absolută), cu date neactuale, capacitate inconsistentă sau o estimare de peste 999 h, aplicația afișează motivul indisponibilității. Sunt estimări la curent constant, nu un cronometru sau o predicție a protecțiilor: reducerea curentului la finalul încărcării și modificarea consumului schimbă timpul real.
 
@@ -68,7 +76,7 @@ Cheia și parolele de semnare sunt păstrate numai în GitHub Actions Secrets ș
 
 ## Probleme la conectare
 
-Închide conexiunea din Xiaoxiang înainte de conectare. Aplicația nu solicită mărirea MTU și încearcă, la prima citire, cele două moduri de scriere GATT disponibile. Dacă BMS-ul nu răspunde, folosește **Exportă diagnosticul** din mesajul de eroare. Raportul include serviciile, proprietățile caracteristicilor, cererile și numărul/tipul răspunsurilor; nu presupune automat că lipsa răspunsului înseamnă autentificare.
+Închide conexiunea din Xiaoxiang înainte de conectare. Aplicația nu solicită mărirea MTU și încearcă, la prima citire, cele două moduri de scriere GATT disponibile. Dacă BMS-ul nu răspunde, folosește **Detalii → Exportă diagnosticul** din mesajul de eroare. Raportul include serviciile, proprietățile caracteristicilor, cererile și numărul/tipul răspunsurilor; nu presupune automat că lipsa răspunsului înseamnă autentificare.
 
 Nu este necesară desfacerea bateriei. Nu sunt implementate ocolirea autentificării, credențiale ascunse sau actualizări de firmware.
 
