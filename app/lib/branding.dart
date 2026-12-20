@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'palette.dart';
 
 const appName = 'Ronic Battery Manager';
 const ronicLogoAsset = 'assets/ronic-logo.png';
@@ -45,11 +46,21 @@ class RonicAppBar extends StatelessWidget implements PreferredSizeWidget {
               height: 32,
               alignment: Alignment.centerLeft,
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text(title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 17, fontWeight: FontWeight.w600)))));
+              child: Row(children: [
+                Container(
+                    width: 3,
+                    height: 18,
+                    margin: const EdgeInsets.only(right: 10),
+                    decoration: BoxDecoration(
+                        color: ronicOrange,
+                        borderRadius: BorderRadius.circular(2))),
+                Expanded(
+                    child: Text(title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 17, fontWeight: FontWeight.w600))),
+              ]))));
 }
 
 class RonicMenuHeader extends StatelessWidget {

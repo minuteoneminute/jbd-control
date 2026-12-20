@@ -226,7 +226,7 @@ class _DeviceSheetState extends State<DeviceSheet> {
                             Card(
                                 child: ListTile(
                                     leading: const Icon(Icons.battery_std,
-                                        color: mint),
+                                        color: accentGreen),
                                     title: Text(b.name),
                                     subtitle: Text(b.id),
                                     onTap: c.busy || c.connecting
@@ -537,7 +537,8 @@ class _HistoryPageState extends State<HistoryPage> {
                     children: [
                       const Padding(
                           padding: EdgeInsets.only(top: 3),
-                          child: Icon(Icons.circle, size: 7, color: mint)),
+                          child:
+                              Icon(Icons.circle, size: 7, color: accentGreen)),
                       const SizedBox(width: 12),
                       Expanded(
                           child: Column(
@@ -821,7 +822,7 @@ class _ParameterPageState extends State<ParameterPage> {
                               c.service.unlocked
                                   ? Icons.lock_open
                                   : Icons.lock_outline,
-                              color: mint),
+                              color: accentGreen),
                           title: Text(c.service.unlocked
                               ? 'Mod Service deblocat'
                               : 'Mod citire · Service blocat'),

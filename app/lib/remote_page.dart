@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'branding.dart';
 import 'remote_monitor.dart';
 import 'widgets.dart';
+import 'battery_time_panel.dart';
 
 class RemotePage extends StatelessWidget {
   final RemoteMonitor monitor;
@@ -67,6 +68,11 @@ class RemotePage extends StatelessWidget {
                             '${b.sample!.soc}% · ${b.sample!.voltage.toStringAsFixed(2)} V · ${b.sample!.current.toStringAsFixed(2)} A',
                             style: const TextStyle(fontSize: 20)),
                         Text('Măsurat: ${dateTime(b.sample!.time.toLocal())}'),
+                        const SizedBox(height: 12),
+                        BatteryTimePanel(
+                            sample: b.sample!,
+                            fresh: monitor.recent && b.fresh),
+                        const SizedBox(height: 12),
                         Text(
                             'Firmware: ${b.sample!.firmware} · ${b.sample!.cellCount} celule'),
                         Text(b.sample!.alarms.isEmpty

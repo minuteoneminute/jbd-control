@@ -2,6 +2,10 @@
 
 Obiectiv autorizat: toate funcțiile propuse, mai puțin gruparea pe locații.
 
+Extindere solicitată la 20.12.2026: estimări separate pentru timpul de încărcare și descărcare, plus culorile RONIC în interiorul aplicației. Sunt afișate în pagina bateriei, panoul cu mai multe baterii și vizualizarea la distanță; estimările folosesc capacitatea Ah și curentul recent pentru regimul activ. Verdele `#3ca500` și portocaliul `#ed5d18` provin din favicon, cu accente luminoase pentru text pe fundal închis.
+
+Verificare a acestei extinderi: analiza statică fără erori și 65 de teste Flutter trecute, incluzând calculele de timp, date neactuale/invalide, repaus, rotunjirea minutelor și afișarea la text mărit pe ecran de 320×568. Interfața de încărcare și descărcare a fost randată și verificată vizual; contrastul butoanelor și accentelor depășește 4,5:1 pe fundalurile folosite.
+
 Clarificare din 20.12.2026: utilizatorul nu are încă echipament dedicat și a ales pregătirea serviciului pentru găzduire proprie, urmând să alegem ulterior unde îl instalăm. În această etapă livrăm pachetul de instalare; activarea pe un server public și verificarea pe echipamentele reale rămân pentru etapa următoare.
 
 - [x] Software alerte Android locale: SOC, temperatură, diferență celule, pierderea conexiunii; praguri separate de protecțiile BMS.

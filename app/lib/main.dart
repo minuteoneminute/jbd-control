@@ -22,6 +22,7 @@ import 'fleet.dart';
 import 'fleet_page.dart';
 import 'remote_monitor.dart';
 import 'remote_page.dart';
+import 'battery_time_panel.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -42,32 +43,7 @@ class JbdApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
       title: appName,
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: backgroundColor,
-        colorScheme: const ColorScheme.dark(
-            primary: mint,
-            secondary: mint,
-            surface: surface,
-            error: Color(0xffffa899)),
-        appBarTheme: const AppBarTheme(
-            backgroundColor: backgroundColor,
-            surfaceTintColor: Colors.transparent),
-        cardTheme: CardTheme(
-            color: surface,
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(22))),
-        navigationBarTheme: const NavigationBarThemeData(
-            backgroundColor: surface, indicatorColor: Color(0xff25473c)),
-        inputDecorationTheme: InputDecorationTheme(
-            filled: true,
-            fillColor: backgroundColor,
-            border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none)),
-      ),
+      theme: ronicTheme(),
       home: HomePage(controller: controller));
 }
 
@@ -301,7 +277,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                       color: c.demo && c.connected
                                           ? Colors.amber
                                           : c.fresh
-                                              ? mint
+                                              ? accentGreen
                                               : muted,
                                       shape: BoxShape.circle)),
                               const SizedBox(width: 10),
@@ -353,7 +329,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                 child: Text(
                                     'Actualizare ${updater.release!.name} disponibilă',
                                     style: const TextStyle(
-                                        color: mint, fontSize: 12))),
+                                        color: accentGreen, fontSize: 12))),
                             TextButton(
                                 onPressed: () => selectTab(3),
                                 child: const Text('Vezi')),
@@ -410,7 +386,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     decoration: const BoxDecoration(
                         color: surface, shape: BoxShape.circle),
                     child: const Icon(Icons.battery_charging_full_rounded,
-                        color: mint, size: 64)),
+                        color: accentGreen, size: 64)),
                 const SizedBox(height: 25),
                 Text(title,
                     style: const TextStyle(
@@ -472,7 +448,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                   : s.current < -.1
                                       ? Icons.north_east
                                       : Icons.pause,
-                              color: mint,
+                              color:
+                                  s.current < -.1 ? accentOrange : accentGreen,
                               size: 17),
                           const SizedBox(width: 4),
                           Text(
@@ -502,11 +479,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                           style: const TextStyle(
                                               color: muted, fontSize: 13))
                                     ]))),
-                        const SizedBox(height: 15),
-                        Text(estimate(s),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: muted, fontSize: 12)),
                       ]))),
+              BatteryTimePanel(sample: s, fresh: c.fresh),
+              const SizedBox(height: 16),
               LayoutBuilder(
                   builder: (context, box) =>
                       Wrap(spacing: 10, runSpacing: 10, children: [
@@ -540,7 +515,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                               child: status(
                                   'MOS descărcare', s.dischargingEnabled))
                         ]),
-                        const Divider(height: 30, color: Color(0xff2b3b40)),
+                        const Divider(height: 30),
                         Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -549,7 +524,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                       ? Icons.check_circle_outline
                                       : Icons.warning_amber_rounded,
                                   color: s.alarms.isEmpty
-                                      ? mint
+                                      ? accentGreen
                                       : Colors.orangeAccent,
                                   size: 20),
                               const SizedBox(width: 10),
@@ -624,7 +599,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                                   letterSpacing: 1))),
                                       if (balancing)
                                         const Icon(Icons.balance_rounded,
-                                            color: mint, size: 16)
+                                            color: accentGreen, size: 16)
                                     ]),
                                     const SizedBox(height: 12),
                                     FittedBox(
@@ -644,11 +619,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                                         ((value - lo) /
                                                             (hi - lo)),
                                             minHeight: 4,
-                                            backgroundColor:
-                                                const Color(0xff293a40),
+                                            backgroundColor: outline,
                                             color: value == lo
                                                 ? const Color(0xffe6c47b)
-                                                : mint)),
+                                                : accentGreen)),
                                     const SizedBox(height: 8),
                                     Text(
                                         balancing
@@ -735,7 +709,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               child: ListTile(
                   leading: Icon(
                       c.service.unlocked ? Icons.lock_open : Icons.lock_outline,
-                      color: mint),
+                      color: accentGreen),
                   title: const Text('Mod Service'),
                   subtitle: Text(c.service.unlocked
                       ? 'Deblocat · modificare și restaurare parametri'
@@ -749,13 +723,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               margin: const EdgeInsets.only(top: 12),
               child: Column(children: [
                 ListTile(
-                    leading: const Icon(Icons.memory_rounded, color: mint),
+                    leading:
+                        const Icon(Icons.memory_rounded, color: accentGreen),
                     title: const Text('Model'),
                     subtitle: Text(c.model.isEmpty
                         ? 'Va fi citit la conectare'
                         : c.model)),
                 ListTile(
-                    leading: const Icon(Icons.battery_std_rounded, color: mint),
+                    leading: const Icon(Icons.battery_std_rounded,
+                        color: accentGreen),
                     title: const Text('Chimia bateriei'),
                     subtitle: Text(chemistryName(c.chemistry)),
                     trailing: const Icon(Icons.chevron_right),
@@ -779,7 +755,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             if (value != null) await c.setChemistry(value);
                           }),
                 ListTile(
-                    leading: const Icon(Icons.tune_rounded, color: mint),
+                    leading: const Icon(Icons.tune_rounded, color: accentGreen),
                     title: const Text('Parametri și protecții V12'),
                     subtitle: const Text(
                         'Citire, modificări și verificare după salvare'),

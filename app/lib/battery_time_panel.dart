@@ -1,0 +1,81 @@
+import 'package:flutter/material.dart';
+import 'battery_time.dart';
+import 'palette.dart';
+import 'protocol.dart';
+
+class BatteryTimePanel extends StatelessWidget {
+  final BatterySample sample;
+  final bool fresh;
+  const BatteryTimePanel(
+      {super.key, required this.sample, required this.fresh});
+
+  @override
+  Widget build(BuildContext context) {
+    final times = BatteryTimes.calculate(sample, fresh: fresh);
+    final tiles = [
+      _TimeTile(
+          estimate: times.charging,
+          charging: true,
+          color: accentGreen,
+          brand: ronicGreen),
+      _TimeTile(
+          estimate: times.discharging,
+          charging: false,
+          color: accentOrange,
+          brand: ronicOrange),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      LayoutBuilder(builder: (context, box) {
+        final stacked = box.maxWidth < 240 ||
+            MediaQuery.textScalerOf(context).scale(14) > 18;
+        return Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: tiles
+                .map((tile) => SizedBox(
+                    width: stacked ? box.maxWidth : (box.maxWidth - 10) / 2,
+                    child: tile))
+                .toList());
+      }),
+      const SizedBox(height: 8),
+      const Text(
+          'Estimări la curent constant, pe baza capacității raportate de BMS. Încărcarea finală, consumul și protecțiile pot schimba timpul real.',
+          style: TextStyle(color: muted, fontSize: 11)),
+    ]);
+  }
+}
+
+class _TimeTile extends StatelessWidget {
+  final BatteryTimeEstimate estimate;
+  final bool charging;
+  final Color color, brand;
+  const _TimeTile(
+      {required this.estimate,
+      required this.charging,
+      required this.color,
+      required this.brand});
+  @override
+  Widget build(BuildContext context) => Container(
+      key: Key(charging ? 'charging-time' : 'discharging-time'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+          color: brand.withOpacity(.08),
+          border: Border.all(color: brand.withOpacity(.45)),
+          borderRadius: BorderRadius.circular(16)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(charging ? Icons.battery_charging_full : Icons.battery_std_rounded,
+            color: color, size: 22),
+        const SizedBox(height: 8),
+        Text(charging ? 'Încărcare la 100%' : 'Descărcare la 0%',
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+        const SizedBox(height: 8),
+        FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(estimate.label,
+                style: TextStyle(
+                    color: color, fontSize: 22, fontWeight: FontWeight.w700))),
+        const SizedBox(height: 4),
+        Text(estimate.explanation(charging: charging),
+            style: const TextStyle(color: muted, fontSize: 11)),
+      ]));
+}

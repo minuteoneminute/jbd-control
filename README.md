@@ -4,9 +4,13 @@ Aplicație Android pentru monitorizarea și controlul BMS-urilor JBD, cu interfa
 
 Numele aplicației și cel de pe telefon este **Ronic Battery Manager**. Sigla RONIC este afișată în antetul tuturor paginilor și al meniurilor de baterii și copii de siguranță. Pictograma Android folosește fișierul [`favicon.png`](favicon.png) furnizat, inclusiv în format adaptiv pentru telefoanele moderne. Sigla din antet provine de pe [ronicenergy.com](https://www.ronicenergy.com/).
 
+Interfața folosește verdele și portocaliul din favicon pentru butoane, navigare, grafice și indicatori, cu nuanțe mai luminoase pentru lizibilitate pe fundal închis.
+
 Aplicația păstrează identificatorul și cheia de semnare JBD Control, deci actualizarea se instalează peste versiunile existente și păstrează datele și parola Service.
 
 ## Monitorizare și rapoarte
+
+Pagina bateriei, panoul cu mai multe baterii și vizualizarea la distanță afișează separat **Încărcare la 100%** și **Descărcare la 0%**. Încărcarea este estimată din `(capacitate − Ah rămași) / curent pozitiv`, iar autonomia din `Ah rămași / |curent negativ|`. Ambele câmpuri sunt vizibile, iar valoarea este disponibilă în regimul corespunzător. La repaus (maximum 0,1 A în valoare absolută), cu date neactuale, capacitate inconsistentă sau o estimare de peste 999 h, aplicația afișează motivul indisponibilității. Sunt estimări la curent constant, nu un cronometru sau o predicție a protecțiilor: reducerea curentului la finalul încărcării și modificarea consumului schimbă timpul real.
 
 În **Control → Datele tale** sunt disponibile alertele Android, raportul PDF RONIC, fișele de intervenție Service, statisticile zilnice, panoul cu mai multe baterii și configurarea monitorizării la distanță. Alertele au praguri proprii pentru fiecare baterie, separate de protecțiile hardware, și sunt oprite implicit. Pentru notificări cu ecranul închis activează și monitorizarea în fundal și permite notificările Android.
 

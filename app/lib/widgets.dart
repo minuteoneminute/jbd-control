@@ -2,11 +2,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'parameters.dart';
 import 'protocol.dart';
-
-const mint = Color(0xff75edbe),
-    muted = Color(0xff9aa9ae),
-    surface = Color(0xff162329),
-    backgroundColor = Color(0xff0c161b);
+import 'palette.dart';
+export 'palette.dart';
 
 class Notice extends StatelessWidget {
   final IconData icon;
@@ -34,7 +31,7 @@ Widget section(String title, {String? trailing}) => Row(children: [
               style:
                   const TextStyle(fontSize: 19, fontWeight: FontWeight.w600))),
       if (trailing != null)
-        Text(trailing, style: const TextStyle(color: mint, fontSize: 12))
+        Text(trailing, style: const TextStyle(color: accentGreen, fontSize: 12))
     ]);
 Widget detail(String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
@@ -51,7 +48,7 @@ Widget status(String title, bool enabled) =>
       const SizedBox(height: 6),
       Text(enabled ? 'Activ' : 'Oprit',
           style: TextStyle(
-              color: enabled ? mint : Colors.orangeAccent,
+              color: enabled ? accentGreen : Colors.orangeAccent,
               fontWeight: FontWeight.w600))
     ]);
 Widget metric(
@@ -65,7 +62,7 @@ Widget metric(
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(icon, color: mint, size: 19),
+                      Icon(icon, color: accentGreen, size: 19),
                       const SizedBox(height: 15),
                       FittedBox(
                           fit: BoxFit.scaleDown,
@@ -83,15 +80,6 @@ String chemistryName(Chemistry v) => switch (v) {
       Chemistry.lifepo4 => 'LiFePO₄',
       Chemistry.lithiumIon => 'Li-ion / NMC'
     };
-String estimate(BatterySample s) {
-  if (s.current > -.1) return 'Autonomia se estimează în timpul descărcării';
-  final hours = s.remaining / s.current.abs();
-  if (!hours.isFinite || hours > 999) {
-    return 'Consum prea mic pentru o estimare utilă';
-  }
-  final minutes = (hours * 60).round();
-  return '≈ ${minutes ~/ 60} h ${minutes % 60} min la consumul actual';
-}
 
 class SocPainter extends CustomPainter {
   final double value;
@@ -103,10 +91,9 @@ class SocPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 9
       ..strokeCap = StrokeCap.round;
-    canvas.drawArc(
-        rect, pi * .75, pi * 1.5, false, p..color = const Color(0xff2a3a40));
-    canvas.drawArc(
-        rect, pi * .75, pi * 1.5 * value.clamp(0, 1), false, p..color = mint);
+    canvas.drawArc(rect, pi * .75, pi * 1.5, false, p..color = outline);
+    canvas.drawArc(rect, pi * .75, pi * 1.5 * value.clamp(0, 1), false,
+        p..color = accentGreen);
   }
 
   @override
@@ -130,7 +117,7 @@ class TrendPainter extends CustomPainter {
           Offset(0, y),
           Offset(size.width, y),
           Paint()
-            ..color = const Color(0xff2a3a40)
+            ..color = outline
             ..strokeWidth = 1);
     }
     final path = Path();
@@ -153,12 +140,12 @@ class TrendPainter extends CustomPainter {
       }
       newSegment = false;
       canvas.drawCircle(
-          Offset(x, y), data.length == 1 ? 4 : 1, Paint()..color = mint);
+          Offset(x, y), data.length == 1 ? 4 : 1, Paint()..color = accentGreen);
     }
     canvas.drawPath(
         path,
         Paint()
-          ..color = mint
+          ..color = accentGreen
           ..strokeWidth = 2
           ..style = PaintingStyle.stroke);
   }

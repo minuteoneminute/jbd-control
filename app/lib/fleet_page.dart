@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'branding.dart';
 import 'fleet.dart';
 import 'widgets.dart';
+import 'battery_time_panel.dart';
 
 class FleetPage extends StatelessWidget {
   final FleetController fleet;
@@ -67,8 +68,11 @@ class FleetPage extends StatelessWidget {
                             Text(
                                 '${r.fresh ? "Citire recentă" : "Ultima citire, date neactuale"}: ${dateTime(r.sample!.time)}',
                                 style: TextStyle(
-                                    color:
-                                        r.fresh ? mint : Colors.orangeAccent)),
+                                    color: r.fresh
+                                        ? accentGreen
+                                        : Colors.orangeAccent)),
+                            const SizedBox(height: 12),
+                            BatteryTimePanel(sample: r.sample!, fresh: r.fresh),
                             if (r.sample!.alarms.isNotEmpty)
                               Text(r.sample!.alarms.join('\n'),
                                   style: const TextStyle(

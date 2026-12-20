@@ -1,14 +1,12 @@
-Ronic Battery Manager adaugă funcții de monitorizare și documentare, păstrând parola Service implicită **000000** pentru instalările care nu au deja o parolă salvată.
+Ronic Battery Manager afișează acum timpul estimat de încărcare și autonomia de descărcare, cu interfață în culorile RONIC.
 
-Este inclus acum și pachetul separat **Ronic-Monitor-Server-<versiune>.zip**, pregătit pentru găzduire proprie ulterioară. Include configurația Docker/HTTPS, exemplul de domeniu și instrucțiunile, fără chei preconfigurate sau date ale bateriilor. Fișierul SHA256SUMS.txt verifică atât APK-ul, cât și arhiva serverului.
+- **Încărcare la 100%**: timpul rămas calculat din capacitatea disponibilă pentru încărcare și curentul pozitiv raportat de BMS.
+- **Descărcare la 0%**: autonomia calculată din Ah rămași și curentul de consum.
+- Ambele câmpuri sunt vizibile pe pagina bateriei, în panoul cu mai multe baterii și la vizualizarea de la distanță. Estimarea este disponibilă pentru regimul activ; la repaus, cu citiri vechi sau date insuficiente se afișează motivul indisponibilității.
+- **Verde și portocaliu RONIC**, preluate din favicon, pentru butoane, navigare, grafice, antete și indicatorii de timp. Nuanțele textului sunt adaptate fundalului închis.
 
-- **Alerte Android locale**, configurate separat pentru fiecare baterie: SOC scăzut, temperatură mare, diferență între celule și lipsa citirilor. Sunt oprite implicit; pragurile aplicației nu modifică protecțiile BMS.
-- **Raport PDF RONIC**, generat offline, cu identificare, ultima citire, celule, temperaturi, alarme, statistici și intervenții recente.
-- **Fișe Service**, cu motiv, valori înainte/cerute/recitite, copie restaurată și rezultat. Fișa și copia de siguranță sunt obligatorii înainte de scriere; o operație întreruptă nu este declarată confirmată.
-- **Statistici zilnice**: Wh/Ah estimate separat pentru încărcare și descărcare, extreme și timp acoperit. Intervalele de peste 90 s fără citiri nu sunt interpolate.
-- **Panou pentru mai multe baterii**, cu conexiuni și istoric separate după MAC, comparație și preluarea conexiunii pentru control. Limita software este 4 conexiuni, inclusiv cea de control; stabilitatea depinde de telefon și BMS și necesită verificare pe baterii reale.
-- **Monitorizare la distanță opțională**, oprită implicit: telefon Android gateway lângă baterii, server propriu cu HTTPS și telefon de vizualizare. Rolurile au chei separate; vizualizarea nu permite comenzi BMS. Serverul și instrucțiunile sunt în directorul `server` al depozitului.
+Timpii sunt estimări la curent constant, pe baza capacității raportate de BMS. Reducerea curentului spre sfârșitul încărcării, consumul variabil și protecțiile pot modifica durata reală.
 
-Monitorizarea la distanță necesită echipament, server și configurare. Software-ul a fost verificat cu date simulate și cu un server local real; instalarea publică și conexiunile simultane pe bateriile utilizatorului sunt încă de efectuat. Nu există push de pe server pentru un telefon de vizualizare închis. Gateway-ul trebuie să rămână pornit, în raza Bluetooth și conectat la internet; Android poate opri aplicația.
+Actualizarea păstrează datele locale, parola Service existentă, copiile configurațiilor, rapoartele, alertele și scannerul QR. Parola implicită rămâne **000000** pentru instalările fără o parolă salvată; citirea parametrilor este disponibilă fără deblocare.
 
-Actualizarea păstrează datele locale, copiile configurațiilor, parola deja salvată, scannerul QR, sigla RONIC și pictograma din favicon.png. Citirea parametrilor rămâne disponibilă fără parolă; editarea, scrierea și restaurarea necesită deblocare Service.
+Pachetul separat **Ronic-Monitor-Server-<versiune>.zip** rămâne disponibil pentru găzduire proprie, cu Docker/HTTPS și instrucțiuni, fără chei preconfigurate. Monitorizarea la distanță rămâne opțională și necesită gateway și server configurate; instalarea pe echipamentele utilizatorului urmează după alegerea acestora.
