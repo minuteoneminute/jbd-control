@@ -21,7 +21,7 @@ class SavedBattery {
   final String id;
   String name;
   Chemistry chemistry;
-  SavedBattery(this.id, this.name, {this.chemistry = Chemistry.unknown});
+  SavedBattery(this.id, this.name, {this.chemistry = Chemistry.lifepo4});
   Map<String, Object> toJson() =>
       {'id': id, 'name': name, 'chemistry': chemistry.index};
 }
@@ -108,8 +108,9 @@ class BmsController extends ChangeNotifier {
       final saved = jsonDecode(_prefs!.getString('batteries') ?? '[]') as List;
       for (final item in saved) {
         batteries.add(SavedBattery(item['id'], item['name'],
-            chemistry: Chemistry
-                .values[(item['chemistry'] as int? ?? 0).clamp(0, 2)]));
+            chemistry: Chemistry.values[
+                (item['chemistry'] as int? ?? Chemistry.lifepo4.index)
+                    .clamp(0, 2)]));
       }
       autoReconnect = _prefs!.getBool('reconnect') ?? true;
       interval = (_prefs!.getInt('interval') ?? 3).clamp(2, 30);
@@ -202,8 +203,7 @@ class BmsController extends ChangeNotifier {
     _wantedId = id;
     demo = simulated;
     selected = batteries.where((b) => b.id == id).firstOrNull ??
-        SavedBattery(id, name,
-            chemistry: simulated ? Chemistry.lifepo4 : Chemistry.unknown);
+        SavedBattery(id, name);
     sample = null;
     history = [];
     events = [];

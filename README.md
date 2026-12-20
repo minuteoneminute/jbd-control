@@ -16,6 +16,8 @@ Aplicația păstrează identificatorul și cheia de semnare JBD Control, deci ac
 
 Celulele apar compact, cu minimul, maximul și balansarea etichetate; filtrele **Min / Max** și **Balansare** permit verificarea rapidă. Barele folosesc aceeași scară vizuală pentru toate celulele: 2,0–3,8 V pentru LiFePO₄, 2,5–4,3 V pentru Li-ion/NMC sau 0–5 V dacă profilul nu este ales. Aceasta nu reprezintă pragurile de protecție ale bateriei și nu schimbă parametrii BMS. Valorile în afara scării sunt afișate numeric și marcate.
 
+**LiFePO₄ este profilul implicit** pentru bateriile noi și înregistrările fără un profil salvat. Poți alege și Li-ion/NMC sau Nespecificată din **Config → Chimia bateriei**. Profilurile deja salvate se păstrează la actualizare. Alegerea profilului în aplicație nu scrie parametri în BMS.
+
 Antetul distinge conectarea, reconectarea, citirile recente și deconectarea, cu vârsta ultimei citiri. Mesajele scurte au **Detalii** pentru diagnosticul tehnic. **Reîncearcă** reia numai citirea sau conexiunea, fără repetarea scrierilor.
 
 Estimările de timp folosesc media ponderată în timp a curentului recent, pe maximum 60 s, independent pentru fiecare baterie. Fereastra se reinițializează la schimbarea sensului, repaus, deconectare sau pauze de citire; prima citire dă o estimare inițială. Se afișează durata mediei și curentul folosit.
