@@ -18,6 +18,8 @@ Panoul folosește sesiuni BLE separate, cu maximum 4 conexiuni inclusiv bateria 
 
 Monitorizarea la distanță este opțională și oprită implicit. Necesită un telefon Android gateway lângă baterii și un server propriu cu HTTPS. Pe telefonul de vizualizare sunt disponibile doar citiri. Serverul și instrucțiunile sunt în [`server/README.md`](server/README.md). În această etapă software-ul este verificat cu date simulate; serverul public și echipamentul utilizatorului nu sunt încă instalate/configurate.
 
+Pachetul separat **Ronic-Monitor-Server-<versiune>.zip** se publică alături de APK în GitHub Releases. Poate fi păstrat pentru instalare ulterioară; cheile de acces se generează abia pe serverul ales.
+
 ## Raport BMS pentru analiză
 
 Conectează bateria și deschide **Control → Datele tale → Trimite raportul BMS**. Aplicația recitește starea, celulele și modelul, apoi deschide meniul Android de partajare pentru fișierul JSON. Salvează fișierul sau trimite-l printr-o aplicație aleasă, apoi atașează-l în conversația ChatGPT. Raportul JSON nu este trimis automat către un server sau către această conversație.

@@ -10,17 +10,19 @@ Serverul poate fi instalat pe un VPS sau mini-PC cu Docker Compose și un domeni
 
 ## Instalare
 
-În directorul `server`:
+Descarcă **Ronic-Monitor-Server-<versiune>.zip** din [GitHub Releases](https://github.com/minuteoneminute/jbd-control/releases/latest) și dezarhivează-l. Arhiva include sursa, configurația Docker/HTTPS, exemplul de domeniu și instrucțiunile; cheile și datele bateriilor se creează doar la instalare. Fișierul `PACKAGE.json` identifică versiunea și commit-ul sursă. `SHA256SUMS.txt` din aceeași versiune include și arhiva serverului.
+
+În folderul dezarhivat (sau în directorul `server` dacă ai clonat depozitul), cu Python 3 disponibil:
 
 ```sh
 python3 create_config.py private/ronic.json --gateway ronic-1
 ```
 
-Fișierul generat conține două chei aleatorii diferite: `gateways.ronic-1.writeToken` pentru publicare și `viewers[0].token` pentru vizualizare. Nu îl publica, nu îl trimite în rapoarte și limitează accesul local la administratorul serverului. Generatorul refuză suprascrierea unui fișier existent. Fișierul trebuie să poată fi citit de UID 10001 în container; păstrează directorul privat inaccesibil altor utilizatori ai gazdei.
+Fișierul generat conține două chei aleatorii diferite: `gateways.ronic-1.writeToken` pentru publicare și `viewers[0].token` pentru vizualizare. Nu îl publica, nu îl trimite în rapoarte și limitează accesul local la administratorul serverului. Generatorul refuză suprascrierea unui fișier existent și, pe Linux, creează directorul nou cu permisiuni 700 și fișierul cu 600. Fișierul trebuie să poată fi citit de UID 10001 în container; păstrează directorul privat inaccesibil altor utilizatori ai gazdei.
 
 Pe Linux, ca administrator, poți seta `chmod 700 private`, `chown 10001:10001 private/ronic.json` și `chmod 600 private/ronic.json`. Fișierul este montat individual în container, iar directorul privat rămâne protejat pe gazdă. Pe Windows configurează permisiunile NTFS ale directorului privat pentru administratorul instalării.
 
-Într-un fișier local `.env`, scrie domeniul real:
+Copiază `.env.example` în `.env` și scrie domeniul real:
 
 ```text
 RONIC_DOMAIN=monitor.exemplu.ro
@@ -57,7 +59,7 @@ Sunt permise maximum 32 baterii într-un instantaneu; APK-ul limitează conexiun
 
 ```sh
 python3 -m pip install -r requirements-test.txt
-python3 -m unittest -v test_server
+python3 -m unittest discover -p 'test_*.py'
 ```
 
 Testul Flutter `remote_server_e2e_test.dart` pornește un server local real și verifică publicarea/vizualizarea unor date JBD simulate. Setează `RONIC_SERVER_PYTHON` la executabilul Python cu dependențele serverului instalate, apoi rulează `flutter test` din `app`. Pipeline-ul GitHub rulează și acest test.

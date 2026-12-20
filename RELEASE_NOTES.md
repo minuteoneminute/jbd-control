@@ -1,5 +1,7 @@
 Ronic Battery Manager adaugă funcții de monitorizare și documentare, păstrând parola Service implicită **000000** pentru instalările care nu au deja o parolă salvată.
 
+Este inclus acum și pachetul separat **Ronic-Monitor-Server-<versiune>.zip**, pregătit pentru găzduire proprie ulterioară. Include configurația Docker/HTTPS, exemplul de domeniu și instrucțiunile, fără chei preconfigurate sau date ale bateriilor. Fișierul SHA256SUMS.txt verifică atât APK-ul, cât și arhiva serverului.
+
 - **Alerte Android locale**, configurate separat pentru fiecare baterie: SOC scăzut, temperatură mare, diferență între celule și lipsa citirilor. Sunt oprite implicit; pragurile aplicației nu modifică protecțiile BMS.
 - **Raport PDF RONIC**, generat offline, cu identificare, ultima citire, celule, temperaturi, alarme, statistici și intervenții recente.
 - **Fișe Service**, cu motiv, valori înainte/cerute/recitite, copie restaurată și rezultat. Fișa și copia de siguranță sunt obligatorii înainte de scriere; o operație întreruptă nu este declarată confirmată.
