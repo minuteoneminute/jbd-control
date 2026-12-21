@@ -52,6 +52,8 @@ class BatteryChargeSummary extends StatelessWidget {
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               LayoutBuilder(builder: (context, box) {
+                final stacked =
+                    dashboardNeedsSingleColumn(context, box.maxWidth);
                 final percentage = Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -67,38 +69,49 @@ class BatteryChargeSummary extends StatelessWidget {
                               fontSize: 12,
                               height: 1.2)),
                     ]);
-                final thermometer = Tooltip(
-                    message: fresh
-                        ? 'Temperatură maximă raportată de BMS'
-                        : 'Temperatură maximă la ultima citire',
-                    child: Semantics(
-                        label: temperatures.isEmpty
-                            ? 'Temperatură indisponibilă'
-                            : 'Temperatură maximă${fresh ? '' : ' la ultima citire'}: $temperature grade Celsius',
-                        child: ExcludeSemantics(
-                            child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                              Row(mainAxisSize: MainAxisSize.min, children: [
-                                Icon(Icons.thermostat_rounded,
-                                    size: 17, color: context.tones.muted),
-                                const SizedBox(width: 4),
-                                Text('$temperature °C',
-                                    key: const Key('battery-temperature'),
-                                    style: TextStyle(
-                                        color:
-                                            fresh ? null : context.tones.muted,
-                                        fontSize: 16,
-                                        height: 1.2,
-                                        fontWeight: FontWeight.w600)),
-                              ]),
-                              Text('Temp. maximă',
-                                  style: TextStyle(
-                                      color: context.tones.muted,
-                                      fontSize: 11,
-                                      height: 1.2)),
-                            ]))));
-                if (dashboardNeedsSingleColumn(context, box.maxWidth)) {
+                final thermometer = ConstrainedBox(
+                    constraints: BoxConstraints(
+                        maxWidth: stacked ? box.maxWidth : box.maxWidth * .45),
+                    child: Tooltip(
+                        message: fresh
+                            ? 'Temperatura bateriei · cel mai cald senzor raportat de BMS'
+                            : 'Temperatura bateriei la ultima citire · cel mai cald senzor',
+                        child: Semantics(
+                            label: temperatures.isEmpty
+                                ? 'Temperatură indisponibilă'
+                                : 'Temperatura bateriei${fresh ? '' : ' la ultima citire'}: $temperature grade Celsius',
+                            child: ExcludeSemantics(
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                  Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.thermostat_rounded,
+                                            size: 17,
+                                            color: context.tones.muted),
+                                        const SizedBox(width: 4),
+                                        Flexible(
+                                            child: Text('$temperature °C',
+                                                key: const Key(
+                                                    'battery-temperature'),
+                                                style: TextStyle(
+                                                    color: fresh
+                                                        ? null
+                                                        : context.tones.muted,
+                                                    fontSize: 16,
+                                                    height: 1.2,
+                                                    fontWeight:
+                                                        FontWeight.w600))),
+                                      ]),
+                                  Text('Temperatura Baterie',
+                                      style: TextStyle(
+                                          color: context.tones.muted,
+                                          fontSize: 11,
+                                          height: 1.2)),
+                                ])))));
+                if (stacked) {
                   return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

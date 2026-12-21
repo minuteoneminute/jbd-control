@@ -13,6 +13,7 @@ import 'qr_scanner.dart';
 import 'service_page.dart';
 import 'config_snapshot.dart';
 import 'branding.dart';
+import 'battery_name.dart';
 import 'history_chart.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -262,9 +263,12 @@ class _DeviceSheetState extends State<DeviceSheet> {
                                         ? null
                                         : () => connect(b.id, b.name),
                                     trailing: PopupMenuButton<String>(
-                                        enabled: !c.busy && !c.connecting,
+                                        tooltip: 'Opțiuni baterie',
                                         onSelected: (v) async {
-                                          if (v == 'history') {
+                                          if (v == 'rename') {
+                                            await showBatteryRename(
+                                                context, c, b);
+                                          } else if (v == 'history') {
                                             await c.selectSaved(b);
                                             if (context.mounted) {
                                               Navigator.pop(context);
@@ -275,13 +279,21 @@ class _DeviceSheetState extends State<DeviceSheet> {
                                         },
                                         itemBuilder: (_) => [
                                               const PopupMenuItem(
-                                                  value: 'history',
+                                                  value: 'rename',
                                                   child: Text(
+                                                      'Redenumește bateria')),
+                                              PopupMenuItem(
+                                                  value: 'history',
+                                                  enabled:
+                                                      !c.busy && !c.connecting,
+                                                  child: const Text(
                                                       'Vezi istoricul local')),
-                                              const PopupMenuItem(
+                                              PopupMenuItem(
                                                   value: 'forget',
-                                                  child:
-                                                      Text('Elimină din listă'))
+                                                  enabled:
+                                                      !c.busy && !c.connecting,
+                                                  child: const Text(
+                                                      'Elimină din listă'))
                                             ]))),
                           const SizedBox(height: 12),
                           OutlinedButton.icon(

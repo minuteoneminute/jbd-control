@@ -223,7 +223,7 @@ void main() {
       final image = await boundary.toImage(pixelRatio: 2);
       final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
       await Directory('build/verification').create(recursive: true);
-      await File('build/verification/dashboard-1.0.25-large-text.png')
+      await File('build/verification/dashboard-1.0.26-large-text.png')
           .writeAsBytes(bytes.buffer.asUint8List());
       image.dispose();
     });

@@ -27,6 +27,7 @@ import 'dashboard_cards.dart';
 import 'appearance.dart';
 import 'cells_view.dart';
 import 'connection_view.dart';
+import 'battery_name.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -690,6 +691,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Widget configuration() => menuList([
         section('Configurația bateriei'),
+        const SizedBox(height: 12),
+        Card(
+            child: ListTile(
+                leading:
+                    Icon(Icons.edit_outlined, color: context.tones.accentGreen),
+                title: const Text('Redenumește bateria'),
+                subtitle: Text(c.selected?.name ?? 'Selectează o baterie'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: c.selected == null
+                    ? null
+                    : () => showBatteryRename(context, c, c.selected!))),
         const SizedBox(height: 8),
         Text(
             'Citire fără parolă. Modificarea și restaurarea parametrilor necesită deblocarea Service.',
@@ -909,27 +921,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   leading: const Icon(Icons.edit_outlined),
                   title: const Text('Redenumește bateria'),
                   enabled: c.selected != null,
-                  onTap: () async {
-                    final input = TextEditingController(text: c.selected?.name);
-                    final value = await showDialog<String>(
-                        context: context,
-                        builder: (context) => AlertDialog(
-                                title: const Text('Numele bateriei'),
-                                content: TextField(
-                                    controller: input,
-                                    maxLength: 48,
-                                    autofocus: true),
-                                actions: [
-                                  TextButton(
-                                      onPressed: () => Navigator.pop(context),
-                                      child: const Text('Anulează')),
-                                  FilledButton(
-                                      onPressed: () =>
-                                          Navigator.pop(context, input.text),
-                                      child: const Text('Salvează'))
-                                ]));
-                    if (value != null) await c.rename(value);
-                  }),
+                  onTap: c.selected == null
+                      ? null
+                      : () => showBatteryRename(context, c, c.selected!)),
             ])),
         const SizedBox(height: 18),
         const Center(child: RonicLogo(width: 180, height: 68)),

@@ -150,6 +150,35 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('Saved battery menu renames the chosen battery during polling',
+      (tester) async {
+    await tester.runAsync(() async {
+      await (FontLoader('Roboto')
+            ..addFont(rootBundle.load('assets/fonts/Lato-Regular.ttf')))
+          .load();
+    });
+    final a = SavedBattery('AA:BB:CC:DD:EE:12', 'Bateria A');
+    final b = SavedBattery('AA:BB:CC:DD:EE:13', 'Bateria B');
+    c.batteries.addAll([a, b]);
+    c.selected = a;
+    c.busy = true;
+    await open(tester);
+    await tester.tap(find.byTooltip('Opțiuni baterie').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Redenumește bateria'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Anexă');
+    await tester.tap(find.text('Salvează'));
+    await tester.pumpAndSettle();
+    expect(b.name, 'Anexă');
+    expect(a.name, 'Bateria A');
+    expect(c.selected, same(a));
+    expect(c.connections, isEmpty);
+    expect(find.text('Anexă'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
       'Fresh exact advertisement collected while aiming avoids another scan',
       (tester) async {

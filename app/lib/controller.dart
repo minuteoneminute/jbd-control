@@ -733,9 +733,16 @@ class BmsController extends ChangeNotifier {
     }
   }
 
-  Future<void> rename(String name) async {
-    if (selected == null || name.trim().isEmpty) return;
-    selected!.name = name.trim();
+  Future<void> rename(String name, {SavedBattery? battery}) async {
+    final target = battery ?? selected;
+    if (target == null || name.trim().isEmpty) return;
+    final saved = batteries.where((b) => b.id == target.id).firstOrNull;
+    final current = selected?.id == target.id ? selected : null;
+    if (saved == null && current == null) {
+      throw StateError('Bateria nu mai este în lista salvată.');
+    }
+    if (saved != null) saved.name = name.trim();
+    if (current != null) current.name = name.trim();
     await _persist();
     _update();
   }

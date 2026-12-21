@@ -84,6 +84,10 @@ class ConnectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
+    final captionStyle =
+        TextStyle(fontSize: 12, height: 1.35, color: context.tones.muted);
+    final captionHeight =
+        (MediaQuery.textScalerOf(context).scale(12) * 1.35 * 2).ceilToDouble();
     final label = connectionCaption(
         hasBattery: c.selected != null,
         connected: c.connected,
@@ -129,12 +133,16 @@ class ConnectionHeader extends StatelessWidget {
                                     style: const TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w600)),
-                                Text(label,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                        fontSize: 12,
-                                        color: context.tones.muted)),
+                                // Reading ages have different lengths. Keep
+                                // their space stable across every poll/tab.
+                                SizedBox(
+                                    height: c.selected == null
+                                        ? null
+                                        : captionHeight,
+                                    child: Text(label,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: captionStyle)),
                               ])),
                           if (c.connecting)
                             const SizedBox(
