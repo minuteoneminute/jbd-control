@@ -39,52 +39,78 @@ class BatteryChargeSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final flow = BatteryFlow.fromCurrent(sample.current);
-    final color = flow.color(context, fresh: fresh);
+    final temperatures =
+        sample.temperatures.where((value) => value.isFinite).toList();
+    final temperature = temperatures.isEmpty
+        ? '—'
+        : temperatures.reduce((a, b) => a > b ? a : b).toStringAsFixed(1);
     return Card(
         key: const Key('battery-charge-summary'),
         margin: const EdgeInsets.only(top: 8, bottom: 10),
         child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(12),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               LayoutBuilder(builder: (context, box) {
                 final percentage = Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Nivel baterie',
-                          style: TextStyle(
-                              color: context.tones.muted, fontSize: 11)),
                       Text('${sample.soc}%',
                           style: const TextStyle(
-                              fontSize: 32, fontWeight: FontWeight.w700)),
-                    ]);
-                final details = Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(flow.label,
-                          style: TextStyle(
-                              color: color,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600)),
+                              fontSize: 32,
+                              height: 1.1,
+                              fontWeight: FontWeight.w700)),
                       Text(
                           '${sample.remaining.toStringAsFixed(1)} / ${sample.capacity.toStringAsFixed(1)} Ah',
                           style: TextStyle(
-                              color: context.tones.muted, fontSize: 12)),
+                              color: context.tones.muted,
+                              fontSize: 12,
+                              height: 1.2)),
                     ]);
+                final thermometer = Tooltip(
+                    message: fresh
+                        ? 'Temperatură maximă raportată de BMS'
+                        : 'Temperatură maximă la ultima citire',
+                    child: Semantics(
+                        label: temperatures.isEmpty
+                            ? 'Temperatură indisponibilă'
+                            : 'Temperatură maximă${fresh ? '' : ' la ultima citire'}: $temperature grade Celsius',
+                        child: ExcludeSemantics(
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                              Row(mainAxisSize: MainAxisSize.min, children: [
+                                Icon(Icons.thermostat_rounded,
+                                    size: 17, color: context.tones.muted),
+                                const SizedBox(width: 4),
+                                Text('$temperature °C',
+                                    key: const Key('battery-temperature'),
+                                    style: TextStyle(
+                                        color:
+                                            fresh ? null : context.tones.muted,
+                                        fontSize: 16,
+                                        height: 1.2,
+                                        fontWeight: FontWeight.w600)),
+                              ]),
+                              Text('Temp. maximă',
+                                  style: TextStyle(
+                                      color: context.tones.muted,
+                                      fontSize: 11,
+                                      height: 1.2)),
+                            ]))));
                 if (dashboardNeedsSingleColumn(context, box.maxWidth)) {
                   return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         percentage,
-                        const SizedBox(height: 4),
-                        details
+                        const SizedBox(height: 8),
+                        thermometer
                       ]);
                 }
                 return Row(children: [
                   Expanded(child: percentage),
                   const SizedBox(width: 12),
-                  Expanded(child: details),
+                  thermometer,
                 ]);
               }),
               const SizedBox(height: 8),
@@ -96,7 +122,77 @@ class BatteryChargeSummary extends StatelessWidget {
                       color: fresh
                           ? context.tones.accentGreen
                           : context.tones.muted)),
+              const SizedBox(height: 10),
+              LayoutBuilder(builder: (context, box) {
+                final charge = _MosIndicator(
+                    key: const Key('battery-charge-mos'),
+                    label: 'Încărcare',
+                    enabled: sample.chargingEnabled,
+                    fresh: fresh);
+                final discharge = _MosIndicator(
+                    key: const Key('battery-discharge-mos'),
+                    label: 'Descărcare',
+                    enabled: sample.dischargingEnabled,
+                    fresh: fresh);
+                if (dashboardNeedsSingleColumn(context, box.maxWidth)) {
+                  return Column(
+                      children: [charge, const SizedBox(height: 8), discharge]);
+                }
+                return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: charge),
+                      const SizedBox(width: 12),
+                      Expanded(child: discharge),
+                    ]);
+              }),
             ])));
+  }
+}
+
+class _MosIndicator extends StatelessWidget {
+  final String label;
+  final bool enabled, fresh;
+  const _MosIndicator(
+      {super.key,
+      required this.label,
+      required this.enabled,
+      required this.fresh});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = enabled ? 'Permisă' : 'Oprită';
+    final color = !fresh
+        ? context.tones.muted
+        : enabled
+            ? context.tones.accentGreen
+            : context.tones.accentRed;
+    final description =
+        'MOS ${label.toLowerCase()}${fresh ? '' : ' la ultima citire'}: ${state.toLowerCase()}';
+    return Tooltip(
+        message: description,
+        child: Semantics(
+            label: description,
+            child: ExcludeSemantics(
+                child: Row(children: [
+              Icon(enabled ? Icons.check_circle_outline : Icons.block,
+                  size: 16, color: color),
+              const SizedBox(width: 6),
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    Text(label,
+                        style: TextStyle(
+                            color: color,
+                            fontSize: 12,
+                            height: 1.2,
+                            fontWeight: FontWeight.w600)),
+                    Text(state,
+                        style:
+                            TextStyle(color: color, fontSize: 11, height: 1.2)),
+                  ])),
+            ]))));
   }
 }
 

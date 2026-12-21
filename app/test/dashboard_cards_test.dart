@@ -11,6 +11,7 @@ import 'package:jbd_companion/controller.dart';
 import 'package:jbd_companion/dashboard_cards.dart';
 import 'package:jbd_companion/main.dart';
 import 'package:jbd_companion/palette.dart';
+import 'package:jbd_companion/protocol.dart';
 import 'battery_time_test.dart' show sample;
 import 'controller_test.dart' show MemoryStore;
 
@@ -27,6 +28,92 @@ void main() {
               ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf')))
             .load();
       });
+
+  testWidgets('Summary shows the maximum sensor temperature and missing data',
+      (tester) async {
+    for (final temperatures in <List<double>>[
+      [23.5, 26.7, 24.0],
+      [-12.5, -8.2],
+      [],
+    ]) {
+      final s = BatterySample.fromJson(
+          {...sample().toJson(), 'temperatures': temperatures});
+      await tester.pumpWidget(MaterialApp(
+          theme: ronicTheme(),
+          home: Scaffold(body: BatteryChargeSummary(sample: s, fresh: true))));
+      await tester.pumpAndSettle();
+      final expected = temperatures.isEmpty
+          ? '— °C'
+          : temperatures.first < 0
+              ? '-8.2 °C'
+              : '26.7 °C';
+      expect(find.text(expected), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(const Key('battery-charge-summary')),
+              matching: find.byKey(const Key('battery-temperature'))),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('MOS states follow both BMS flags independently of current flow',
+      (tester) async {
+    for (final brightness in Brightness.values) {
+      final palette = brightness == Brightness.dark
+          ? RonicPalette.dark
+          : RonicPalette.light;
+      for (final fet in [0, 1, 2, 3]) {
+        for (final current in [-20.0, 0.0, 20.0]) {
+          final s = BatterySample.fromJson(
+              {...sample(current: current).toJson(), 'fet': fet});
+          await tester.pumpWidget(MaterialApp(
+              theme: ronicTheme(brightness: brightness),
+              home: Scaffold(
+                  body: BatteryChargeSummary(sample: s, fresh: true))));
+          await tester.pumpAndSettle();
+          for (final entry in {
+            'battery-charge-mos': fet & 1 != 0,
+            'battery-discharge-mos': fet & 2 != 0
+          }.entries) {
+            final mos = find.byKey(Key(entry.key));
+            expect(
+                find.descendant(
+                    of: mos,
+                    matching: find.text(entry.value ? 'Permisă' : 'Oprită')),
+                findsOneWidget);
+            final icon = tester.widget<Icon>(
+                find.descendant(of: mos, matching: find.byType(Icon)));
+            expect(icon.icon,
+                entry.value ? Icons.check_circle_outline : Icons.block);
+            expect(icon.color,
+                entry.value ? palette.accentGreen : palette.accentRed);
+            final tooltip = tester.widget<Tooltip>(
+                find.descendant(of: mos, matching: find.byType(Tooltip)));
+            expect(tooltip.message, startsWith('MOS '));
+          }
+        }
+      }
+      final stale = BatterySample.fromJson({...sample().toJson(), 'fet': 1});
+      await tester.pumpWidget(MaterialApp(
+          theme: ronicTheme(brightness: brightness),
+          home: Scaffold(
+              body: BatteryChargeSummary(sample: stale, fresh: false))));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.text('25.0 °C')).style!.color,
+          palette.muted);
+      for (final key in ['battery-charge-mos', 'battery-discharge-mos']) {
+        final mos = find.byKey(Key(key));
+        final icon = tester.widget<Icon>(
+            find.descendant(of: mos, matching: find.byType(Icon)));
+        expect(icon.color, palette.muted);
+        final tooltip = tester.widget<Tooltip>(
+            find.descendant(of: mos, matching: find.byType(Tooltip)));
+        expect(tooltip.message, contains('la ultima citire'));
+      }
+      expect(tester.takeException(), isNull);
+    }
+  });
 
   testWidgets(
       'Charge and discharge labels, magnitudes and colors change together',
@@ -102,7 +189,20 @@ void main() {
     expect(a.height, lessThan(140));
     expect(
         tester.getSize(find.byKey(const Key('battery-charge-summary'))).height,
-        lessThan(160));
+        lessThan(180));
+    final summary =
+        tester.getRect(find.byKey(const Key('battery-charge-summary')));
+    final temperature =
+        tester.getRect(find.byKey(const Key('battery-temperature')));
+    final percentage = tester.getRect(find.text('60%'));
+    expect(temperature.left, greaterThan(percentage.right));
+    expect(temperature.center.dy,
+        inInclusiveRange(percentage.top, percentage.bottom));
+    for (final key in ['battery-charge-mos', 'battery-discharge-mos']) {
+      final mos = tester.getRect(find.byKey(Key(key)));
+      expect(summary.contains(mos.center), isTrue);
+      expect(mos.bottom, lessThan(a.top));
+    }
     expect(find.text('Curent încărcare'), findsOneWidget);
     expect(find.text('Putere încărcare'), findsOneWidget);
     await tester.ensureVisible(find.byType(BatteryTimePanel));
@@ -123,12 +223,40 @@ void main() {
       final image = await boundary.toImage(pixelRatio: 2);
       final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
       await Directory('build/verification').create(recursive: true);
-      await File('build/verification/dashboard-1.0.24-large-text.png')
+      await File('build/verification/dashboard-1.0.25-large-text.png')
           .writeAsBytes(bytes.buffer.asUint8List());
       image.dispose();
     });
     await tester.pumpWidget(const SizedBox());
     c.dispose();
+  });
+
+  testWidgets(
+      'Overview keeps healthy and active protections without duplicate MOS cards',
+      (tester) async {
+    await fonts(tester);
+    for (final protections in [0, 1 | (1 << 10)]) {
+      final c = BmsController(store: MemoryStore())
+        ..ready = true
+        ..connected = true
+        ..selected = SavedBattery('AA:BB:CC:DD:EE:12', 'RONIC · 100 Ah')
+        ..sample = BatterySample.fromJson(
+            {...sample().toJson(), 'protections': protections});
+      await tester.pumpWidget(JbdApp(controller: c));
+      await tester.pumpAndSettle();
+      final label = protections == 0
+          ? 'Nicio protecție activă raportată de BMS'
+          : 'Supratensiune celulă\nScurtcircuit';
+      await tester.scrollUntilVisible(find.text(label), 200,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.text(label), findsOneWidget);
+      expect(find.text('MOS încărcare'), findsNothing);
+      expect(find.text('MOS descărcare'), findsNothing);
+      expect(find.text('Temperatură maximă'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      c.dispose();
+    }
   });
 
   testWidgets('Very large text can stack measurements without overflow',

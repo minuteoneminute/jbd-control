@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'Afișare compactă: curentul și puterea sunt alăturate, cu etichete de încărcare verzi și de descărcare roșii. Procentul bateriei și estimările de timp ocupă mai puțin spațiu. Butoanele QR/Bluetooth sunt distanțate. Căutarea Bluetooth pornește în timp ce încadrezi QR-ul și folosește numai o detectare proaspătă a MAC-ului exact. Durata conectării depinde de telefon și BMS. Setările, parola Service și istoricul se păstrează.'}
+    'notes': 'Temperatura maximă apare lângă procentul bateriei, fără card separat. Stările MOS Încărcare și Descărcare sunt tot sus: bifă verde și Permisă pentru activ, simbol de oprire roșu și Oprită pentru dezactivat. Indicatorii arată permisiunea BMS, separat de sensul curentului; datele neactualizate sunt gri. Protecțiile rămân vizibile, iar tensiunea ocupă un rând compact. Setările, parola Service și istoricul se păstrează.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'

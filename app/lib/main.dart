@@ -471,59 +471,51 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               BatteryTimePanel(
                   sample: s, fresh: c.fresh, average: c.currentAverage),
               const SizedBox(height: 12),
-              LayoutBuilder(builder: (context, box) {
-                final width = dashboardNeedsSingleColumn(context, box.maxWidth)
-                    ? box.maxWidth
-                    : (box.maxWidth - 10) / 2;
-                return Wrap(spacing: 10, runSpacing: 10, children: [
-                  metric('Tensiune', s.voltage.toStringAsFixed(2), 'V',
-                      Icons.electric_bolt, width),
-                  metric(
-                      'Temperatură maximă',
-                      s.temperatures.isEmpty
-                          ? '—'
-                          : s.temperatures.reduce(max).toStringAsFixed(1),
-                      '°C',
-                      Icons.thermostat_rounded,
-                      width),
-                ]);
-              }),
+              Card(
+                  key: const Key('battery-voltage'),
+                  margin: EdgeInsets.zero,
+                  child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(children: [
+                        Icon(Icons.electric_bolt,
+                            size: 17, color: context.tones.muted),
+                        const SizedBox(width: 8),
+                        Expanded(
+                            child: Text('Tensiune',
+                                style: TextStyle(
+                                    color: context.tones.muted, fontSize: 13))),
+                        const SizedBox(width: 8),
+                        Flexible(
+                            child: Text('${s.voltage.toStringAsFixed(2)} V',
+                                style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600))),
+                      ]))),
               const SizedBox(height: 22),
               section('Stare și protecții'),
               Card(
                   margin: const EdgeInsets.only(top: 10),
                   child: Padding(
-                      padding: const EdgeInsets.all(18),
-                      child: Column(children: [
-                        Row(children: [
-                          Expanded(
-                              child:
-                                  status('MOS încărcare', s.chargingEnabled)),
-                          Expanded(
-                              child: status(
-                                  'MOS descărcare', s.dischargingEnabled))
-                        ]),
-                        const Divider(height: 30),
-                        Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                  s.alarms.isEmpty
-                                      ? Icons.check_circle_outline
-                                      : Icons.warning_amber_rounded,
-                                  color: s.alarms.isEmpty
-                                      ? context.tones.accentGreen
-                                      : context.tones.warning,
-                                  size: 20),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                  child: Text(
-                                      s.alarms.isEmpty
-                                          ? 'Nicio protecție activă raportată de BMS'
-                                          : s.alarms.join('\n'),
-                                      style: const TextStyle(fontSize: 13)))
-                            ]),
-                      ]))),
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                                s.alarms.isEmpty
+                                    ? Icons.check_circle_outline
+                                    : Icons.warning_amber_rounded,
+                                color: s.alarms.isEmpty
+                                    ? context.tones.accentGreen
+                                    : context.tones.warning,
+                                size: 20),
+                            const SizedBox(width: 10),
+                            Expanded(
+                                child: Text(
+                                    s.alarms.isEmpty
+                                        ? 'Nicio protecție activă raportată de BMS'
+                                        : s.alarms.join('\n'),
+                                    style: const TextStyle(fontSize: 13)))
+                          ]))),
               const SizedBox(height: 14),
               detail('Cicluri', '${s.cycles}'),
               detail('Configurație', '${s.cellCount} celule în serie'),
