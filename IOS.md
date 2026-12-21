@@ -64,6 +64,9 @@ care nu oferă simulator arm64. Verificarea inițială folosește un runner **Ma
 Silicon, pentru această combinație de dependențe se pregătește build-ul pentru
 dispozitiv; suportul simulatorului nativ cere actualizarea scannerului/toolchain-ului.
 Aceasta trebuie inclusă în etapa de modernizare înainte de distribuție.
+Configurațiile Flutter păstrează explicit excluderea arm64 **numai pentru simulator**,
+după setările generate de Flutter, pentru a construi aplicația și Pods cu aceleași
+arhitecturi. Build-ul pentru iPhone păstrează arm64.
 
 Din rădăcina depozitului:
 
