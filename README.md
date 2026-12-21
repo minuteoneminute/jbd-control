@@ -50,7 +50,7 @@ PDF-ul include identificarea bateriei, momentul ultimei citiri, starea, alarmele
 
 Statisticile estimează energia și sarcina din citiri consecutive la maximum 210 s distanță, cu separarea încărcării/descărcării și a zilelor calendaristice. Limita permite intervalul programat de 180 s. Se afișează timpul acoperit; pauzele mai lungi sunt excluse. Aceste estimări și capacitatea configurată în BMS nu reprezintă o măsurare a sănătății bateriei.
 
-Panoul folosește sesiuni BLE separate, cu maximum 4 conexiuni inclusiv bateria deschisă pentru control. Istoricul și erorile sunt separate după MAC. Stabilitatea simultană necesită verificare pe bateriile și telefonul reale.
+Panoul folosește sesiuni BLE separate, cu maximum 4 conexiuni inclusiv bateria deschisă pentru control. Istoricul și erorile sunt separate după MAC. Butonul compact **Deschide bateria** păstrează o zonă de atingere de minimum 48 dp, iar lista respectă zona de siguranță Android și permite derularea completă a butonului deasupra barei telefonului, inclusiv cu text mărit. Stabilitatea simultană necesită verificare pe bateriile și telefonul reale.
 
 Monitorizarea la distanță este opțională și oprită implicit. Necesită un telefon Android gateway lângă baterii și un server propriu cu HTTPS. Pe telefonul de vizualizare sunt disponibile doar citiri. Serverul și instrucțiunile sunt în [`server/README.md`](server/README.md). În această etapă software-ul este verificat cu date simulate; serverul public și echipamentul utilizatorului nu sunt încă instalate/configurate.
 

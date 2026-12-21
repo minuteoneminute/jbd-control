@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'La Oprește descărcarea, dacă bateria se încarcă efectiv, apare un mesaj care cere oprirea mai întâi a încărcării. Comanda de oprire a descărcării nu este trimisă, iar comutatoarele își păstrează starea. La repaus sau descărcare nu apare avertizarea. Condiția se verifică și la confirmare. Datele și setările existente se păstrează.'}
+    'notes': 'Butonul din Panou baterii este mai compact și se numește Deschide bateria. Pagina păstrează spațiu față de bara de navigare Android, inclusiv pe ecrane mici și cu text mărit. Zona de atingere rămâne de minimum 48 dp. Datele și setările existente se păstrează.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'
