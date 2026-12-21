@@ -14,6 +14,7 @@ import 'service_page.dart';
 import 'config_snapshot.dart';
 import 'branding.dart';
 import 'history_chart.dart';
+import 'platform_support.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -106,9 +107,17 @@ class _DeviceSheetState extends State<DeviceSheet> {
       if (!await FlutterBluePlus.isSupported) {
         throw StateError('Dispozitivul nu are Bluetooth LE.');
       }
-      if (await FlutterBluePlus.adapterState.first !=
-          BluetoothAdapterState.on) {
-        await FlutterBluePlus.turnOn();
+      final adapter = await FlutterBluePlus.adapterState
+          .where((state) => state != BluetoothAdapterState.unknown)
+          .first
+          .timeout(const Duration(seconds: 10));
+      if (adapter != BluetoothAdapterState.on) {
+        if (PlatformSupport.android && adapter == BluetoothAdapterState.off) {
+          await FlutterBluePlus.turnOn();
+        } else {
+          throw StateError(
+              'Activează Bluetooth și permite accesul aplicației din setările telefonului.');
+        }
       }
       await FlutterBluePlus.startScan(
           withRemoteIds: targetMac == null ? const [] : [targetMac!],
@@ -117,7 +126,7 @@ class _DeviceSheetState extends State<DeviceSheet> {
     } catch (e) {
       if (mounted) {
         setState(() => error =
-            'Scanarea nu a pornit. Verifică Bluetooth și permisiunea Dispozitive din apropiere. $e');
+            'Scanarea nu a pornit. Verifică Bluetooth și permisiunile aplicației. $e');
       }
     }
   }
@@ -162,6 +171,7 @@ class _DeviceSheetState extends State<DeviceSheet> {
   }
 
   Future<void> scanQr() async {
+    if (!PlatformSupport.macQrConnection) return;
     if (openingQr || locked) return;
     targetScanStarted = null;
     setState(() => openingQr = true);
@@ -256,10 +266,14 @@ class _DeviceSheetState extends State<DeviceSheet> {
                                                       Text('Elimină din listă'))
                                             ]))),
                           const SizedBox(height: 12),
-                          OutlinedButton.icon(
-                              onPressed: locked || openingQr ? null : scanQr,
-                              icon: const Icon(Icons.qr_code_scanner),
-                              label: const Text('Scanează QR-ul bateriei')),
+                          if (PlatformSupport.macQrConnection)
+                            OutlinedButton.icon(
+                                onPressed: locked || openingQr ? null : scanQr,
+                                icon: const Icon(Icons.qr_code_scanner),
+                                label: const Text('Scanează QR-ul bateriei')),
+                          if (PlatformSupport.ios)
+                            const Text(
+                                'Pe iPhone, alege bateria din lista Bluetooth. Asocierea prin QR-ul cu MAC este în pregătire.'),
                           if (targetMac != null)
                             Card(
                                 child: ListTile(
@@ -625,8 +639,11 @@ class _ParameterPageState extends State<ParameterPage> {
                                                 .toList()
                                           }),
                                           flush: true);
+                                      if (!context.mounted) return;
                                       await Share.shareXFiles(
                                           [XFile(file.path)],
+                                          sharePositionOrigin:
+                                              sharePosition(context),
                                           text: 'Copii configurație $appName');
                                     } catch (e) {
                                       if (context.mounted) {

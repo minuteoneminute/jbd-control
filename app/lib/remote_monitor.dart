@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'fleet.dart';
 import 'remote_api.dart';
 import 'current_average.dart';
+import 'platform_support.dart';
 
 class RemoteSettings {
   final String endpoint, gateway, writerToken, viewerToken;
@@ -82,6 +83,10 @@ class RemoteMonitor extends ChangeNotifier {
       if (text != null) {
         final next = RemoteSettings.fromJson(jsonDecode(text));
         next.validate();
+        if (next.publish && !PlatformSupport.androidMonitoring) {
+          throw UnsupportedError(
+              'Publicarea ca gateway este disponibilă pe Android.');
+        }
         settings = next;
       }
     } catch (_) {
@@ -97,6 +102,10 @@ class RemoteMonitor extends ChangeNotifier {
   }
 
   Future<void> save(RemoteSettings next) async {
+    if (next.publish && !PlatformSupport.androidMonitoring) {
+      throw UnsupportedError(
+          'Publicarea ca gateway este disponibilă pe Android.');
+    }
     next.validate();
     if (working) throw StateError('Așteaptă terminarea sincronizării.');
     await storage.write(
@@ -125,7 +134,10 @@ class RemoteMonitor extends ChangeNotifier {
     error = '';
     _changed();
     try {
-      if (config.publish && fleet.initialized && fleet.primary.ready) {
+      if (config.publish &&
+          PlatformSupport.androidMonitoring &&
+          fleet.initialized &&
+          fleet.primary.ready) {
         final payload = <Map<String, Object?>>[
           for (final r in fleet.readings
               .where((r) => fleet.wanted.contains(r.battery.id)))

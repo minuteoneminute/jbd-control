@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'platform_support.dart';
 
 const updateRepository = 'minuteoneminute/jbd-control';
 final updateManifestUri = Uri.parse(
@@ -119,18 +120,25 @@ class AppUpdater extends ChangeNotifier {
   SharedPreferences? _prefs;
   HttpClient? _downloadClient;
   Timer? _checkTimer;
-  bool get available => release != null && release!.code > installedCode;
+  bool get supported => PlatformSupport.apkUpdates;
+  bool get available =>
+      supported && release != null && release!.code > installedCode;
   bool get downloaded => _readyFile != null;
   void _update() {
     if (!_disposed) notifyListeners();
   }
 
   Future<void> initialize() async {
-    if (!Platform.isAndroid) return;
+    if (!Platform.isAndroid && !Platform.isIOS) return;
     try {
       final info = await channel.invokeMapMethod<String, dynamic>('appInfo');
       installedName = info?['name'] as String? ?? installedName;
       installedCode = (info?['code'] as num?)?.toInt() ?? installedCode;
+      if (!supported) {
+        automatic = false;
+        _update();
+        return;
+      }
       _prefs = await SharedPreferences.getInstance();
       automatic = _prefs!.getBool('automaticUpdates') ?? true;
       final cached = _prefs!.getString('updateManifest');
@@ -152,6 +160,7 @@ class AppUpdater extends ChangeNotifier {
   }
 
   Future<void> setAutomatic(bool value) async {
+    if (!supported) return;
     automatic = value;
     await _prefs?.setBool('automaticUpdates', value);
     _update();
@@ -159,6 +168,7 @@ class AppUpdater extends ChangeNotifier {
   }
 
   Future<void> check({bool force = false}) async {
+    if (!supported) return;
     if (checking || downloading || _disposed) return;
     final last = _prefs?.getInt('updateLastCheck') ?? 0;
     if (!force &&
@@ -206,6 +216,7 @@ class AppUpdater extends ChangeNotifier {
   }
 
   Future<void> download() async {
+    if (!supported) return;
     final info = release;
     if (info == null || !available || downloading || _disposed) return;
     downloading = true;
@@ -274,6 +285,10 @@ class AppUpdater extends ChangeNotifier {
   }
 
   Future<String> install() async {
+    if (!supported) {
+      throw UnsupportedError(
+          'Instalarea APK-urilor este disponibilă pe Android.');
+    }
     final file = _readyFile;
     if (file == null || !await file.exists()) {
       throw StateError('Descarcă mai întâi actualizarea.');

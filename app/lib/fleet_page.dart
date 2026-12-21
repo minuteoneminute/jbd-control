@@ -4,6 +4,7 @@ import 'fleet.dart';
 import 'widgets.dart';
 import 'battery_time_panel.dart';
 import 'connection_view.dart';
+import 'platform_support.dart';
 
 class FleetPage extends StatelessWidget {
   final FleetController fleet;
@@ -38,10 +39,13 @@ class FleetPage extends StatelessWidget {
             SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Continuă în fundal'),
-                subtitle: const Text(
-                    'Menține monitorizarea cât timp procesul aplicației rulează.'),
+                subtitle: Text(PlatformSupport.androidMonitoring
+                    ? 'Menține monitorizarea cât timp procesul aplicației rulează.'
+                    : 'Pe iOS, păstrează aplicația deschisă pentru monitorizare.'),
                 value: fleet.background,
-                onChanged: (v) => run(context, () => fleet.setBackground(v))),
+                onChanged: PlatformSupport.androidMonitoring
+                    ? (v) => run(context, () => fleet.setBackground(v))
+                    : null),
             if (fleet.readings.isEmpty)
               const Padding(
                   padding: EdgeInsets.all(24),

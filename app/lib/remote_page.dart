@@ -3,6 +3,7 @@ import 'branding.dart';
 import 'remote_monitor.dart';
 import 'widgets.dart';
 import 'battery_time_panel.dart';
+import 'platform_support.dart';
 
 class RemotePage extends StatelessWidget {
   final RemoteMonitor monitor;
@@ -188,7 +189,13 @@ class _RemoteSettingsPageState extends State<RemoteSettingsPage> {
             contentPadding: EdgeInsets.zero,
             title: const Text('Publică de pe acest telefon (gateway)'),
             value: publish,
-            onChanged: saving ? null : (v) => setState(() => publish = v)),
+            subtitle: PlatformSupport.androidMonitoring
+                ? null
+                : const Text(
+                    'Leagă bateriile la un gateway Android; iPhone-ul poate vizualiza datele.'),
+            onChanged: saving || !PlatformSupport.androidMonitoring
+                ? null
+                : (v) => setState(() => publish = v)),
         if (publish) ...[
           const Text(
               'La salvare autorizezi trimiterea, la aproximativ 15 secunde, a numelor, adreselor Bluetooth și citirilor bateriilor bifate în Panou baterii. Nu se trimit parola Service sau comenzile BMS.'),

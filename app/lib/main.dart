@@ -26,6 +26,7 @@ import 'battery_time_panel.dart';
 import 'appearance.dart';
 import 'cells_view.dart';
 import 'connection_view.dart';
+import 'platform_support.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -190,7 +191,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         final file = File(
             '${dir.path}/jbd_${diagnostic ? 'diagnostic' : 'istoric'}_${DateTime.now().millisecondsSinceEpoch}.${diagnostic ? 'json' : 'csv'}');
         await file.writeAsString(content, flush: true);
+        if (!mounted) return;
         await Share.shareXFiles([XFile(file.path)],
+            sharePositionOrigin: sharePosition(context),
             text: diagnostic ? 'Diagnostic $appName' : 'Istoric $appName');
       });
   Future<void> sendBmsReport() async {
@@ -262,7 +265,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         final file = File(
             '${dir.path}/ronic_raport_${DateTime.now().millisecondsSinceEpoch}.pdf');
         await file.writeAsBytes(bytes, flush: true);
+        if (!mounted) return;
         await Share.shareXFiles([XFile(file.path)],
+            sharePositionOrigin: sharePosition(context),
             text: 'Raport baterie RONIC · ${battery.name}');
       });
 
@@ -868,7 +873,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ListTile(
               leading: const Icon(Icons.notifications_active_outlined),
               title: const Text('Alerte aplicație'),
-              enabled: c.selected != null,
+              subtitle: PlatformSupport.androidMonitoring
+                  ? null
+                  : const Text('Notificările iOS sunt în pregătire'),
+              enabled: c.selected != null && PlatformSupport.androidMonitoring,
               onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute<void>(
@@ -992,11 +1000,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   onChanged: (v) => run(() => c.preferences(reconnect: v))),
               SwitchListTile(
                   title: const Text('Monitorizare în fundal'),
-                  subtitle: const Text(
-                      'Notificare persistentă în timpul conexiunii. Oprirea forțată închide monitorizarea.'),
+                  subtitle: Text(PlatformSupport.androidMonitoring
+                      ? 'Notificare persistentă în timpul conexiunii. Oprirea forțată închide monitorizarea.'
+                      : 'Pe iOS, monitorizarea necesită momentan aplicația deschisă.'),
                   value: c.background,
-                  onChanged: (v) =>
-                      run(() => c.preferences(keepBackground: v))),
+                  onChanged: PlatformSupport.androidMonitoring
+                      ? (v) => run(() => c.preferences(keepBackground: v))
+                      : null),
               ListTile(
                   leading: const Icon(Icons.edit_outlined),
                   title: const Text('Redenumește bateria'),
