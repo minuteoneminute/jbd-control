@@ -4,10 +4,11 @@ import 'protocol.dart';
 class AlertSettings {
   final bool enabled;
   final int lowSoc, lostSeconds;
-  final double highTemperature, cellDeltaMv;
+  final double lowTemperature, highTemperature, cellDeltaMv;
   const AlertSettings(
       {this.enabled = false,
       this.lowSoc = 20,
+      this.lowTemperature = 5,
       this.highTemperature = 55,
       this.cellDeltaMv = 100,
       this.lostSeconds = 30});
@@ -15,6 +16,7 @@ class AlertSettings {
   Map<String, Object> toJson() => {
         'enabled': enabled,
         'lowSoc': lowSoc,
+        'lowTemperature': lowTemperature,
         'highTemperature': highTemperature,
         'cellDeltaMv': cellDeltaMv,
         'lostSeconds': lostSeconds
@@ -22,6 +24,8 @@ class AlertSettings {
   factory AlertSettings.fromJson(Map<String, dynamic> j) => AlertSettings(
       enabled: j['enabled'] == true,
       lowSoc: (j['lowSoc'] as int? ?? 20).clamp(1, 99),
+      lowTemperature:
+          (j['lowTemperature'] as num? ?? 5).toDouble().clamp(-40, 50),
       highTemperature:
           (j['highTemperature'] as num? ?? 55).toDouble().clamp(0, 100),
       cellDeltaMv: (j['cellDeltaMv'] as num? ?? 100).toDouble().clamp(10, 1000),
@@ -45,7 +49,8 @@ class AlertEngine {
   List<BatteryAlert> evaluate(AlertSettings settings, DateTime now,
       {BatterySample? sample,
       required bool connected,
-      bool monitoring = true}) {
+      bool monitoring = true,
+      Duration maxSampleAge = const Duration(seconds: 90)}) {
     final result = <BatteryAlert>[];
     if (!settings.enabled || !monitoring) {
       for (final kind in _active) {
@@ -58,12 +63,13 @@ class AlertEngine {
       return result;
     }
     void check(String kind, bool trigger, bool recovered, String text,
-        {Duration delay = const Duration(seconds: 5)}) {
+        {Duration delay = const Duration(seconds: 5), String? recoveryText}) {
       if (_active.contains(kind)) {
         if (recovered) {
           _active.remove(kind);
           _since.remove(kind);
-          result.add(BatteryAlert(kind, 'Revenire: $text', active: false));
+          result.add(BatteryAlert(kind, recoveryText ?? 'Revenire: $text',
+              active: false));
         }
         return;
       }
@@ -85,22 +91,41 @@ class AlertEngine {
     // Stale observations must not repeatedly satisfy a threshold.
     final fresh = connected &&
         sample != null &&
-        now.difference(sample.time).abs() <= const Duration(seconds: 90);
+        !sample.time.isAfter(now) &&
+        now.difference(sample.time) < maxSampleAge;
     if (fresh) {
       _armed = true;
       _lastConnected = sample.time;
       check(
           'soc',
-          sample.soc <= settings.lowSoc,
-          sample.soc >= min(100, settings.lowSoc + 3),
-          'Nivel baterie ${sample.soc}% (prag ${settings.lowSoc}%)');
-      if (sample.temperatures.isNotEmpty) {
-        final temp = sample.temperatures.reduce(max);
+          sample.current < -.1 && sample.soc <= settings.lowSoc,
+          sample.current > .1 || sample.soc >= min(100, settings.lowSoc + 3),
+          'Baterie la ${sample.soc}% în descărcare (prag ${settings.lowSoc}%).',
+          recoveryText: sample.current > .1
+              ? 'Încărcare începută; alerta de procent la descărcare s-a închis.'
+              : 'Nivelul bateriei a revenit la ${sample.soc}%.');
+      final temperatures =
+          sample.temperatures.where((value) => value.isFinite).toList();
+      if (temperatures.isNotEmpty) {
+        final coldest = temperatures.reduce(min);
+        check(
+            'lowTemperature',
+            coldest < settings.lowTemperature,
+            coldest >= settings.lowTemperature + 2,
+            'Temperatură scăzută: cel mai rece senzor ${coldest.toStringAsFixed(1)} °C (prag ${settings.lowTemperature.toStringAsFixed(1)} °C).',
+            recoveryText:
+                'Temperatura a revenit la ${coldest.toStringAsFixed(1)} °C.');
+        final temp = temperatures.reduce(max);
         check(
             'temperature',
             temp >= settings.highTemperature,
             temp <= settings.highTemperature - 3,
             'Temperatură ${temp.toStringAsFixed(1)} °C (prag ${settings.highTemperature} °C)');
+      } else {
+        // Missing sensors interrupt pending warnings, without pretending that
+        // an already observed temperature condition has recovered.
+        _since.remove('lowTemperature');
+        _since.remove('temperature');
       }
       if (sample.cells.length >= 2) {
         final delta =

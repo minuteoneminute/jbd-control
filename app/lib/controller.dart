@@ -715,7 +715,10 @@ class BmsController extends ChangeNotifier {
         .putIfAbsent(battery.id, AlertEngine.new)
         .evaluate(
             _alertSettings[battery.id] ?? const AlertSettings(), DateTime.now(),
-            sample: value, connected: connected, monitoring: monitoring);
+            sample: value,
+            connected: connected,
+            monitoring: monitoring,
+            maxSampleAge: Duration(seconds: max(12, interval * 3)));
     for (final a in transitions) {
       try {
         await store.event(battery.id, 'Alertă aplicație: ${a.message}');

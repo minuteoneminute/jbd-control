@@ -21,7 +21,11 @@ class AlertSettingsPage extends StatefulWidget {
 class _AlertSettingsPageState extends State<AlertSettingsPage> {
   late final String device;
   late bool enabled;
-  late final TextEditingController soc, temperature, delta, lost;
+  late final TextEditingController soc,
+      lowTemperature,
+      temperature,
+      delta,
+      lost;
   bool saving = false;
   String error = '';
   @override
@@ -31,6 +35,7 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
     final s = widget.c.alertSettings;
     enabled = s.enabled;
     soc = TextEditingController(text: '${s.lowSoc}');
+    lowTemperature = TextEditingController(text: '${s.lowTemperature}');
     temperature = TextEditingController(text: '${s.highTemperature}');
     delta = TextEditingController(text: '${s.cellDeltaMv}');
     lost = TextEditingController(text: '${s.lostSeconds}');
@@ -38,7 +43,7 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
 
   @override
   void dispose() {
-    for (final c in [soc, temperature, delta, lost]) {
+    for (final c in [soc, lowTemperature, temperature, delta, lost]) {
       c.dispose();
     }
     super.dispose();
@@ -64,6 +69,7 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
       await widget.c.setAlertSettings(AlertSettings(
           enabled: enabled,
           lowSoc: number(soc, 1, 99).round(),
+          lowTemperature: number(lowTemperature, -40, 50),
           highTemperature: number(temperature, 0, 100),
           cellDeltaMv: number(delta, 10, 1000),
           lostSeconds: number(lost, 10, 300).round()));
@@ -80,13 +86,17 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
       appBar: RonicAppBar(
           textScaler: MediaQuery.textScalerOf(context),
           title: 'Alerte aplicație'),
-      bottomNavigationBar: SafeArea(
-          top: false,
-          child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: FilledButton(
-                  onPressed: saving ? null : save,
-                  child: Text(saving ? 'Se salvează…' : 'Salvează alertele')))),
+      bottomNavigationBar: Padding(
+          padding:
+              EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+          child: SafeArea(
+              top: false,
+              child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: FilledButton(
+                      onPressed: saving ? null : save,
+                      child: Text(
+                          saving ? 'Se salvează…' : 'Salvează alertele'))))),
       body: ListView(padding: const EdgeInsets.all(20), children: [
         Text(widget.c.selected?.name ?? ''),
         SwitchListTile(
@@ -95,10 +105,36 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
             value: enabled,
             onChanged: saving ? null : (v) => setState(() => enabled = v)),
         const Text(
-            'Pragurile de mai jos sunt ale aplicației. Nu modifică protecțiile BMS. Alertele funcționează cât timp aplicația monitorizează bateria; activează și monitorizarea în fundal dacă lași ecranul închis.'),
+            'Primești notificări cât timp monitorizezi bateria. Cu ecranul închis, activează „Monitorizare în fundal” din Setări aplicație.'),
         const SizedBox(height: 20),
+        TextField(
+            key: const Key('alert-low-soc'),
+            controller: soc,
+            enabled: !saving,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+                labelText: 'Procent minim la descărcare',
+                suffixText: '%',
+                helperText:
+                    'La sau sub acest procent, numai în descărcare. Implicit: 20%.',
+                helperMaxLines: 3)),
+        const SizedBox(height: 16),
+        TextField(
+            key: const Key('alert-low-temperature'),
+            controller: lowTemperature,
+            enabled: !saving,
+            keyboardType: const TextInputType.numberWithOptions(
+                decimal: true, signed: true),
+            decoration: const InputDecoration(
+                labelText: 'Temperatură scăzută',
+                suffixText: '°C',
+                helperText:
+                    'Sub prag, la cel mai rece senzor BMS. Implicit: 5 °C. Interval: −40…50 °C.',
+                helperMaxLines: 3)),
+        const SizedBox(height: 20),
+        section('Alte alerte'),
+        const SizedBox(height: 16),
         for (final f in [
-          (soc, 'Nivel scăzut (%) · 1–99'),
           (temperature, 'Temperatură ridicată (°C) · 0–100'),
           (delta, 'Diferență celule (mV) · 10–1000'),
           (lost, 'Lipsă citiri (secunde) · 10–300')
@@ -112,7 +148,7 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
                       const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(labelText: f.$2))),
         Text(
-            'Un prag depășit trebuie să persiste 5 secunde. După o alertă se așteaptă revenirea; aceeași alertă nu se repetă mai des de 10 minute. Deconectarea manuală oprește alertele de conexiune.',
+            'Pragul trebuie să fie depășit 5 secunde. Se trimite o notificare pe episod, cu minimum 10 minute între episoade. Temperatura scăzută se rearmează la 2 °C peste prag. Procentul se rearmează la 3 puncte peste prag; începerea încărcării închide alerta de procent. Deconectarea manuală oprește alertele de conexiune.',
             style: TextStyle(color: context.tones.muted)),
         if (error.isNotEmpty)
           Padding(

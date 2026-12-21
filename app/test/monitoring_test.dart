@@ -78,7 +78,7 @@ void main() {
     List<BatteryAlert> at(int seconds, int soc) {
       final now = t.add(Duration(seconds: seconds));
       return engine.evaluate(config, now,
-          connected: true, sample: reading(now, soc: soc));
+          connected: true, sample: reading(now, soc: soc, current: -10));
     }
 
     expect(at(0, 19), isEmpty);

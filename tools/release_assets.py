@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'Eticheta de sus este Temperatura Baterie. Antetul are înălțime stabilă pentru textul actualizat acum, corectând saltul paginilor la citiri. Intervalul de citire și poziția de derulare se păstrează. Redenumește bateria este vizibilă în Config și în meniul fiecărei baterii din Bateriile mele. Numele se salvează local pentru bateria aleasă, inclusiv în timpul citirilor. Setările, parola Service și istoricul se păstrează.'}
+    'notes': 'Alertă de temperatură sub 5 °C, cu prag modificabil și verificarea celui mai rece senzor BMS. Prag configurabil de procent, implicit 20%, cu notificare numai la descărcare. Setările sunt în Control → Monitorizare → Alerte aplicație, separat pentru fiecare baterie. Confirmare după 5 secunde și protecție împotriva repetării notificărilor. Pentru ecran închis, activează Monitorizare în fundal și permite notificările Android. Setările existente se păstrează.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'

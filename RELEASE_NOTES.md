@@ -1,9 +1,11 @@
-Ronic Battery Manager stabilizează afișarea la citiri și face redenumirea bateriilor mai ușor de găsit.
+Ronic Battery Manager adaugă alerta de temperatură scăzută și notificarea de procent la descărcare.
 
-- Eticheta din sumar este **Temperatura Baterie**. Valoarea folosește în continuare cel mai cald senzor raportat de BMS; explicația indicatorului precizează acest lucru.
-- Este corectat saltul paginii când textul „actualizat acum…” trecea de la unul la două rânduri. Antetul comun taburilor are spațiu stabil pentru starea conexiunii, inclusiv cu text mărit. Citirile rămân la intervalul ales și păstrează poziția de derulare.
-- **Redenumește bateria** este vizibilă la începutul paginii **Config** și în **Bateriile mele → ⋮**, pentru fiecare baterie salvată. Calea din **Control → Setări aplicație** rămâne disponibilă.
-- Redenumirea este locală telefonului, se păstrează după repornire și poate fi făcută și în timpul citirilor. Nu cere deblocare Service și nu schimbă bateria conectată. Dialogul respinge numele gol și salvează numele bateriei pentru care a fost deschis.
+- **Temperatură scăzută:** notificare când cel mai rece senzor raportat de BMS este sub **5 °C**. Pragul poate fi schimbat din aplicație; alerta funcționează și la încărcare sau repaus.
+- **Procent minim la descărcare:** prag configurabil, implicit **20%**. Se notifică la sau sub prag, doar când curentul indică descărcare; începerea încărcării închide alerta de procent.
+- Configurare: **Control → Monitorizare → Alerte aplicație → Notificări pentru această baterie**. Setările sunt separate pe baterie și se păstrează după repornire. Pragurile existente nu sunt resetate.
+- Condiția trebuie să persiste 5 secunde. Se trimite o notificare pe episod, cu minimum 10 minute între notificările de același tip. Revenirea folosește o marjă de 2 °C pentru frig și 3 puncte pentru procent.
+- Alertele noi se bazează pe observații recente; lipsa senzorilor întrerupe confirmarea temperaturii. Butonul de salvare rămâne vizibil deasupra tastaturii.
+- Pentru ecran închis, activează **Monitorizare în fundal** din **Control → Setări aplicație**. Sunt necesare monitorizarea bateriei și notificările permise în Android. Pragurile aplicației nu modifică protecțiile BMS.
 
 Sunt păstrate conectarea QR cu pregătire Bluetooth, curentul și puterea alăturate cu etichete și culori după sensul curentului, comenzile Pornește/Oprește, profilul implicit LiFePO₄ pentru bateriile noi, profilurile deja salvate, graficele interactive, estimările de timp, temele, istoricul și copiile configurațiilor. Parola Service existentă se păstrează; parola implicită rămâne **000000**.
 
