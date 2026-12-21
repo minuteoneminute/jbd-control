@@ -33,7 +33,7 @@ class RecentCurrentWindow {
     while (_samples.length > 2 && !_samples[1].time.isAfter(cutoff)) {
       _samples.removeAt(0);
     }
-    // Also bound pathological input rates; normal BLE sampling is >= 2 s.
+    // Also bound pathological input rates; normal BLE sampling is >= 10 s.
     if (_samples.length > 120) _samples.removeAt(0);
   }
 

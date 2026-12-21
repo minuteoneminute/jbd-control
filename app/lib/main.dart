@@ -28,6 +28,7 @@ import 'appearance.dart';
 import 'cells_view.dart';
 import 'connection_view.dart';
 import 'battery_name.dart';
+import 'reading_schedule.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -891,12 +892,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             child: Column(children: [
               ListTile(
                   title: const Text('Interval de citire'),
-                  subtitle:
-                      const Text('Istoricul se salvează la minimum 10 secunde'),
+                  subtitle: const Text(
+                      'Minimum și implicit: 10 s. Alertele urmează ritmul citirilor.'),
                   trailing: DropdownButton<int>(
                       value: c.interval,
                       underline: const SizedBox(),
-                      items: [2, 3, 5, 10, 30]
+                      items: ReadingSchedule.intervals
                           .map((v) =>
                               DropdownMenuItem(value: v, child: Text('$v s')))
                           .toList(),
@@ -917,13 +918,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   value: c.background,
                   onChanged: (v) =>
                       run(() => c.preferences(keepBackground: v))),
-              ListTile(
-                  leading: const Icon(Icons.edit_outlined),
-                  title: const Text('Redenumește bateria'),
-                  enabled: c.selected != null,
-                  onTap: c.selected == null
-                      ? null
-                      : () => showBatteryRename(context, c, c.selected!)),
             ])),
         const SizedBox(height: 18),
         const Center(child: RonicLogo(width: 180, height: 68)),

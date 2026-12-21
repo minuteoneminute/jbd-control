@@ -5,6 +5,7 @@ import 'branding.dart';
 import 'daily_statistics.dart';
 import 'parameters.dart';
 import 'protocol.dart';
+import 'reading_schedule.dart';
 import 'service_intervention.dart';
 
 class BatteryPdfReport {
@@ -84,7 +85,7 @@ class BatteryPdfReport {
                   ? 'DATE SIMULATE. Acest document nu descrie o baterie reală.'
                   : !connected ||
                           generated.difference(sample.time).abs() >
-                              const Duration(seconds: 90)
+                              ReadingSchedule.historyMaxGap
                       ? 'Date istorice: bateria este deconectată sau citirea nu mai este recentă.'
                       : 'Instantaneu al ultimei citiri. Starea bateriei se poate schimba după această dată.'),
               title('Starea raportată de BMS'),
@@ -161,7 +162,7 @@ class BatteryPdfReport {
                     ]
                 ]),
                 pw.Text(
-                    'Estimări între citiri la maximum 90 s distanță. Întreruperile nu sunt interpolate. Aceste valori nu înlocuiesc un contor de energie.',
+                    'Estimări între citiri la maximum ${ReadingSchedule.historyMaxGap.inSeconds} s distanță. Pauzele mai lungi sunt excluse. Aceste valori nu înlocuiesc un contor de energie.',
                     style: const pw.TextStyle(fontSize: 9)),
               ],
               title('Intervenții Service înregistrate în aplicație'),

@@ -11,6 +11,7 @@ import 'protocol.dart';
 import 'storage.dart';
 import 'transport.dart';
 import 'current_average.dart';
+import 'reading_schedule.dart';
 
 typedef MonitorTransportFactory = Future<BmsTransport> Function(String, bool);
 
@@ -38,8 +39,8 @@ class BatteryMonitorSession extends ChangeNotifier {
   bool get fresh =>
       connected &&
       sample != null &&
-      DateTime.now().difference(sample!.time).inSeconds <
-          max(12, interval() * 3);
+      DateTime.now().difference(sample!.time) <
+          ReadingSchedule.freshness(interval());
 
   Future<JbdFrame> _read(BmsTransport transport, int register) {
     if (![3, 4, 5].contains(register)) {
@@ -111,7 +112,7 @@ class BatteryMonitorSession extends ChangeNotifier {
       if (_closed) return;
       connected = true;
       currentWindow.add(sample!,
-          maxGap: Duration(seconds: max(12, interval() * 3)));
+          maxGap: ReadingSchedule.currentAverageGap(interval()));
       _retryAt = null;
       _retries = 0;
       error = '';

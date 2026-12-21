@@ -50,7 +50,8 @@ class AlertEngine {
       {BatterySample? sample,
       required bool connected,
       bool monitoring = true,
-      Duration maxSampleAge = const Duration(seconds: 90)}) {
+      Duration maxSampleAge = const Duration(seconds: 90),
+      Duration connectionGrace = Duration.zero}) {
     final result = <BatteryAlert>[];
     if (!settings.enabled || !monitoring) {
       for (final kind in _active) {
@@ -142,7 +143,8 @@ class AlertEngine {
     }
     final lost = _armed &&
         _lastConnected != null &&
-        now.difference(_lastConnected!).inSeconds >= settings.lostSeconds;
+        now.difference(_lastConnected!).inSeconds >=
+            max(settings.lostSeconds, connectionGrace.inSeconds);
     check('connection', lost, fresh && !lost,
         'Conexiune pierdută; ultima citire nu mai este actuală.',
         delay: Duration.zero);

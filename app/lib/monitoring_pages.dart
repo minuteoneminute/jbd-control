@@ -10,6 +10,7 @@ import 'daily_statistics.dart';
 import 'parameters.dart';
 import 'service_intervention.dart';
 import 'widgets.dart';
+import 'reading_schedule.dart';
 
 class AlertSettingsPage extends StatefulWidget {
   final BmsController c;
@@ -148,7 +149,7 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
                       const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(labelText: f.$2))),
         Text(
-            'Pragul trebuie să fie depășit 5 secunde. Se trimite o notificare pe episod, cu minimum 10 minute între episoade. Temperatura scăzută se rearmează la 2 °C peste prag. Procentul se rearmează la 3 puncte peste prag; începerea încărcării închide alerta de procent. Deconectarea manuală oprește alertele de conexiune.',
+            'Pragul trebuie să fie depășit 5 secunde. Se trimite o notificare pe episod, cu minimum 10 minute între episoade. Temperatura scăzută se rearmează la 2 °C peste prag. Procentul se rearmează la 3 puncte peste prag; începerea încărcării închide alerta de procent. Pentru lipsa citirilor se așteaptă și intervalul de citire plus o marjă. Deconectarea manuală oprește alertele de conexiune.',
             style: TextStyle(color: context.tones.muted)),
         if (error.isNotEmpty)
           Padding(
@@ -182,8 +183,8 @@ class DailyStatisticsPage extends StatelessWidget {
                 Text(c.selected?.name ?? id,
                     style: const TextStyle(fontSize: 20)),
                 const SizedBox(height: 12),
-                const Text(
-                    'Estimări din citiri consecutive, cu maximum 90 s între ele. Curentul pozitiv înseamnă încărcare. Perioadele fără citiri nu sunt incluse. Timpul acoperit arată cât din zi a fost observat, fără a garanta precizia contorului BMS.'),
+                Text(
+                    'Estimări din citiri consecutive, cu maximum ${ReadingSchedule.historyMaxGap.inSeconds} s între ele. Curentul pozitiv înseamnă încărcare. Pauzele mai lungi sunt excluse. Timpul acoperit arată cât din zi a fost observat, fără a garanta precizia contorului BMS.'),
                 if (days.isEmpty)
                   const Padding(
                       padding: EdgeInsets.all(24),

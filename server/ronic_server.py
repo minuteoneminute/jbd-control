@@ -168,7 +168,7 @@ def create_app(config: dict, database: str | Path):
                 result.append({**battery, 'gateway': gateway,
                     'receivedAt': datetime.fromtimestamp(received, timezone.utc).isoformat(),
                     'gatewayOnline': online,
-                    'fresh': bool(online and battery['connected'] and age is not None and -2 <= age <= 90)})
+                    'fresh': bool(online and battery['connected'] and age is not None and -2 <= age <= 210)})
         return {'serverTime': datetime.now(timezone.utc).isoformat(), 'batteries': result}
 
     return app

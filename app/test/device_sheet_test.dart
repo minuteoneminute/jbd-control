@@ -150,7 +150,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('Saved battery menu renames the chosen battery during polling',
+  testWidgets('Saved battery menu keeps history and removal without renaming',
       (tester) async {
     await tester.runAsync(() async {
       await (FontLoader('Roboto')
@@ -161,20 +161,17 @@ void main() {
     final b = SavedBattery('AA:BB:CC:DD:EE:13', 'Bateria B');
     c.batteries.addAll([a, b]);
     c.selected = a;
-    c.busy = true;
     await open(tester);
     await tester.tap(find.byTooltip('Opțiuni baterie').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Redenumește bateria'));
+    expect(find.text('Redenumește bateria'), findsNothing);
+    expect(find.text('Vezi istoricul local'), findsOneWidget);
+    expect(find.text('Elimină din listă'), findsOneWidget);
+    await tester.tap(find.text('Vezi istoricul local'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField), 'Anexă');
-    await tester.tap(find.text('Salvează'));
-    await tester.pumpAndSettle();
-    expect(b.name, 'Anexă');
-    expect(a.name, 'Bateria A');
-    expect(c.selected, same(a));
+    expect(c.selected, same(b));
+    expect(c.connected, false);
     expect(c.connections, isEmpty);
-    expect(find.text('Anexă'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

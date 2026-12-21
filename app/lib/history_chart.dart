@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'protocol.dart';
 import 'palette.dart';
+import 'reading_schedule.dart';
 
 enum HistoryMetric {
   voltage('Tensiune', 'V', 2, .1),
@@ -55,7 +56,7 @@ List<ChartPoint> historyPoints(List<BatterySample> data, HistoryMetric metric) {
         breakBefore: missing ||
             (result.isNotEmpty &&
                 sample.time.difference(result.last.time) >
-                    const Duration(seconds: 90))));
+                    ReadingSchedule.historyMaxGap)));
     missing = false;
   }
   return result;

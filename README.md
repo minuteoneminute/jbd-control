@@ -14,15 +14,19 @@ Antetul rezervă o înălțime stabilă pentru starea conexiunii. Trecerea dintr
 
 Bara de navigare este **Baterie · Celule · Config · Control**. În **Celule → Istoric** sunt disponibile graficele și jurnalul; Back revine întâi la celule. **Config** reunește parametrii bateriei, profilul chimic și accesul Service. **Control** are patru meniuri: Comenzi baterie, Monitorizare, Rapoarte și date, Setări aplicație. Pagina de pornire invită la conectarea bateriei RONIC ENERGY și adaptează afișarea pe ecrane mici pentru a păstra butonul de conectare vizibil.
 
-**Redenumește bateria** este la începutul paginii **Config** și în **Bateriile mele → ⋮ → Redenumește bateria**, pentru fiecare baterie salvată. Rămâne disponibilă și calea **Control → Setări aplicație**. Denumirea este locală telefonului și se păstrează după repornire. Redenumirea nu cere parola Service, nu întrerupe conexiunea și se aplică bateriei alese la deschiderea dialogului, chiar dacă ulterior se schimbă bateria selectată. Numele gol este respins.
+În **Control → Setări aplicație → Interval de citire** sunt disponibile **10, 30, 60 și 180 s**. **10 s** este valoarea minimă și implicită. La actualizare, intervalele vechi sub 10 s devin 10 s; 10 și 30 s se păstrează. Citirile la conectare, la cererea utilizatorului și verificările comenzilor sunt imediate. Intervalul se aplică și bateriilor din panoul de monitorizare. Alertele de temperatură și procent pot observa schimbările abia la următoarea citire. Alerta de lipsă citiri așteaptă cel puțin intervalul programat plus o marjă, pentru a evita alarmele false la 60/180 s.
+
+**Redenumește bateria** este disponibil într-un singur loc: la începutul paginii **Config**, pentru bateria selectată. Pentru altă baterie salvată o selectezi întâi din **Bateriile mele**, prin conectare sau **⋮ → Vezi istoricul local**. Denumirea este locală telefonului și se păstrează după repornire. Redenumirea nu cere parola Service, nu întrerupe conexiunea și se aplică bateriei alese la deschiderea dialogului, chiar dacă ulterior se schimbă bateria selectată. Numele gol este respins.
 
 În **Control → Comenzi baterie**, eticheta indică acțiunea disponibilă: **Oprește încărcarea / Oprește descărcarea** când funcția este activă, respectiv **Pornește încărcarea / Pornește descărcarea** când este oprită. Starea vine din BMS și este recitită după confirmarea comenzii. Fără o citire recentă, comenzile sunt dezactivate.
+
+O confirmare pozitivă a comenzii MOS nu dovedește schimbarea stării fizice. Dacă recitirea diferă, mesajul precizează stările efective și curentul; bitul 12 este afișat ca **Blocare MOS prin software**, fără a deduce care MOS este oprit. Raportul include ultima cerere, acceptarea și recitirea, separat de confirmarea stării. Aplicația trimite o singură comandă E1 și nu oprește automat celălalt MOS pentru a obține rezultatul.
 
 Aplicația păstrează identificatorul și cheia de semnare JBD Control, deci actualizarea se instalează peste versiunile existente și păstrează datele și parola Service.
 
 ## Monitorizare și rapoarte
 
-**Celule → Istoric** are șase grafice: tensiune, curent, putere, diferență între celule, procent baterie și temperatură maximă raportată de senzori. Axa verticală arată valori și unități. Atingerea sau glisarea selectează citirea reală cea mai apropiată; săgețile trec între citiri, cu valoare și dată/oră până la secundă. Nu se inventează valori între citiri. Lipsa unui senzor și pauzele de peste 90 s întrerup linia. Procentul folosește scara 0–100%; pentru istorice mari, desenarea păstrează extremele și întreruperile.
+**Celule → Istoric** are șase grafice: tensiune, curent, putere, diferență între celule, procent baterie și temperatură maximă raportată de senzori. Axa verticală arată valori și unități. Atingerea sau glisarea selectează citirea reală cea mai apropiată; săgețile trec între citiri, cu valoare și dată/oră până la secundă. Nu se inventează valori între citiri. Lipsa unui senzor și pauzele de peste 210 s întrerup linia; limita permite citirea programată la 180 s plus 30 s de toleranță. Procentul folosește scara 0–100%; pentru istorice mari, desenarea păstrează extremele și întreruperile.
 
 Celulele apar compact, cu minimul, maximul și balansarea etichetate; filtrele **Min / Max** și **Balansare** permit verificarea rapidă. Barele folosesc aceeași scară vizuală pentru toate celulele: 2,0–3,8 V pentru LiFePO₄, 2,5–4,3 V pentru Li-ion/NMC sau 0–5 V dacă profilul nu este ales. Aceasta nu reprezintă pragurile de protecție ale bateriei și nu schimbă parametrii BMS. Valorile în afara scării sunt afișate numeric și marcate.
 
@@ -30,7 +34,7 @@ Celulele apar compact, cu minimul, maximul și balansarea etichetate; filtrele *
 
 Antetul distinge conectarea, reconectarea, citirile recente și deconectarea, cu vârsta ultimei citiri. Mesajele scurte au **Detalii** pentru diagnosticul tehnic. **Reîncearcă** reia numai citirea sau conexiunea, fără repetarea scrierilor.
 
-Estimările de timp folosesc media ponderată în timp a curentului recent, pe maximum 60 s, independent pentru fiecare baterie. Fereastra se reinițializează la schimbarea sensului, repaus, deconectare sau pauze de citire; prima citire dă o estimare inițială. Se afișează durata mediei și curentul folosit.
+Estimările de timp folosesc media ponderată în timp a curentului recent, pe maximum 60 s, independent pentru fiecare baterie. Fereastra se reinițializează la schimbarea sensului, repaus, deconectare sau pauze de citire; prima citire dă o estimare inițială. La citiri din 180 în 180 s se folosește curentul ultimei citiri, fără a declara o medie pe 60 s neobservate. Se afișează durata mediei și curentul folosit.
 
 Pagina bateriei, panoul cu mai multe baterii și vizualizarea la distanță afișează separat **Încărcare la 100%** și **Descărcare la 0%**. Încărcarea este estimată din `(capacitate − Ah rămași) / curent pozitiv`, iar autonomia din `Ah rămași / |curent negativ|`. Ambele câmpuri sunt vizibile, iar valoarea este disponibilă în regimul corespunzător. La repaus (maximum 0,1 A în valoare absolută), cu date neactuale, capacitate inconsistentă sau o estimare de peste 999 h, aplicația afișează motivul indisponibilității. Sunt estimări la curent constant, nu un cronometru sau o predicție a protecțiilor: reducerea curentului la finalul încărcării și modificarea consumului schimbă timpul real.
 
@@ -42,7 +46,7 @@ Condiția trebuie să persiste 5 s în observații recente. Se trimite o notific
 
 PDF-ul include identificarea bateriei, momentul ultimei citiri, starea, alarmele, celulele, temperaturile, ultimele 7 zile cu statistici și până la 10 fișe Service. Este generat local, inclusiv fonturile pentru diacritice. Fișa Service salvează motivul, valorile înainte/cerute/recitite și rezultatul operației; salvarea intenției este obligatorie înainte de scriere. Scrierile parțiale sunt marcate neconfirmate. Fișele și copiile configurației rămân la ștergerea istoricului de măsurători.
 
-Statisticile estimează energia și sarcina din citiri consecutive la maximum 90 s distanță, cu separarea încărcării/descărcării și a zilelor calendaristice. Se afișează timpul acoperit; intervalele fără măsurători nu sunt interpolate. Aceste estimări și capacitatea configurată în BMS nu reprezintă o măsurare a sănătății bateriei.
+Statisticile estimează energia și sarcina din citiri consecutive la maximum 210 s distanță, cu separarea încărcării/descărcării și a zilelor calendaristice. Limita permite intervalul programat de 180 s. Se afișează timpul acoperit; pauzele mai lungi sunt excluse. Aceste estimări și capacitatea configurată în BMS nu reprezintă o măsurare a sănătății bateriei.
 
 Panoul folosește sesiuni BLE separate, cu maximum 4 conexiuni inclusiv bateria deschisă pentru control. Istoricul și erorile sunt separate după MAC. Stabilitatea simultană necesită verificare pe bateriile și telefonul reale.
 

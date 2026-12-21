@@ -150,7 +150,7 @@ const protectionLabels = [
   'Supracurent la descărcare',
   'Scurtcircuit',
   'Eroare circuit de măsurare',
-  'MOS oprit prin software',
+  'Blocare MOS prin software',
   'Protecție suplimentară (bit 13)',
   'Protecție necunoscută (bit 14)',
   'Protecție necunoscută (bit 15)',

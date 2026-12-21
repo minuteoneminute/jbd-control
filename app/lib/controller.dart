@@ -16,6 +16,7 @@ import 'config_snapshot.dart';
 import 'alerts.dart';
 import 'service_intervention.dart';
 import 'current_average.dart';
+import 'reading_schedule.dart';
 
 class SavedBattery {
   final String id;
@@ -65,6 +66,7 @@ class BmsController extends ChangeNotifier {
   String bluetoothWriteMode = 'necunoscut';
   String reportCollection = 'Nu s-a solicitat o citire pentru raport.';
   bool mosWriteConfirmed = false, parameterWriteConfirmed = false;
+  Map<String, Object?>? lastMosOperation;
   String state = 'Alege bateria', error = '', model = '';
   String storageError = '';
   String applicationVersion = '1.0.1';
@@ -76,12 +78,12 @@ class BmsController extends ChangeNotifier {
       autoReconnect = true,
       background = false,
       ready = false;
-  int interval = 3,
+  int interval = ReadingSchedule.defaultInterval,
       historyRevision = 0,
       _generation = 0,
       _retry = 0,
       _failures = 0;
-  DateTime? _lastStored;
+  DateTime? _lastStored, _lastPollAttempt;
   String? _wantedId;
   bool _disposed = false, _opening = false;
   Future<void> Function(String id)? beforeConnect;
@@ -93,7 +95,8 @@ class BmsController extends ChangeNotifier {
   bool get fresh =>
       connected &&
       sample != null &&
-      DateTime.now().difference(sample!.time).inSeconds < max(12, interval * 3);
+      DateTime.now().difference(sample!.time) <
+          ReadingSchedule.freshness(interval);
   bool get canControl =>
       fresh && !busy && !connecting && sample!.fet & 0x40 == 0;
   Chemistry get chemistry => selected?.chemistry ?? Chemistry.unknown;
@@ -113,7 +116,9 @@ class BmsController extends ChangeNotifier {
                     .clamp(0, 2)]));
       }
       autoReconnect = _prefs!.getBool('reconnect') ?? true;
-      interval = (_prefs!.getInt('interval') ?? 3).clamp(2, 30);
+      final savedInterval = _prefs!.getInt('interval');
+      interval = ReadingSchedule.migrate(savedInterval);
+      if (savedInterval != interval) await _prefs!.setInt('interval', interval);
       final alerts = jsonDecode(_prefs!.getString('alerts') ?? '{}') as Map;
       for (final entry in alerts.entries) {
         _alertSettings[entry.key as String] =
@@ -134,8 +139,8 @@ class BmsController extends ChangeNotifier {
         if (connected &&
             !busy &&
             !connecting &&
-            (sample == null ||
-                DateTime.now().difference(sample!.time).inSeconds >=
+            (_lastPollAttempt == null ||
+                DateTime.now().difference(_lastPollAttempt!).inSeconds >=
                     interval)) {
           unawaited(poll());
         }
@@ -211,6 +216,7 @@ class BmsController extends ChangeNotifier {
     parameterValues = {};
     _resetReport();
     _lastStored = null;
+    _lastPollAttempt = null;
     connecting = true;
     error = '';
     state = 'Se conectează…';
@@ -378,7 +384,9 @@ class BmsController extends ChangeNotifier {
   }
 
   Future<void> _accept(BatterySample value) async {
-    _currentWindow.add(value, maxGap: Duration(seconds: max(12, interval * 3)));
+    _lastPollAttempt = DateTime.now();
+    _currentWindow.add(value,
+        maxGap: ReadingSchedule.currentAverageGap(interval));
     final previous = sample;
     sample = value;
     await _evaluateAlerts();
@@ -414,6 +422,7 @@ class BmsController extends ChangeNotifier {
 
   Future<void> poll() async {
     if (!connected || busy || connecting || _transport == null) return;
+    _lastPollAttempt = DateTime.now();
     final generation = _generation;
     busy = true;
     try {
@@ -462,23 +471,47 @@ class BmsController extends ChangeNotifier {
 
   Future<void> setMos(bool charge, bool discharge) => action((transport) async {
         final before = sample!;
+        final operation = <String, Object?>{
+          'time': DateTime.now().toIso8601String(),
+          'requested': {'charge': charge, 'discharge': discharge},
+          'acknowledged': false,
+          'stateConfirmed': false,
+        };
+        lastMosOperation = operation;
         await _event(
             'Solicitare MOS: încărcare ${before.chargingEnabled} → $charge; descărcare ${before.dischargingEnabled} → $discharge');
         final ack = await transport
             .exchange(JbdProtocol.mos(charge: charge, discharge: discharge));
-        if (ack.data.isNotEmpty) {
+        if (ack.register != 0xe1 || ack.status != 0 || ack.data.isNotEmpty) {
           throw const FormatException('Confirmare MOS incompatibilă.');
         }
+        operation['acknowledged'] = true;
+        await _event('Comanda MOS a fost acceptată de BMS; verific starea.');
         final freshBasic = await _read(transport, JbdProtocol.request(3));
         var actual = JbdProtocol.basic(freshBasic.data);
         final cells = await _read(transport, JbdProtocol.request(4));
         actual = actual.withCells(JbdProtocol.cells(cells.data));
         await _accept(actual);
+        operation['readback'] = {
+          'time': actual.time.toIso8601String(),
+          'charge': actual.chargingEnabled,
+          'discharge': actual.dischargingEnabled,
+          'fet': actual.fet,
+          'protections': actual.protections,
+          'current': actual.current,
+        };
         if (actual.chargingEnabled != charge ||
             actual.dischargingEnabled != discharge) {
+          final locks = actual.protections & 0x1000 != 0
+              ? ' Este raportată și blocarea MOS prin software; acest indicator nu confirmă singur oprirea unui MOS.'
+              : '';
           throw StateError(
-              'Starea recitită diferă de cerere. BMS poate menține o protecție activă; vezi starea reală și alarmele.');
+              'Comanda MOS a fost acceptată, dar starea cerută nu este confirmată. '
+              'BMS raportează: încărcare ${actual.chargingEnabled ? "activă" : "oprită"}, '
+              'descărcare ${actual.dischargingEnabled ? "activă" : "oprită"}; '
+              'curent ${actual.current.toStringAsFixed(2)} A.$locks');
         }
+        operation['stateConfirmed'] = true;
         mosWriteConfirmed = true;
         await _event('Starea MOS a fost recitită și confirmată.');
       });
@@ -718,7 +751,8 @@ class BmsController extends ChangeNotifier {
             sample: value,
             connected: connected,
             monitoring: monitoring,
-            maxSampleAge: Duration(seconds: max(12, interval * 3)));
+            maxSampleAge: ReadingSchedule.freshness(interval),
+            connectionGrace: ReadingSchedule.connectionGrace(interval));
     for (final a in transitions) {
       try {
         await store.event(battery.id, 'Alertă aplicație: ${a.message}');
@@ -759,6 +793,10 @@ class BmsController extends ChangeNotifier {
   Future<void> preferences(
       {int? pollInterval, bool? reconnect, bool? keepBackground}) async {
     if (pollInterval != null) {
+      if (!ReadingSchedule.intervals.contains(pollInterval)) {
+        throw ArgumentError.value(pollInterval, 'pollInterval',
+            'Alege 10, 30, 60 sau 180 de secunde.');
+      }
       interval = pollInterval;
       await _prefs?.setInt('interval', interval);
     }
@@ -820,6 +858,7 @@ class BmsController extends ChangeNotifier {
     bluetoothWriteMode = 'necunoscut';
     reportCollection = 'Nu s-a solicitat o citire pentru raport.';
     mosWriteConfirmed = false;
+    lastMosOperation = null;
     parameterWriteConfirmed = false;
   }
 
@@ -955,13 +994,21 @@ class BmsController extends ChangeNotifier {
           'modelRead': model.isNotEmpty ? 'observed' : 'unverified',
           'parametersV12Read':
               parameterValues.length == 32 ? 'validated' : 'unverified',
-          'mosWrite': mosWriteConfirmed ? 'confirmedByReadback' : 'notTested',
+          'mosWrite': mosWriteConfirmed
+              ? 'confirmedByReadback'
+              : lastMosOperation == null
+                  ? 'notTested'
+                  : lastMosOperation!['acknowledged'] == true
+                      ? 'acknowledgedButUnconfirmed'
+                      : 'attemptedUnconfirmed',
           'parametersV12Write':
               parameterWriteConfirmed ? 'confirmedByReadback' : 'notTested',
           'note':
               'O citire reușită nu dovedește permisiunea de scriere. Raportul nu testează scrieri.',
         },
         'sample': sample?.toJson(),
+        'readingIntervalSeconds': interval,
+        'lastMosOperation': lastMosOperation,
         'parametersV12':
             parameterValues.map((k, v) => MapEntry(k.toString(), v)),
         'parametersDecoded': [

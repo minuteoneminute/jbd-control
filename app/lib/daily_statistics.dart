@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'protocol.dart';
+import 'reading_schedule.dart';
 
 /// Estimates from consecutive observations, never across an unobserved gap.
 class DailyStatistics {
@@ -30,9 +31,9 @@ class DailyStatistics {
       : DateTime(t.year, t.month, t.day);
 
   /// Input timestamps are converted to the phone's local day by the caller.
-  /// A 90-second limit accommodates the app's 10–30 second storage interval.
+  /// Accommodates 180-second scheduled reads without bridging longer gaps.
   static List<DailyStatistics> calculate(Iterable<BatterySample> values,
-      {Duration maxGap = const Duration(seconds: 90)}) {
+      {Duration maxGap = ReadingSchedule.historyMaxGap}) {
     final ordered = <int, BatterySample>{
       for (final s in values)
         if (s.voltage.isFinite && s.current.isFinite)

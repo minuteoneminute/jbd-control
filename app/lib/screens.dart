@@ -13,7 +13,6 @@ import 'qr_scanner.dart';
 import 'service_page.dart';
 import 'config_snapshot.dart';
 import 'branding.dart';
-import 'battery_name.dart';
 import 'history_chart.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -265,10 +264,7 @@ class _DeviceSheetState extends State<DeviceSheet> {
                                     trailing: PopupMenuButton<String>(
                                         tooltip: 'Opțiuni baterie',
                                         onSelected: (v) async {
-                                          if (v == 'rename') {
-                                            await showBatteryRename(
-                                                context, c, b);
-                                          } else if (v == 'history') {
+                                          if (v == 'history') {
                                             await c.selectSaved(b);
                                             if (context.mounted) {
                                               Navigator.pop(context);
@@ -278,10 +274,6 @@ class _DeviceSheetState extends State<DeviceSheet> {
                                           }
                                         },
                                         itemBuilder: (_) => [
-                                              const PopupMenuItem(
-                                                  value: 'rename',
-                                                  child: Text(
-                                                      'Redenumește bateria')),
                                               PopupMenuItem(
                                                   value: 'history',
                                                   enabled:

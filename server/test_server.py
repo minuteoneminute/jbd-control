@@ -75,6 +75,16 @@ class ServerTests(unittest.TestCase):
         self.assertFalse(row['fresh'])
         self.assertFalse(row['gatewayOnline'])
 
+    def test_three_minute_sampling_remains_recent_until_tolerance_expires(self):
+        item = battery()
+        item['sample']['time'] = (datetime.now(timezone.utc) - timedelta(seconds=185)).isoformat()
+        self.assertEqual(self.publish([item]).status_code, 200)
+        row = self.read().json()['batteries'][0]
+        self.assertTrue(row['fresh'])
+        item['sample']['time'] = (datetime.now(timezone.utc) - timedelta(seconds=220)).isoformat()
+        self.assertEqual(self.publish([item]).status_code, 200)
+        self.assertFalse(self.read().json()['batteries'][0]['fresh'])
+
     def test_invalid_data_and_oversized_body_rejected(self):
         item = battery()
         item['sample']['cellCount'] = 5

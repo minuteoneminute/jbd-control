@@ -71,7 +71,7 @@ void main() {
       }
       transports['A']!.fail = true;
       await fleet.sessions['A']!
-          .tick(at: DateTime.now().add(const Duration(seconds: 5)));
+          .tick(at: DateTime.now().add(const Duration(seconds: 11)));
       expect(fleet.sessions['A']!.connected, false);
       expect(fleet.sessions['B']!.connected, true);
       expect(fleet.sessions['A']!.sample, isNotNull);
@@ -116,7 +116,7 @@ void main() {
         battery: SavedBattery('A', 'A'),
         store: store,
         factory: (_, __) => created.future,
-        interval: () => 3);
+        interval: () => 10);
     final tick = session.tick();
     final closing = session.close();
     final transport = TrackedTransport();
@@ -134,7 +134,7 @@ void main() {
         battery: SavedBattery('A', 'A'),
         store: FailingStore(),
         factory: (_, __) async => transport,
-        interval: () => 3);
+        interval: () => 10);
     try {
       await s.tick();
       expect(s.connected, true);

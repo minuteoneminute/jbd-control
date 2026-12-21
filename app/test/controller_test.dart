@@ -169,7 +169,7 @@ void main() {
       await c.connect('demo', 'Demo', simulated: true);
       await expectLater(c.setMos(true, false), throwsStateError);
       expect(c.sample!.dischargingEnabled, true);
-      expect(c.error, contains('Starea recitită diferă'));
+      expect(c.error, contains('starea cerută nu este confirmată'));
       expect(c.busy, false);
     } finally {
       c.dispose();
