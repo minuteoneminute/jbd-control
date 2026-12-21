@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'Comenzile afișează Oprește încărcarea / Pornește încărcarea și Oprește descărcarea / Pornește descărcarea, în funcție de starea raportată de BMS. Confirmarea și recitirea sunt păstrate; comenzile sunt dezactivate fără citire recentă. LiFePO₄ rămâne profilul implicit pentru bateriile noi. Profilurile salvate, parola Service și istoricul se păstrează.'}
+    'notes': 'Scanare QR îmbunătățită: MAC-uri cu spații, caractere invizibile, terminatori de șir și JSON string; scanare în rama verde și rezoluție mărită. Conținut QR → Copiază oferă diagnosticul local pentru un format nerecunoscut. Introducerea manuală rămâne accesibilă cu tastatura deschisă. Codurile ambigue sunt respinse; nu se deschid linkuri și nu se trimit date automat. Setările, parola Service și istoricul se păstrează.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'

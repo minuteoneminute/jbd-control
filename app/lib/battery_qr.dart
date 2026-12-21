@@ -1,7 +1,20 @@
 import 'dart:convert';
 
+String _qrText(String input) {
+  // Printers can include a C-string terminator or invisible formatting marks.
+  // Normalize presentation only; never guess O/0 or change address bytes.
+  final ascii = String.fromCharCodes(
+      input.runes.map((c) => c >= 0xff01 && c <= 0xff5e ? c - 0xfee0 : c));
+  return ascii
+      .replaceAll(RegExp('[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]'), '')
+      .replaceAll(RegExp(r'^[\x00-\x20\x7f]+|[\x00-\x20\x7f]+$'), '')
+      .trim();
+}
+
 String? normalizeBatteryMac(String value) {
-  final s = value.trim();
+  final s = _qrText(value)
+      .replaceAll(RegExp('[\u2010-\u2013\u2212]'), '-')
+      .replaceAll(RegExp(r'\s+'), '');
   if (!RegExp(
           r'^(?:[0-9a-f]{12}|(?:[0-9a-f]{2}:){5}[0-9a-f]{2}|(?:[0-9a-f]{2}-){5}[0-9a-f]{2})$',
           caseSensitive: false)
@@ -16,10 +29,14 @@ String batteryMacFromQr(String input) {
   if (input.length > 4096) {
     throw const FormatException('Codul QR este prea lung.');
   }
-  var text = input.trim();
-  try {
-    text = Uri.decodeComponent(text);
-  } on FormatException {/* Treat as plain text. */}
+  var text = _qrText(input);
+  if (text.contains('%')) {
+    try {
+      text = _qrText(Uri.decodeComponent(text));
+    } on FormatException {/* Treat as plain text. */} on ArgumentError {
+      /* Invalid percent encoding is plain text too. */
+    }
+  }
   final found = <String>{};
   void add(String value) {
     final mac = normalizeBatteryMac(value);
@@ -43,7 +60,9 @@ String batteryMacFromQr(String input) {
   }
   try {
     final json = jsonDecode(text);
-    if (json is Map) {
+    if (json is String) {
+      add(json);
+    } else if (json is Map) {
       for (final e in json.entries) {
         if (e.key is String &&
             addressKey(e.key as String) &&
@@ -53,15 +72,19 @@ String batteryMacFromQr(String input) {
       }
     }
   } on FormatException {/* Not JSON. */}
-  final uri = Uri.tryParse(input.trim());
-  if (uri != null) {
-    for (final e in uri.queryParametersAll.entries) {
-      if (addressKey(e.key)) {
-        for (final v in e.value) {
-          add(v);
+  try {
+    final uri = Uri.tryParse(text);
+    if (uri != null) {
+      for (final e in uri.queryParametersAll.entries) {
+        if (addressKey(e.key)) {
+          for (final v in e.value) {
+            add(v);
+          }
         }
       }
     }
+  } on FormatException {/* Not a valid query string. */} on ArgumentError {
+    /* Not a valid encoded query string. */
   }
   final keyed = RegExp(
       r'''(?:^|[^a-z0-9])(?:mac|macaddress|ble[_-]?mac|bluetooth[_-]?mac|device[_-]?mac|address)\s*[:=]\s*["']?([0-9a-f]{12})(?![0-9a-f])''',

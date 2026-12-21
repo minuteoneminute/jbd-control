@@ -13,8 +13,26 @@ void main() {
       'https://example.test/battery?mac=AABBCCDDEE12',
       '{"mac":"AABBCCDDEE12","name":"RONIC"}',
       '{"ble_mac":"aa-bb-cc-dd-ee-12"}',
+      '\u0000aabbccddee12\u0000\r\n',
+      'aa\u200b:bb:cc:dd:ee:12',
+      'AA : BB : CC : DD : EE : 12',
+      'AA BB CC DD EE 12',
+      'ＡＡ：ＢＢ：ＣＣ：ＤＤ：ＥＥ：１２',
+      'AA–BB–CC–DD–EE–12',
+      '"AABBCCDDEE12"',
     ]) {
       expect(batteryMacFromQr(value), 'AA:BB:CC:DD:EE:12', reason: value);
+    }
+  });
+  test('Printed battery MAC works as plain, compact and terminated QR text',
+      () {
+    for (final value in [
+      'A5:C2:00:11:22:33',
+      'A5C200112233',
+      'A5C200112233\u0000',
+      '"A5C200112233"',
+    ]) {
+      expect(batteryMacFromQr(value), 'A5:C2:00:11:22:33');
     }
   });
   test(
@@ -31,6 +49,8 @@ void main() {
       'FF:FF:FF:FF:FF:FF',
       '123AA:BB:CC:DD:EE:12ABC',
       'AA:BB-CC:DD:EE:12',
+      'https://example.test/?mac=%GG',
+      '%not-a-MAC',
     ]) {
       expect(() => batteryMacFromQr(value), throwsFormatException,
           reason: value);

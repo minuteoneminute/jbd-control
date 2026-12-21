@@ -52,6 +52,8 @@ Citirea celor 32 de parametri V12 este opțională și poate întrerupe conexiun
 
 Deschide **Bateriile mele → Scanează QR-ul bateriei**, permite camera și încadrează o singură etichetă. Aplicația extrage MAC-ul, caută exact acea adresă prin Bluetooth timp de 12 secunde și se conectează când este găsită. Nu alege dispozitivul cu semnalul cel mai puternic. Dacă bateria nu este găsită, poți reîncerca sau scana alt cod. Bateriile conectate cu succes rămân în lista locală, cu istoric separat.
 
+Scanarea folosește efectiv zona din rama verde și solicită o rezoluție de 1280×720, cu adaptare la ce suportă camera. Sunt acceptate și MAC-uri cu spații, caractere Unicode de prezentare, terminatori de șir invizibili sau în format JSON string. Nu se ghicesc caractere și nu se aleg automat adrese din coduri ambigue. La un format nerecunoscut, **Conținut QR → Copiază** oferă textul citit și reprezentarea octeților pentru diagnostic local; nu sunt încărcate automat pe un server. Introducerea manuală și detaliile rămân accesibile prin derulare, inclusiv cu tastatura deschisă.
+
 Sunt acceptate MAC-uri cu două puncte, cratime sau 12 caractere hexazecimale, precum și adrese în text, URL sau JSON. Codurile ambigue sunt respinse; linkurile din QR nu sunt deschise. Există și introducere manuală a MAC-ului. Camera este folosită numai în scanner; recunoașterea QR se face local, cu modelul inclus în APK, fără încărcarea imaginilor. Conectarea prin MAC este destinată Android.
 
 Monitorizare baterie și celule, temperaturi, alarme, grafice, istoric local, CSV, comenzi MOS și parametri V12. Comenzile sunt confirmate prin recitire. Compatibilitatea exactă depinde de firmware-ul BMS și trebuie verificată pe bateria reală.
