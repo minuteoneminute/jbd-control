@@ -11,6 +11,10 @@ release-verification.json
 JBD-Control-source-*.zip
 .private/
 dist/
+*.ipa
+*.p12
+*.mobileprovision
+AuthKey_*.p8
 *.pyc
 __pycache__/
 

@@ -1,5 +1,8 @@
 # Ronic Battery Manager
 
+Pregătirea dezvoltării pentru iPhone/iOS este descrisă în [IOS.md](IOS.md).
+Proiectul rămâne Flutter; structura iOS nu reprezintă încă o versiune publicată.
+
 Aplicație Android pentru monitorizarea și controlul BMS-urilor JBD, cu interfață în română.
 
 Numele aplicației și cel de pe telefon este **Ronic Battery Manager**. Sigla RONIC este afișată în antetul tuturor paginilor și al meniurilor de baterii și copii de siguranță. Pictograma Android folosește fișierul [`favicon.png`](favicon.png) furnizat, inclusiv în format adaptiv pentru telefoanele moderne. Sigla din antet provine de pe [ronicenergy.com](https://www.ronicenergy.com/).

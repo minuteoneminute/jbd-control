@@ -16,6 +16,7 @@ import 'config_snapshot.dart';
 import 'alerts.dart';
 import 'service_intervention.dart';
 import 'current_average.dart';
+import 'platform_support.dart';
 
 class SavedBattery {
   final String id;
@@ -677,6 +678,9 @@ class BmsController extends ChangeNotifier {
   }
 
   Future<void> setAlertSettings(AlertSettings value) async {
+    if (value.enabled && !PlatformSupport.androidMonitoring) {
+      throw UnsupportedError('Notificările iOS nu sunt încă implementate.');
+    }
     final id = selected?.id;
     if (id == null) throw StateError('Alege bateria.');
     if (value.enabled && Platform.isAndroid) {
@@ -748,6 +752,10 @@ class BmsController extends ChangeNotifier {
 
   Future<void> preferences(
       {int? pollInterval, bool? reconnect, bool? keepBackground}) async {
+    if (keepBackground == true && !PlatformSupport.androidMonitoring) {
+      throw UnsupportedError(
+          'Monitorizarea în fundal nu este încă disponibilă pe iOS.');
+    }
     if (pollInterval != null) {
       interval = pollInterval;
       await _prefs?.setInt('interval', interval);
@@ -765,6 +773,7 @@ class BmsController extends ChangeNotifier {
   }
 
   Future<bool> _background(bool enable) async {
+    if (!PlatformSupport.androidMonitoring) return !enable;
     if (!Platform.isAndroid) return true;
     try {
       await _platform.invokeMethod(

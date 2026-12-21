@@ -192,7 +192,8 @@ class InterventionsPage extends StatelessWidget {
         'uncertain' => 'Scriere neconfirmată',
         _ => 'Începută; rezultat neconfirmat'
       };
-  Future<void> export(List<ServiceIntervention> records) async {
+  Future<void> export(
+      BuildContext context, List<ServiceIntervention> records) async {
     final dir = await getTemporaryDirectory();
     final file = File(
         '${dir.path}/ronic_service_${DateTime.now().millisecondsSinceEpoch}.json');
@@ -202,7 +203,10 @@ class InterventionsPage extends StatelessWidget {
           'interventions': records.map((r) => r.toJson()).toList()
         }),
         flush: true);
-    await Share.shareXFiles([XFile(file.path)], text: 'Fișe Service RONIC');
+    if (!context.mounted) return;
+    await Share.shareXFiles([XFile(file.path)],
+        sharePositionOrigin: sharePosition(context),
+        text: 'Fișe Service RONIC');
   }
 
   @override
@@ -229,7 +233,7 @@ class InterventionsPage extends StatelessWidget {
                       ? null
                       : () async {
                           try {
-                            await export(records);
+                            await export(context, records);
                           } catch (e) {
                             if (context.mounted) {
                               ScaffoldMessenger.of(context)

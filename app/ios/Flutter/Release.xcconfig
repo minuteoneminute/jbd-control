@@ -1,0 +1,5 @@
+#include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"
+#include "Generated.xcconfig"
+// Keep simulator architectures compatible with the pinned ML Kit dependency.
+// Physical iPhone builds keep arm64.
+EXCLUDED_ARCHS[sdk=iphonesimulator*] = arm64 i386

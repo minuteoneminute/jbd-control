@@ -61,7 +61,7 @@ class _BatteryQrScannerState extends State<BatteryQrScanner>
     } catch (_) {
       if (mounted) {
         setState(() => error =
-            'Camera nu este disponibilă. Permite accesul la cameră din setările Android sau introdu MAC-ul manual.');
+            'Camera nu este disponibilă. Permite accesul la cameră din setările telefonului sau introdu MAC-ul manual.');
       }
     } finally {
       starting = false;

@@ -11,6 +11,7 @@ import 'protocol.dart';
 import 'storage.dart';
 import 'transport.dart';
 import 'current_average.dart';
+import 'platform_support.dart';
 
 typedef MonitorTransportFactory = Future<BmsTransport> Function(String, bool);
 
@@ -335,6 +336,10 @@ class FleetController extends ChangeNotifier {
   }
 
   Future<void> setBackground(bool enabled) async {
+    if (enabled && !PlatformSupport.androidMonitoring) {
+      throw UnsupportedError(
+          'Monitorizarea în fundal nu este încă disponibilă pe iOS.');
+    }
     if (enabled && wanted.isEmpty) {
       throw StateError('Alege bateriile de monitorizat.');
     }

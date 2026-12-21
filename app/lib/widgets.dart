@@ -4,6 +4,18 @@ import 'parameters.dart';
 import 'palette.dart';
 export 'palette.dart';
 
+/// iPad requires a nonempty popover anchor for the native share sheet.
+Rect sharePosition(BuildContext context) {
+  final box = context.findRenderObject();
+  if (box is RenderBox && box.hasSize && !box.size.isEmpty) {
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+  return Rect.fromCenter(
+      center: MediaQuery.sizeOf(context).center(Offset.zero),
+      width: 1,
+      height: 1);
+}
+
 class Notice extends StatelessWidget {
   final IconData icon;
   final String text;
