@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'Scanner QR îmbunătățit: decodor Android actualizat, imagine integrală fără decupare, rezoluție solicitată 1920×1080, mărire cu glisor sau două degete și repornirea camerei. QR-urile fără MAC de pe aceeași etichetă sunt ignorate; două adrese diferite blochează selecția. Mesaje clare pentru căutare, QR fără MAC și erori. Scanează codul Second step, lângă MAC. Conținut QR → Copiază oferă diagnosticul local. Setările, parola Service și istoricul se păstrează.'}
+    'notes': 'Afișare compactă: curentul și puterea sunt alăturate, cu etichete de încărcare verzi și de descărcare roșii. Procentul bateriei și estimările de timp ocupă mai puțin spațiu. Butoanele QR/Bluetooth sunt distanțate. Căutarea Bluetooth pornește în timp ce încadrezi QR-ul și folosește numai o detectare proaspătă a MAC-ului exact. Durata conectării depinde de telefon și BMS. Setările, parola Service și istoricul se păstrează.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'

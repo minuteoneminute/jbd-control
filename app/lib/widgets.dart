@@ -62,30 +62,41 @@ Widget status(String title, bool enabled) => Builder(
                   fontWeight: FontWeight.w600))
         ]));
 Widget metric(
-        String label, String value, String unit, IconData icon, double width) =>
+        String label, String value, String unit, IconData icon, double width,
+        {Color? color, Key? key}) =>
     Builder(
         builder: (context) => SizedBox(
             width: width,
             child: Card(
+                key: key,
                 margin: EdgeInsets.zero,
                 child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(12),
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(icon,
-                              color: context.tones.accentGreen, size: 19),
-                          const SizedBox(height: 15),
+                          Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(icon,
+                                    color: color ?? context.tones.accentGreen,
+                                    size: 17),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                    child: Text(label,
+                                        style: TextStyle(
+                                            color: color ?? context.tones.muted,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600))),
+                              ]),
+                          const SizedBox(height: 8),
                           FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text('$value $unit',
-                                  style: const TextStyle(
-                                      fontSize: 26,
-                                      fontWeight: FontWeight.w600))),
-                          const SizedBox(height: 5),
-                          Text(label,
-                              style: TextStyle(
-                                  color: context.tones.muted, fontSize: 11))
+                                  style: TextStyle(
+                                      color: color,
+                                      fontSize: 24,
+                                      fontWeight: FontWeight.w700))),
                         ])))));
 String dateTime(DateTime t) =>
     '${t.day.toString().padLeft(2, '0')}.${t.month.toString().padLeft(2, '0')} ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';

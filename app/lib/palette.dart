@@ -14,6 +14,7 @@ const accentGreen = Color(0xff8bd34b),
 class RonicPalette {
   final Color accentGreen,
       accentOrange,
+      accentRed,
       muted,
       surface,
       backgroundColor,
@@ -25,6 +26,7 @@ class RonicPalette {
   const RonicPalette(
       {required this.accentGreen,
       required this.accentOrange,
+      required this.accentRed,
       required this.muted,
       required this.surface,
       required this.backgroundColor,
@@ -36,6 +38,7 @@ class RonicPalette {
   static const dark = RonicPalette(
       accentGreen: Color(0xff8bd34b),
       accentOrange: Color(0xffff9a5c),
+      accentRed: Color(0xffff8a80),
       muted: Color(0xffa7afa3),
       surface: Color(0xff1a211a),
       backgroundColor: Color(0xff101610),
@@ -47,6 +50,7 @@ class RonicPalette {
   static const light = RonicPalette(
       accentGreen: Color(0xff286900),
       accentOrange: Color(0xffa4400b),
+      accentRed: Color(0xffb3261e),
       muted: Color(0xff4f5c50),
       surface: Color(0xffffffff),
       backgroundColor: Color(0xfff4f7f1),

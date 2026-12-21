@@ -42,30 +42,7 @@ class _DeviceSheetState extends State<DeviceSheet> {
     super.initState();
     subscription = FlutterBluePlus.onScanResults.listen((r) {
       if (mounted) setState(() => results = r);
-      final target = targetMac;
-      if (!mounted ||
-          target == null ||
-          joining ||
-          matchingQr ||
-          targetScanStarted == null) {
-        return;
-      }
-      final match = r
-          .where((v) =>
-              normalizeBatteryMac(v.device.remoteId.str) == target &&
-              !v.timeStamp.isBefore(targetScanStarted!))
-          .firstOrNull;
-      if (match != null) {
-        final saved = c.batteries
-            .where((b) => normalizeBatteryMac(b.id) == target)
-            .firstOrNull;
-        unawaited(connectQrMatch(
-            target,
-            saved?.name ??
-                (match.advertisementData.advName.isEmpty
-                    ? 'Baterie $target'
-                    : match.advertisementData.advName)));
-      }
+      tryQrMatch();
     }, onError: (Object e) {
       if (mounted) setState(() => error = 'Eroare la scanarea Bluetooth: $e');
     });
@@ -79,11 +56,14 @@ class _DeviceSheetState extends State<DeviceSheet> {
               !v &&
               targetMac != null &&
               targetScanStarted != null &&
-              !joining) {
+              !joining &&
+              !matchingQr) {
             error =
                 'Bateria $targetMac nu a fost găsită. Apropie telefonul, verifică dacă bateria este pornită și închide conexiunea din alte aplicații. Poți reîncerca sau scana alt cod.';
           }
-          if (wasScanning && !v) targetScanStarted = null;
+          if (wasScanning && !v && !joining && !matchingQr) {
+            targetScanStarted = null;
+          }
         });
       }
     });
@@ -97,7 +77,36 @@ class _DeviceSheetState extends State<DeviceSheet> {
     super.dispose();
   }
 
-  Future<void> scan() async {
+  bool tryQrMatch() {
+    final target = targetMac;
+    final started = targetScanStarted;
+    if (!mounted ||
+        target == null ||
+        started == null ||
+        openingQr ||
+        joining ||
+        matchingQr) return false;
+    final now = DateTime.now();
+    final match = results
+        .where((v) =>
+            normalizeBatteryMac(v.device.remoteId.str) == target &&
+            !v.timeStamp.isBefore(started) &&
+            now.difference(v.timeStamp) <= const Duration(seconds: 12))
+        .firstOrNull;
+    if (match == null) return false;
+    final saved = c.batteries
+        .where((b) => normalizeBatteryMac(b.id) == target)
+        .firstOrNull;
+    unawaited(connectQrMatch(
+        target,
+        saved?.name ??
+            (match.advertisementData.advName.isEmpty
+                ? 'Baterie $target'
+                : match.advertisementData.advName)));
+    return true;
+  }
+
+  Future<void> scan({bool preparingQr = false}) async {
     setState(() {
       error = '';
       results = [];
@@ -112,7 +121,8 @@ class _DeviceSheetState extends State<DeviceSheet> {
       }
       await FlutterBluePlus.startScan(
           withRemoteIds: targetMac == null ? const [] : [targetMac!],
-          timeout: const Duration(seconds: 12),
+          timeout: Duration(seconds: preparingQr ? 30 : 12),
+          continuousUpdates: preparingQr,
           androidUsesFineLocation: false);
     } catch (e) {
       if (mounted) {
@@ -163,11 +173,17 @@ class _DeviceSheetState extends State<DeviceSheet> {
 
   Future<void> scanQr() async {
     if (openingQr || locked) return;
-    targetScanStarted = null;
-    setState(() => openingQr = true);
+    final preparingStarted = DateTime.now();
+    setState(() {
+      openingQr = true;
+      targetMac = null;
+      targetScanStarted = null;
+    });
     String? mac;
     try {
-      await FlutterBluePlus.stopScan();
+      // Discover while the user aims the camera. Only a fresh advertisement
+      // whose exact address matches the finished QR can trigger a connection.
+      await scan(preparingQr: true);
       if (!mounted) return;
       mac = await Navigator.push<String>(
           context, MaterialPageRoute(builder: (_) => const BatteryQrScanner()));
@@ -176,16 +192,28 @@ class _DeviceSheetState extends State<DeviceSheet> {
     } finally {
       if (mounted) setState(() => openingQr = false);
     }
-    if (!mounted || mac == null) return;
+    if (!mounted) return;
+    if (mac == null) {
+      try {
+        await FlutterBluePlus.stopScan();
+      } catch (e) {
+        if (mounted) {
+          setState(() => error = 'Nu am putut opri scanarea Bluetooth: $e');
+        }
+      }
+      return;
+    }
     if (c.connected && normalizeBatteryMac(c.selected?.id ?? '') == mac) {
       Navigator.pop(context);
       return;
     }
     setState(() {
       targetMac = mac;
-      targetScanStarted = DateTime.now();
+      targetScanStarted = preparingStarted;
       error = '';
     });
+    if (tryQrMatch() || FlutterBluePlus.isScanningNow) return;
+    setState(() => targetScanStarted = DateTime.now());
     await scan();
   }
 
@@ -260,6 +288,7 @@ class _DeviceSheetState extends State<DeviceSheet> {
                               onPressed: locked || openingQr ? null : scanQr,
                               icon: const Icon(Icons.qr_code_scanner),
                               label: const Text('Scanează QR-ul bateriei')),
+                          const SizedBox(height: 14),
                           if (targetMac != null)
                             Card(
                                 child: ListTile(
@@ -286,7 +315,7 @@ class _DeviceSheetState extends State<DeviceSheet> {
                                               },
                                         icon: const Icon(Icons.close)))),
                           FilledButton.icon(
-                              onPressed: locked
+                              onPressed: locked || openingQr
                                   ? null
                                   : scanning
                                       ? () {

@@ -64,6 +64,7 @@ void main() {
           p.muted,
           p.accentGreen,
           p.accentOrange,
+          p.accentRed,
           p.warning,
           p.error
         ]) {

@@ -1,12 +1,12 @@
-Ronic Battery Manager îmbunătățește citirea QR-urilor mici de pe etichetele bateriilor.
+Ronic Battery Manager are un tablou de bord mai compact și pregătește conectarea Bluetooth în timpul scanării QR.
 
-- Decodorul Android este actualizat, iar camera solicită 1920×1080, cu adaptare la rezoluțiile acceptate de telefon. Recunoașterea rămâne locală, cu modelul inclus în APK.
-- Imaginea camerei este afișată integral și scanată fără decuparea nativă la chenar. Rama verde este un reper pentru poziționare.
-- **Mărire**, gestul cu două degete, resetarea zoomului, lanterna și **Repornește camera** ajută la citirea etichetelor mici.
-- Etichetele cu două QR-uri nu mai sunt respinse dacă un singur MAC valid este recunoscut. Codurile fără MAC sunt ignorate; două adrese diferite cer încadrarea unei singure baterii.
-- Sunt verificate toate reprezentările textului citit, inclusiv textul afișat și octeții UTF-8. Mesajele disting căutarea QR-ului, un QR fără MAC și erorile camerei sau ale decodorului.
-- Instrucțiunile indică QR-ul **„Second step”**, lângă MAC-ul tipărit. La un format nerecunoscut, **Conținut QR → Copiază** păstrează diagnosticul local, cu camera oprită cât timp sunt afișate detaliile.
-- Camera se oprește în fundal și poate fi repornită după revenirea din setările permisiunilor. Introducerea manuală rămâne accesibilă pe ecrane mici, inclusiv cu tastatura deschisă.
+- Curentul și puterea sunt alăturate, cu etichete explicite: **Curent încărcare / Putere încărcare** în verde, **Curent descărcare / Putere descărcare** în roșu. La repaus sunt neutre; valorile neactuale sunt gri.
+- Curentul este afișat cu două zecimale, puterea calculată cu una, ca mărimi pozitive cu direcția precizată în etichetă.
+- Sumarul cu procentul bateriei și capacitatea este mai mic, iar estimările sunt două rânduri compacte. Ambele durate și explicațiile lor rămân disponibile.
+- Textul mărit moderat permite în continuare curent și putere alăturate. La text foarte mare, afișarea se adaptează vertical.
+- Butoanele QR și Bluetooth sunt distanțate și păstrează zone de atingere de minimum 48 dp.
+- Căutarea Bluetooth pornește în timp ce încadrezi QR-ul. Dacă adresa exactă a fost deja detectată recent, aplicația trece la conectare fără încă o scanare. Dacă pregătirea a expirat, se reia căutarea filtrată. Anularea camerei oprește căutarea de pregătire.
+- Conectarea continuă să valideze serviciile și răspunsurile JBD. Câștigul de timp depinde de telefon și BMS și necesită verificare pe echipamentele reale.
 
 Sunt păstrate comenzile Pornește/Oprește, profilul implicit LiFePO₄ pentru bateriile noi, profilurile deja salvate, graficele interactive, estimările de timp, temele, istoricul și copiile configurațiilor. Parola Service existentă se păstrează; parola implicită rămâne **000000**.
 

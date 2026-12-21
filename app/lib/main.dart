@@ -23,6 +23,7 @@ import 'fleet_page.dart';
 import 'remote_monitor.dart';
 import 'remote_page.dart';
 import 'battery_time_panel.dart';
+import 'dashboard_cards.dart';
 import 'appearance.dart';
 import 'cells_view.dart';
 import 'connection_view.dart';
@@ -464,114 +465,29 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     text:
                         'Ultima citire: ${dateTime(s.time)}. Valorile nu sunt în timp real.',
                     color: context.tones.warning),
-              Card(
-                  margin: const EdgeInsets.only(top: 12, bottom: 14),
-                  child: Padding(
-                      padding: const EdgeInsets.all(22),
-                      child: Column(children: [
-                        Row(children: [
-                          Expanded(
-                              child: Text('ENERGIE DISPONIBILĂ',
-                                  style: TextStyle(
-                                      color: context.tones.muted,
-                                      fontSize: 11,
-                                      letterSpacing: 1.6))),
-                          Icon(
-                              s.current > .1
-                                  ? Icons.south_west
-                                  : s.current < -.1
-                                      ? Icons.north_east
-                                      : Icons.pause,
-                              color: s.current < -.1
-                                  ? context.tones.accentOrange
-                                  : context.tones.accentGreen,
-                              size: 17),
-                          const SizedBox(width: 4),
-                          Flexible(
-                              child: Text(
-                                  s.current > .1
-                                      ? 'Încărcare'
-                                      : s.current < -.1
-                                          ? 'Consum'
-                                          : 'Repaus',
-                                  style: const TextStyle(fontSize: 12)))
-                        ]),
-                        const SizedBox(height: 20),
-                        if (MediaQuery.textScalerOf(context).scale(14) > 18)
-                          Column(children: [
-                            Text('${s.soc}%',
-                                style: const TextStyle(
-                                    fontSize: 36, fontWeight: FontWeight.w700)),
-                            Text(
-                                '${s.remaining.toStringAsFixed(1)} / ${s.capacity.toStringAsFixed(1)} Ah',
-                                style: TextStyle(
-                                    color: context.tones.muted, fontSize: 13)),
-                          ])
-                        else
-                          SizedBox(
-                              width: 190,
-                              height: 190,
-                              child: CustomPaint(
-                                  painter: SocPainter(s.soc / 100,
-                                      color: context.tones.accentGreen,
-                                      track: context.tones.outline),
-                                  child: Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Text('${s.soc}%',
-                                            style: const TextStyle(
-                                                fontSize: 52,
-                                                fontWeight: FontWeight.w700,
-                                                letterSpacing: -2)),
-                                        Text(
-                                            '${s.remaining.toStringAsFixed(1)} / ${s.capacity.toStringAsFixed(1)} Ah',
-                                            style: TextStyle(
-                                                color: context.tones.muted,
-                                                fontSize: 13))
-                                      ]))),
-                      ]))),
+              BatteryChargeSummary(sample: s, fresh: c.fresh),
+              BatteryElectricalPanel(sample: s, fresh: c.fresh),
+              const SizedBox(height: 10),
               BatteryTimePanel(
                   sample: s, fresh: c.fresh, average: c.currentAverage),
-              const SizedBox(height: 16),
-              LayoutBuilder(
-                  builder: (context, box) =>
-                      Wrap(spacing: 10, runSpacing: 10, children: [
-                        metric(
-                            'Tensiune',
-                            s.voltage.toStringAsFixed(2),
-                            'V',
-                            Icons.electric_bolt,
-                            (MediaQuery.textScalerOf(context).scale(14) > 18
-                                ? box.maxWidth
-                                : (box.maxWidth - 10) / 2)),
-                        metric(
-                            'Curent',
-                            s.current.toStringAsFixed(2),
-                            'A',
-                            Icons.swap_vert_rounded,
-                            (MediaQuery.textScalerOf(context).scale(14) > 18
-                                ? box.maxWidth
-                                : (box.maxWidth - 10) / 2)),
-                        metric(
-                            'Putere',
-                            s.power.abs().toStringAsFixed(0),
-                            'W',
-                            Icons.speed_rounded,
-                            (MediaQuery.textScalerOf(context).scale(14) > 18
-                                ? box.maxWidth
-                                : (box.maxWidth - 10) / 2)),
-                        metric(
-                            'Temperatură maximă',
-                            s.temperatures.isEmpty
-                                ? '—'
-                                : s.temperatures.reduce(max).toStringAsFixed(1),
-                            '°C',
-                            Icons.thermostat_rounded,
-                            (MediaQuery.textScalerOf(context).scale(14) > 18
-                                ? box.maxWidth
-                                : (box.maxWidth - 10) / 2))
-                      ])),
+              const SizedBox(height: 12),
+              LayoutBuilder(builder: (context, box) {
+                final width = dashboardNeedsSingleColumn(context, box.maxWidth)
+                    ? box.maxWidth
+                    : (box.maxWidth - 10) / 2;
+                return Wrap(spacing: 10, runSpacing: 10, children: [
+                  metric('Tensiune', s.voltage.toStringAsFixed(2), 'V',
+                      Icons.electric_bolt, width),
+                  metric(
+                      'Temperatură maximă',
+                      s.temperatures.isEmpty
+                          ? '—'
+                          : s.temperatures.reduce(max).toStringAsFixed(1),
+                      '°C',
+                      Icons.thermostat_rounded,
+                      width),
+                ]);
+              }),
               const SizedBox(height: 22),
               section('Stare și protecții'),
               Card(
