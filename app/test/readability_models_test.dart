@@ -162,26 +162,30 @@ void main() {
     expect(scale.fraction(-1), 0);
     expect(CellVoltageScale.forChemistry(Chemistry.unknown).high, 5);
   });
-  test(
-      'Connection captions distinguish fresh, old, disconnected and reconnecting',
-      () {
+  test('Connection captions show status without reading ages', () {
     String caption(
             {bool connected = true,
             bool fresh = true,
-            bool reconnecting = false}) =>
+            bool reconnecting = false,
+            bool hasReading = true,
+            bool hasBattery = true,
+            bool connecting = false,
+            bool demo = false}) =>
         connectionCaption(
-            hasBattery: true,
+            hasBattery: hasBattery,
             connected: connected,
-            connecting: false,
+            connecting: connecting,
             reconnecting: reconnecting,
             fresh: fresh,
-            measuredAt: t,
-            now: t.add(const Duration(seconds: 3)));
-    expect(caption(), 'Conectat · actualizat acum 3 secunde');
-    expect(caption(fresh: false), 'Conectat · ultima citire acum 3 secunde');
-    expect(
-        caption(connected: false), 'Deconectat · ultima citire acum 3 secunde');
+            hasReading: hasReading,
+            demo: demo);
+    expect(caption(), 'Conectat');
+    expect(caption(fresh: false), 'Conectat · date neactuale');
+    expect(caption(connected: false), 'Deconectat');
     expect(caption(reconnecting: true), 'Reconectare…');
-    expect(readingAge(t, t.subtract(const Duration(seconds: 2))), 'chiar acum');
+    expect(caption(connecting: true), 'Se conectează…');
+    expect(caption(hasReading: false), 'Conectat · aștept citirea');
+    expect(caption(hasBattery: false), 'Alege bateria');
+    expect(caption(demo: true), 'Demo');
   });
 }

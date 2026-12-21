@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jbd_companion/controller.dart';
+import 'package:jbd_companion/connection_view.dart';
 import 'package:jbd_companion/main.dart';
 import 'package:jbd_companion/protocol.dart';
 import 'battery_time_test.dart' show sample;
@@ -56,6 +57,17 @@ void main() {
           c.busy = age.isOdd;
           await c.preferences();
           await tester.pumpAndSettle();
+          expect(
+              find.descendant(
+                  of: find.byType(ConnectionHeader),
+                  matching: find.text('Conectat')),
+              findsOneWidget);
+          expect(
+              find.descendant(
+                  of: find.byType(ConnectionHeader),
+                  matching:
+                      find.textContaining(RegExp('actualizat|secund|acum'))),
+              findsNothing);
           expect(tester.element(summary), same(element));
           expect(tester.getTopLeft(summary).dy, closeTo(top, .1),
               reason: '$width dp, scale $scale, age $age');

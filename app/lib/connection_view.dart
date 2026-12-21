@@ -2,39 +2,21 @@ import 'package:flutter/material.dart';
 import 'controller.dart';
 import 'widgets.dart';
 
-String readingAge(DateTime time, DateTime now) {
-  final seconds = now.difference(time).inSeconds.clamp(0, 1 << 32);
-  if (seconds == 0) return 'chiar acum';
-  if (seconds < 60) {
-    return 'acum $seconds ${seconds == 1 ? "secundă" : "secunde"}';
-  }
-  if (seconds < 3600) return 'acum ${seconds ~/ 60} min';
-  if (seconds < 86400) return 'acum ${seconds ~/ 3600} h';
-  return dateTime(time);
-}
-
 String connectionCaption(
     {required bool hasBattery,
     required bool connected,
     required bool connecting,
     required bool reconnecting,
     required bool fresh,
-    required DateTime? measuredAt,
-    required DateTime now,
+    required bool hasReading,
     bool demo = false}) {
   if (!hasBattery) return 'Alege bateria';
   if (reconnecting) return 'Reconectare…';
   if (connecting) return 'Se conectează…';
-  final age = measuredAt == null ? null : readingAge(measuredAt, now);
-  if (connected && fresh && age != null) {
-    return '${demo ? "Demo" : "Conectat"} · actualizat $age';
-  }
-  if (connected) {
-    return age == null
-        ? 'Conectat · aștept citirea'
-        : 'Conectat · ultima citire $age';
-  }
-  return age == null ? 'Deconectat' : 'Deconectat · ultima citire $age';
+  if (!connected) return 'Deconectat';
+  if (!hasReading) return 'Conectat · aștept citirea';
+  if (!fresh) return 'Conectat · date neactuale';
+  return demo ? 'Demo' : 'Conectat';
 }
 
 String friendlyBmsError(String detail, {required bool connected}) {
@@ -86,16 +68,13 @@ class ConnectionHeader extends StatelessWidget {
     final c = controller;
     final captionStyle =
         TextStyle(fontSize: 12, height: 1.35, color: context.tones.muted);
-    final captionHeight =
-        (MediaQuery.textScalerOf(context).scale(12) * 1.35 * 2).ceilToDouble();
     final label = connectionCaption(
         hasBattery: c.selected != null,
         connected: c.connected,
         connecting: c.connecting,
         reconnecting: c.reconnecting,
         fresh: c.fresh,
-        measuredAt: c.sample?.time,
-        now: DateTime.now(),
+        hasReading: c.sample != null,
         demo: c.demo);
     return Padding(
         padding: const EdgeInsets.fromLTRB(20, 2, 20, 10),
@@ -133,16 +112,10 @@ class ConnectionHeader extends StatelessWidget {
                                     style: const TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w600)),
-                                // Reading ages have different lengths. Keep
-                                // their space stable across every poll/tab.
-                                SizedBox(
-                                    height: c.selected == null
-                                        ? null
-                                        : captionHeight,
-                                    child: Text(label,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: captionStyle)),
+                                Text(label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: captionStyle),
                               ])),
                           if (c.connecting)
                             const SizedBox(

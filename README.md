@@ -8,7 +8,7 @@ Interfața folosește verdele și portocaliul din favicon pentru butoane, naviga
 
 Pagina bateriei are un sumar compact cu procentul și capacitatea, **Temperatura Baterie lângă procent** și stările MOS **Încărcare / Descărcare** imediat sub bara de nivel. Temperatura folosește cel mai cald senzor raportat de BMS, precizat în explicația indicatorului. MOS-urile apar cu bifă verde și „Permisă” când sunt active, respectiv simbol de oprire roșu și „Oprită” când sunt dezactivate. Acestea arată permisiunea raportată de BMS, independent de curentul care circulă efectiv; sunt indicatori, iar comenzile rămân în Control. Dacă lipsesc senzorii, temperatura este „— °C”. Temperatura și stările neactualizate sunt gri și marcate ca ultime citiri. Cardul mare de temperatură și afișarea separată a MOS-urilor au fost eliminate; tensiunea ocupă un rând mic, iar protecțiile rămân vizibile mai jos.
 
-Antetul rezervă o înălțime stabilă pentru starea conexiunii. Trecerea dintre „chiar acum” și „acum … secunde” nu mai mută conținutul taburilor când textul ocupă două rânduri. Intervalul de citire se păstrează, iar actualizările păstrează poziția de derulare.
+Antetul afișează starea conexiunii pe un singur rând, fără contorul „actualizat acum… secunde” și fără spațiul rezervat celui de-al doilea rând. Actualizările păstrează poziția de derulare, iar intervalul de citire se păstrează.
 
 **Curent încărcare / Putere încărcare** sunt verzi, iar **Curent descărcare / Putere descărcare** sunt roșii. Cele două măsurători sunt alăturate pe telefon, inclusiv cu text moderat mărit; la text foarte mare sau pe ecrane foarte înguste se așază vertical. Valorile sunt afișate ca mărimi pozitive, cu sensul indicat explicit în etichetă. Curentul are două zecimale, iar puterea, calculată din tensiune × curent, una. În banda de repaus de ±0,1 A, etichetele și valorile sunt neutre. Estimările de timp sunt două rânduri compacte, păstrând ambele durate și motivele indisponibilității.
 
@@ -32,7 +32,7 @@ Celulele apar compact, cu minimul, maximul și balansarea etichetate; filtrele *
 
 **LiFePO₄ este profilul implicit** pentru bateriile noi și înregistrările fără un profil salvat. Poți alege și Li-ion/NMC sau Nespecificată din **Config → Chimia bateriei**. Profilurile deja salvate se păstrează la actualizare. Alegerea profilului în aplicație nu scrie parametri în BMS.
 
-Antetul distinge conectarea, reconectarea, citirile recente și deconectarea, cu vârsta ultimei citiri. Mesajele scurte au **Detalii** pentru diagnosticul tehnic. **Reîncearcă** reia numai citirea sau conexiunea, fără repetarea scrierilor.
+Antetul distinge conectarea, reconectarea și deconectarea prin stări scurte, fără vârsta ultimei citiri. Datele neactuale sunt marcate separat, fără contor. Același format este folosit în panoul cu mai multe baterii. Mesajele scurte au **Detalii** pentru diagnosticul tehnic. **Reîncearcă** reia numai citirea sau conexiunea, fără repetarea scrierilor.
 
 Estimările de timp folosesc media ponderată în timp a curentului recent, pe maximum 60 s, independent pentru fiecare baterie. Fereastra se reinițializează la schimbarea sensului, repaus, deconectare sau pauze de citire; prima citire dă o estimare inițială. La citiri din 180 în 180 s se folosește curentul ultimei citiri, fără a declara o medie pe 60 s neobservate. Se afișează durata mediei și curentul folosit.
 

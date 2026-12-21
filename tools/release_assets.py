@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'Citire la 10 s minim și implicit, cu opțiuni de 30, 60 și 180 s în Control → Setări aplicație. Redenumirea bateriei este doar în Config. Alertele de conexiune, graficele și statisticile acceptă intervalele lungi. Diagnosticul MOS separă acceptarea comenzii de confirmarea stării și include ultima cerere și recitirea. Comenzile MOS nu sunt repetate automat. Setările și datele existente se păstrează.'}
+    'notes': 'Antet compact, pe un singur rând, fără textul „actualizat acum… secunde”. Sunt afișate stările Conectat, Se conectează…, Reconectare… și Deconectat; datele neactuale au un mesaj static. Același format este folosit în panoul cu mai multe baterii. Intervalele de citire, alertele, datele și setările existente se păstrează.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'

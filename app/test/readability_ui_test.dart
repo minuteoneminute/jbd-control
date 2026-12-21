@@ -337,7 +337,7 @@ void main() {
     }
   }
   testWidgets(
-      'Light dashboard includes RONIC branding and clear connection age',
+      'Light dashboard includes RONIC branding and compact connection status',
       (tester) async {
     tester.view.physicalSize = const Size(720, 1600);
     tester.view.devicePixelRatio = 2;
@@ -356,7 +356,8 @@ void main() {
         const AssetImage('assets/ronic-logo.png'), key.currentContext!));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.textContaining('Conectat · actualizat'), findsOneWidget);
+    expect(find.text('Conectat'), findsOneWidget);
+    expect(find.textContaining('actualizat acum'), findsNothing);
     await capture(tester, key, 'light_dashboard');
     await tester.pumpWidget(const SizedBox());
     c.dispose();

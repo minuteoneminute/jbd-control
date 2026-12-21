@@ -53,7 +53,7 @@ class FleetPage extends StatelessWidget {
                 SwitchListTile(
                     title: Text(r.battery.name),
                     subtitle: Text(
-                        '${r.battery.id}\n${connectionCaption(hasBattery: true, connected: r.connected, connecting: r.state.contains("conectează"), reconnecting: r.state.contains("reconectează"), fresh: r.fresh, measuredAt: r.sample?.time, now: DateTime.now())}'),
+                        '${r.battery.id}\n${connectionCaption(hasBattery: true, connected: r.connected, connecting: r.state.contains("conectează"), reconnecting: r.state.contains("reconectează"), fresh: r.fresh, hasReading: r.sample != null)}'),
                     value: fleet.wanted.contains(r.battery.id),
                     onChanged: (v) => run(
                         context, () => fleet.setMonitoring(r.battery.id, v))),
