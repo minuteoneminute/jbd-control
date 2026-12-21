@@ -20,6 +20,8 @@ Bara de navigare este **Baterie · Celule · Config · Control**. În **Celule �
 
 În **Control → Comenzi baterie**, eticheta indică acțiunea disponibilă: **Oprește încărcarea / Oprește descărcarea** când funcția este activă, respectiv **Pornește încărcarea / Pornește descărcarea** când este oprită. Starea vine din BMS și este recitită după confirmarea comenzii. Fără o citire recentă, comenzile sunt dezactivate.
 
+La **Oprește descărcarea**, dacă ultima citire recentă arată curent de încărcare peste 0,1 A, apare mesajul: **„Oprirea descărcării nu este permisă în timp ce bateria se încarcă. Pentru a opri descărcarea, oprește mai întâi încărcarea.”** Comanda nu este trimisă și comutatoarele își păstrează starea. Încărcarea se oprește separat, prin comanda și confirmarea utilizatorului. La repaus, în banda de ±0,1 A, sau în descărcare nu apare avertizarea, chiar dacă MOS-ul de încărcare este activ. Condiția se verifică din nou la confirmare, folosind ultima citire disponibilă.
+
 O confirmare pozitivă a comenzii MOS nu dovedește schimbarea stării fizice. Dacă recitirea diferă, mesajul precizează stările efective și curentul; bitul 12 este afișat ca **Blocare MOS prin software**, fără a deduce care MOS este oprit. Raportul include ultima cerere, acceptarea și recitirea, separat de confirmarea stării. Aplicația trimite o singură comandă E1 și nu oprește automat celălalt MOS pentru a obține rezultatul.
 
 Aplicația păstrează identificatorul și cheia de semnare JBD Control, deci actualizarea se instalează peste versiunile existente și păstrează datele și parola Service.

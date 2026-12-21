@@ -577,17 +577,39 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         fresh: c.fresh);
   }
 
+  Future<void> explainDischargeStop() => showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+              title: const Text('Bateria se încarcă'),
+              content: const SingleChildScrollView(
+                  child: Text(DischargeStopBlocked.message)),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Am înțeles'))
+              ]));
+
   Future<void> toggleMos(bool charge, bool discharge) async {
     final s = c.sample;
     if (s == null) return;
+    if (!discharge && c.dischargeStopBlocked) {
+      await explainDischargeStop();
+      return;
+    }
     if (await confirm(
         'Modifică starea MOS',
         'Încărcare: ${s.chargingEnabled ? 'activă' : 'oprită'} → ${charge ? 'permisă' : 'oprită'}\n'
             'Descărcare: ${s.dischargingEnabled ? 'activă' : 'oprită'} → ${discharge ? 'permisă' : 'oprită'}\n\n'
             '${!discharge ? 'Oprirea descărcării poate întrerupe alimentarea echipamentelor conectate.\n\n' : ''}'
             'BMS păstrează controlul protecțiilor. Starea va fi recitită după comandă.')) {
-      await run(() => c.setMos(charge, discharge),
-          success: 'Starea MOS a fost confirmată de BMS.');
+      try {
+        await c.setMos(charge, discharge);
+        message('Starea MOS a fost confirmată de BMS.');
+      } on DischargeStopBlocked {
+        if (mounted) await explainDischargeStop();
+      } catch (e) {
+        message('$e');
+      }
     }
   }
 

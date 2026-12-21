@@ -7,7 +7,7 @@ import 'package:jbd_companion/protocol.dart';
 import 'package:jbd_companion/transport.dart';
 import 'controller_test.dart' show MemoryStore;
 
-// Reproduces the reported 4S/35.61 A readback without device identifiers.
+// Software-lock readback at idle, without device identifiers.
 class SoftwareLockedMos extends DemoTransport {
   bool requested = false;
   final writes = <List<int>>[];
@@ -26,6 +26,8 @@ class SoftwareLockedMos extends DemoTransport {
         for (var i = 0; i < hex.length; i += 2)
           int.parse(hex.substring(i, i + 2), radix: 16)
       ];
+      bytes[2] = 0;
+      bytes[3] = 0;
       if (!requested) bytes[16] = 0;
       return JbdFrame(3, 0, bytes);
     }
@@ -56,14 +58,14 @@ void main() {
       await c.connect('demo', 'Demo', simulated: true);
       await expectLater(c.setMos(true, false), throwsStateError);
       expect(c.sample!.fet, 3);
-      expect(c.sample!.current, closeTo(35.61, .001));
+      expect(c.sample!.current, 0);
       expect(c.sample!.protections, 0x1000);
       expect(c.sample!.alarms, ['Blocare MOS prin software']);
       expect(c.sample!.dischargingEnabled, true);
       expect(c.mosWriteConfirmed, false);
       expect(c.error, contains('acceptată'));
       expect(c.error, contains('starea cerută nu este confirmată'));
-      expect(c.error, contains('35.61 A'));
+      expect(c.error, contains('0.00 A'));
       expect(c.error, contains('nu confirmă singur oprirea unui MOS'));
       expect(transport.writes, [
         [0xdd, 0x5a, 0xe1, 2, 0, 2, 0xff, 0x1b, 0x77]

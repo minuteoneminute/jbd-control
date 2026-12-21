@@ -27,6 +27,15 @@ class SavedBattery {
       {'id': id, 'name': name, 'chemistry': chemistry.index};
 }
 
+class DischargeStopBlocked implements Exception {
+  static const message =
+      'Oprirea descărcării nu este permisă în timp ce bateria se încarcă. '
+      'Pentru a opri descărcarea, oprește mai întâi încărcarea.';
+  const DischargeStopBlocked();
+  @override
+  String toString() => message;
+}
+
 class BmsController extends ChangeNotifier {
   final HistoryStore store;
   BmsController(
@@ -99,6 +108,11 @@ class BmsController extends ChangeNotifier {
           ReadingSchedule.freshness(interval);
   bool get canControl =>
       fresh && !busy && !connecting && sample!.fet & 0x40 == 0;
+  bool get dischargeStopBlocked =>
+      fresh &&
+      sample!.dischargingEnabled &&
+      sample!.current.isFinite &&
+      sample!.current > .1;
   Chemistry get chemistry => selected?.chemistry ?? Chemistry.unknown;
   void _update() {
     if (!_disposed) notifyListeners();
@@ -459,6 +473,8 @@ class BmsController extends ChangeNotifier {
     _update();
     try {
       return await operation(_transport!);
+    } on DischargeStopBlocked {
+      rethrow;
     } catch (e) {
       error = e.toString();
       await _event('Operație nereușită: $e');
@@ -470,6 +486,9 @@ class BmsController extends ChangeNotifier {
   }
 
   Future<void> setMos(bool charge, bool discharge) => action((transport) async {
+        if (!discharge && dischargeStopBlocked) {
+          throw const DischargeStopBlocked();
+        }
         final before = sample!;
         final operation = <String, Object?>{
           'time': DateTime.now().toIso8601String(),
