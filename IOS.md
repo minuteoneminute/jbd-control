@@ -5,6 +5,11 @@ istoric, rapoarte și modul Service. Nu există configurare sau dependențe Expo
 Această etapă pregătește dezvoltarea; nu reprezintă o versiune iPhone publicată
 sau validată cu bateria fizică.
 
+Verificare inițială reușită la 21 decembrie 2026: analiză Dart, 101 teste Flutter,
+8 teste API și 3 teste pentru pachetul serverului. [Compilarea macOS](https://github.com/minuteoneminute/jbd-control/actions/runs/50761277949)
+a produs atât aplicația pentru simulator, cât și build-ul iPhone nesemnat.
+Aceste rezultate nu includ rularea aplicației sau conectarea BLE pe iPhone.
+
 ## Pregătit în proiect
 
 - `app/ios`: proiect Xcode, workspace CocoaPods, Runner Swift și schemele Flutter.
@@ -47,7 +52,8 @@ automat peste o baterie identificată diferit de iOS.
 ## Prima verificare pe Mac
 
 Pentru dezvoltare locală sunt necesare un Mac, Xcode cu SDK/simulator iOS,
-Flutter, Ruby/Bundler, CocoaPods și Python 3. Pentru Bluetooth este necesar un iPhone real,
+Flutter, Ruby cu Bundler **4.1.2** și Python 3. CocoaPods este instalat local prin
+Gemfile. Pentru Bluetooth este necesar un iPhone real,
 cu bateria în apropiere; simulatorul nu validează comunicația BLE.
 
 Toolchain-ul existent este Flutter **3.24.4** / Dart **3.5.4**. Fluxul de verificare
@@ -89,9 +95,9 @@ Testele complete ale aplicației și serverului rămân în fluxul Android exist
 După generarea dependențelor, deschide `app/ios/Runner.xcworkspace` în Xcode,
 nu doar fișierul `.xcodeproj`. Selectează echipa Apple în Signing & Capabilities
 pentru instalarea pe un iPhone. Nu adăuga în Git certificate, chei sau profile;
-extensiile lor sunt excluse. `Podfile.lock` trebuie păstrat după prima rezolvare
-CocoaPods reușită; `Gemfile.lock` se păstrează împreună cu el pentru reproducerea
-mediului Ruby.
+extensiile lor sunt excluse. `Podfile.lock`, `Gemfile.lock` și integrarea Pods din
+proiectul Xcode provin din compilarea macOS reușită și sunt păstrate în Git.
+CI folosește lockfile-urile fără actualizarea automată a dependențelor Ruby.
 
 ## Ce urmează înainte de o versiune pentru utilizatori
 

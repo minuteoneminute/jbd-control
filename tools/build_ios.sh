@@ -14,7 +14,6 @@ esac
 
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 command -v flutter >/dev/null
-command -v pod >/dev/null
 command -v bundle >/dev/null
 export BUNDLE_GEMFILE="$project_root/app/ios/Gemfile"
 export BUNDLE_PATH="$project_root/.tools/ios-bundle"

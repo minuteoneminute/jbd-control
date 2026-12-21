@@ -23,6 +23,7 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
       BUNDLE_GEMFILE: ${{ github.workspace }}/app/ios/Gemfile
       BUNDLE_PATH: ${{ github.workspace }}/.tools/ios-bundle
+      BUNDLE_FROZEN: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
