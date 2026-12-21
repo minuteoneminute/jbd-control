@@ -13,7 +13,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   compile:
-    runs-on: macos-15
+    # mobile_scanner 5.2.3 uses ML Kit 6, which excludes arm64 simulators.
+    # Device builds still target arm64. Review this pin when upgrading the scanner.
+    runs-on: macos-15-intel
     timeout-minutes: 35
     env:
       # Match the existing Flutter toolchain for initial development checks.
@@ -32,9 +34,13 @@ jobs:
         working-directory: app
         run: flutter build ios --release --no-codesign --no-pub
       - name: Preserve resolved CocoaPods versions for review
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ios-dependency-lock
-          path: app/ios/Podfile.lock
-          if-no-files-found: error
+          name: ios-build-configuration
+          path: |
+            app/ios/Podfile.lock
+            app/ios/Runner.xcworkspace/contents.xcworkspacedata
+            app/ios/Pods/Target Support Files/Pods-Runner/*.xcconfig
+          if-no-files-found: warn
           retention-days: 7

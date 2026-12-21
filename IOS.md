@@ -55,6 +55,13 @@ inițial folosește Xcode **16.4**, fără semnare. Acesta verifică pregătirea
 dezvoltare; înainte de TestFlight/App Store trebuie făcută separat actualizarea
 și verificarea Flutter/pluginurilor cu SDK-ul cerut atunci de Apple.
 
+Scannerul fixat la `mobile_scanner 5.2.3` depinde pe iOS de Google ML Kit 6,
+care nu oferă simulator arm64. Verificarea inițială folosește un runner **Mac Intel**
+(`macos-15-intel`), iar build-ul pentru iPhone folosește arm64. Pe un Mac Apple
+Silicon, pentru această combinație de dependențe se pregătește build-ul pentru
+dispozitiv; suportul simulatorului nativ cere actualizarea scannerului/toolchain-ului.
+Aceasta trebuie inclusă în etapa de modernizare înainte de distribuție.
+
 Din rădăcina depozitului:
 
 ```bash
@@ -105,6 +112,7 @@ este necesar pentru distribuirea prin TestFlight/App Store; nu este configurat a
 - [FlutterBluePlus folosit în proiect](https://pub.dev/packages/flutter_blue_plus/versions/1.34.5)
 - [Scannerul folosit în proiect](https://pub.dev/packages/mobile_scanner/versions/5.2.3)
 - [Stocarea securizată folosită în proiect](https://pub.dev/packages/flutter_secure_storage/versions/9.2.2)
+- [Limitări ML Kit pentru simulatoare iOS](https://developers.google.com/ml-kit/known-issues)
 
 Resursele de marcă se regenerează cu `python tools/prepare_ios_assets.py`
 (necesită Pillow). Nu afectează resursele Android.

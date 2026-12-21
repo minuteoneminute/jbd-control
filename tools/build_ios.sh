@@ -24,7 +24,7 @@ flutter pub get --enforce-lockfile
 flutter analyze
 flutter test test/platform_support_test.dart
 if [[ "$build_target" == '--simulator' ]]; then
-  flutter build ios --simulator --debug --no-pub
+  flutter build ios --simulator --debug --no-pub --verbose
 else
   flutter build ios --release --no-codesign --no-pub
   echo 'Build-ul este nesemnat. Pentru instalarea pe iPhone trebuie configurată semnarea în Xcode.'
