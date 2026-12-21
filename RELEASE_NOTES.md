@@ -1,9 +1,12 @@
-Ronic Battery Manager îmbunătățește interpretarea și diagnosticarea codurilor QR pentru baterii.
+Ronic Battery Manager îmbunătățește citirea QR-urilor mici de pe etichetele bateriilor.
 
-- Acceptă MAC-uri cu spații, caractere invizibile de prezentare, terminatori de șir și valori de tip JSON string. Adresele ambigue și codurile fără MAC continuă să fie respinse.
-- Rama verde delimitează zona efectivă de scanare; camera solicită o rezoluție mai mare pentru etichetele mici.
-- La un cod nerecunoscut apare **Conținut QR → Copiază**, pentru examinarea locală a textului și octeților citiți. Nu se trimit automat date și nu se deschid linkuri din QR.
-- Introducerea manuală și detaliile pot fi derulate pe ecrane mici, inclusiv cu tastatura deschisă.
+- Decodorul Android este actualizat, iar camera solicită 1920×1080, cu adaptare la rezoluțiile acceptate de telefon. Recunoașterea rămâne locală, cu modelul inclus în APK.
+- Imaginea camerei este afișată integral și scanată fără decuparea nativă la chenar. Rama verde este un reper pentru poziționare.
+- **Mărire**, gestul cu două degete, resetarea zoomului, lanterna și **Repornește camera** ajută la citirea etichetelor mici.
+- Etichetele cu două QR-uri nu mai sunt respinse dacă un singur MAC valid este recunoscut. Codurile fără MAC sunt ignorate; două adrese diferite cer încadrarea unei singure baterii.
+- Sunt verificate toate reprezentările textului citit, inclusiv textul afișat și octeții UTF-8. Mesajele disting căutarea QR-ului, un QR fără MAC și erorile camerei sau ale decodorului.
+- Instrucțiunile indică QR-ul **„Second step”**, lângă MAC-ul tipărit. La un format nerecunoscut, **Conținut QR → Copiază** păstrează diagnosticul local, cu camera oprită cât timp sunt afișate detaliile.
+- Camera se oprește în fundal și poate fi repornită după revenirea din setările permisiunilor. Introducerea manuală rămâne accesibilă pe ecrane mici, inclusiv cu tastatura deschisă.
 
 Sunt păstrate comenzile Pornește/Oprește, profilul implicit LiFePO₄ pentru bateriile noi, profilurile deja salvate, graficele interactive, estimările de timp, temele, istoricul și copiile configurațiilor. Parola Service existentă se păstrează; parola implicită rămâne **000000**.
 

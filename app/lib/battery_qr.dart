@@ -24,8 +24,9 @@ String? normalizeBatteryMac(String value) {
   return [for (var i = 0; i < 12; i += 2) hex.substring(i, i + 2)].join(':');
 }
 
-/// Extracts an address, never opens a URL or executes QR content.
-String batteryMacFromQr(String input) {
+/// Extracts exact candidates without opening a URL or executing QR content.
+/// An unrelated QR returns no candidates; multiple addresses remain ambiguous.
+Set<String> batteryMacCandidatesFromQr(String input) {
   if (input.length > 4096) {
     throw const FormatException('Codul QR este prea lung.');
   }
@@ -92,6 +93,11 @@ String batteryMacFromQr(String input) {
   for (final m in keyed.allMatches(text)) {
     add(m.group(1)!);
   }
+  return Set.unmodifiable(found);
+}
+
+String batteryMacFromQr(String input) {
+  final found = batteryMacCandidatesFromQr(input);
   if (found.length > 1) {
     throw const FormatException(
         'Codul conține mai multe adrese MAC. Scanează eticheta unei singure baterii.');

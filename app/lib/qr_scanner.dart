@@ -18,16 +18,82 @@ class _BatteryQrScannerState extends State<BatteryQrScanner>
     with WidgetsBindingObserver {
   final camera = MobileScannerController(
       autoStart: false,
-      cameraResolution: const Size(1280, 720),
+      cameraResolution: const Size(1920, 1080),
       formats: const [BarcodeFormat.qrCode]);
   final manual = TextEditingController();
-  bool completed = false, starting = false;
+  Future<void> cameraWork = Future.value();
+  bool completed = false, active = true, inspecting = false;
+  bool changingZoom = false;
+  double zoom = 0, pinchStartZoom = 0;
   String error = '';
+  String cameraError = '';
   String lastQr = '';
 
-  void showQrContent() {
+  // Serialize native camera operations, including permission-dialog lifecycle
+  // events. A pending start must not leave the camera running in the background.
+  Future<void> syncCamera({bool restart = false}) {
+    return cameraWork = cameraWork.then((_) async {
+      try {
+        if (!mounted || !active || completed || inspecting) {
+          await camera.stop();
+          return;
+        }
+        if (restart || camera.value.error != null) await camera.stop();
+        await camera.start();
+        if (!mounted || !active || completed || inspecting) {
+          await camera.stop();
+          return;
+        }
+        if (camera.value.isRunning && zoom != 0) {
+          await camera.setZoomScale(zoom);
+        }
+        if (camera.value.isRunning && cameraError.isNotEmpty) {
+          setState(() => cameraError = '');
+        }
+      } catch (_) {
+        if (mounted && active && !completed && !inspecting) {
+          setState(() => cameraError =
+              'Camera nu este disponibilă. Permite accesul la cameră din setările Android și apasă „Repornește camera” sau introdu MAC-ul manual.');
+        }
+      }
+    });
+  }
+
+  Future<void> restartCamera() async {
+    setState(() {
+      error = '';
+      cameraError = '';
+    });
+    await syncCamera(restart: true);
+  }
+
+  Future<void> setZoom(double value) async {
+    if (!mounted || completed || inspecting || !camera.value.isRunning) return;
+    setState(() => zoom = value.clamp(0, 1));
+    if (changingZoom) return;
+    changingZoom = true;
+    try {
+      double applied;
+      do {
+        applied = zoom;
+        await camera.setZoomScale(applied);
+      } while (mounted && active && !completed && applied != zoom);
+    } catch (_) {
+      if (mounted && active && !completed && !inspecting) {
+        setState(() => error =
+            'Mărirea nu este disponibilă acum. Apropie telefonul de etichetă sau repornește camera.');
+      }
+    } finally {
+      changingZoom = false;
+    }
+  }
+
+  Future<void> showQrContent() async {
     final content = lastQr;
-    showDialog<void>(
+    setState(() => inspecting = true);
+    await syncCamera();
+    if (!mounted) return;
+    await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
                 title: const Text('Conținutul QR-ului'),
@@ -44,66 +110,164 @@ class _BatteryQrScannerState extends State<BatteryQrScanner>
                       onPressed: () => Navigator.pop(context),
                       child: const Text('Închide')),
                 ]));
+    if (!mounted) return;
+    setState(() => inspecting = false);
+    unawaited(syncCamera());
   }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => start());
-  }
-
-  Future<void> start() async {
-    if (!mounted || completed || starting) return;
-    starting = true;
-    try {
-      await camera.start();
-    } catch (_) {
-      if (mounted) {
-        setState(() => error =
-            'Camera nu este disponibilă. Permite accesul la cameră din setările Android sau introdu MAC-ul manual.');
-      }
-    } finally {
-      starting = false;
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => syncCamera());
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (!camera.value.isInitialized ||
-        camera.value.error != null ||
-        completed) {
-      return;
-    }
-    if (state == AppLifecycleState.resumed) {
-      unawaited(start());
-    } else if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.paused) {
-      unawaited(camera.stop());
-    }
+    active = state == AppLifecycleState.resumed;
+    unawaited(syncCamera());
+  }
+
+  Future<void> finish(String mac) async {
+    if (completed) return;
+    completed = true;
+    await syncCamera();
+    if (mounted) Navigator.pop(context, mac);
   }
 
   Future<void> accept(String value) async {
-    if (completed) return;
+    if (completed || inspecting) return;
     try {
-      final mac = batteryMacFromQr(value);
-      completed = true;
-      try {
-        await camera.stop();
-      } catch (_) {/* Manual entry also works without a camera. */}
-      if (mounted) Navigator.pop(context, mac);
+      await finish(batteryMacFromQr(value));
     } on FormatException catch (e) {
       if (mounted) setState(() => error = e.message);
     }
   }
 
+  void detect(BarcodeCapture capture) {
+    if (!mounted ||
+        !active ||
+        completed ||
+        inspecting ||
+        capture.barcodes.isEmpty) return;
+    lastQr = const JsonEncoder.withIndent('  ').convert([
+      for (final b in capture.barcodes.take(8))
+        {
+          'format': b.format.name,
+          'text': b.rawValue?.substring(0, min(4096, b.rawValue!.length)),
+          'display':
+              b.displayValue?.substring(0, min(4096, b.displayValue!.length)),
+          'byteCount': b.rawBytes?.length,
+          'bytesHex': b.rawBytes
+              ?.take(256)
+              .map((v) => v.toRadixString(16).padLeft(2, '0'))
+              .join(),
+        }
+    ]);
+    final addresses = <String>{};
+    for (final barcode in capture.barcodes) {
+      // Some scanners return a wrapper in rawValue and the address in display
+      // or UTF-8 bytes. Check every representation without guessing any bytes.
+      final values = <String>{
+        if (barcode.rawValue != null) barcode.rawValue!,
+        if (barcode.displayValue != null) barcode.displayValue!,
+        if (barcode.rawBytes != null)
+          utf8.decode(barcode.rawBytes!, allowMalformed: true),
+      };
+      for (final value in values) {
+        try {
+          addresses.addAll(batteryMacCandidatesFromQr(value));
+        } on FormatException {
+          /* An oversized unrelated QR is not an address. */
+        }
+      }
+    }
+    if (addresses.length == 1) {
+      unawaited(finish(addresses.single));
+    } else {
+      setState(() => error = addresses.isEmpty
+          ? 'QR citit, fără un MAC recunoscut. Alege codul „Second step”, lângă adresa MAC, sau introdu adresa manual.'
+          : 'Sunt mai multe adrese MAC în imagine. Apropie camera de QR-ul unei singure baterii.');
+    }
+  }
+
   @override
   void dispose() {
+    active = false;
     WidgetsBinding.instance.removeObserver(this);
-    unawaited(camera.dispose());
+    unawaited(cameraWork.then((_) => camera.dispose()));
     manual.dispose();
     super.dispose();
   }
+
+  Widget scanStatus() => ValueListenableBuilder(
+      valueListenable: camera,
+      builder: (context, state, _) {
+        final message = cameraError.isNotEmpty
+            ? cameraError
+            : state.error != null
+                ? 'Camera nu este disponibilă. Verifică permisiunea și apasă „Repornește camera”.'
+                : error;
+        return Text(
+            message.isNotEmpty
+                ? message
+                : state.isRunning
+                    ? 'Caut QR-ul bateriei…'
+                    : active && !inspecting
+                        ? 'Pornesc camera…'
+                        : 'Citirea QR este pusă pe pauză.',
+            key: const ValueKey('qr-scan-status'),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                color: message.isNotEmpty
+                    ? context.tones.warning
+                    : context.tones.muted));
+      });
+
+  Widget preview(BoxConstraints box) => ValueListenableBuilder(
+      valueListenable: camera,
+      builder: (context, state, _) {
+        // Show the entire camera image and decode it without a native crop.
+        // On rotated labels a crop can discard an otherwise readable QR.
+        final imageSize = state.size.isEmpty ? const Size(9, 16) : state.size;
+        final visible =
+            applyBoxFit(BoxFit.contain, imageSize, box.biggest).destination;
+        final side =
+            max(0.0, min(240.0, min(visible.width, visible.height) - 32));
+        return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onScaleStart: (_) => pinchStartZoom = zoom,
+            onScaleUpdate: (details) {
+              if (details.pointerCount >= 2) {
+                unawaited(setZoom(pinchStartZoom + (details.scale - 1) * .25));
+              }
+            },
+            child: Stack(alignment: Alignment.center, children: [
+              MobileScanner(
+                  controller: camera,
+                  fit: BoxFit.contain,
+                  onDetect: detect,
+                  onDetectError: (_, __) {
+                    if (mounted && active && !completed && !inspecting) {
+                      setState(() => cameraError =
+                          'Nu pot analiza imaginea camerei. Apasă „Repornește camera” sau introdu MAC-ul manual.');
+                    }
+                  },
+                  errorBuilder: (_, __, ___) => const Center(
+                      child: Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Text(
+                              'Camera nu este disponibilă. Apasă „Repornește camera” sau introdu MAC-ul manual.',
+                              textAlign: TextAlign.center)))),
+              IgnorePointer(
+                  child: Container(
+                      width: side,
+                      height: side,
+                      decoration: BoxDecoration(
+                          border: Border.all(color: ronicGreen, width: 3),
+                          borderRadius: BorderRadius.circular(20)))),
+            ]));
+      });
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -112,13 +276,26 @@ class _BatteryQrScannerState extends State<BatteryQrScanner>
             title: 'Scanează QR-ul bateriei',
             actions: [
               IconButton(
-                  tooltip: 'Lanternă',
-                  onPressed: () async {
-                    try {
-                      await camera.toggleTorch();
-                    } catch (_) {/* No torch available. */}
-                  },
-                  icon: const Icon(Icons.flashlight_on_outlined)),
+                  tooltip: 'Repornește camera',
+                  onPressed: restartCamera,
+                  icon: const Icon(Icons.refresh)),
+              ValueListenableBuilder(
+                  valueListenable: camera,
+                  builder: (context, state, _) => IconButton(
+                      tooltip: state.torchState == TorchState.on
+                          ? 'Oprește lanterna'
+                          : 'Pornește lanterna',
+                      onPressed: !state.isRunning ||
+                              state.torchState == TorchState.unavailable
+                          ? null
+                          : () async {
+                              try {
+                                await camera.toggleTorch();
+                              } catch (_) {/* No torch available. */}
+                            },
+                      icon: Icon(state.torchState == TorchState.on
+                          ? Icons.flashlight_off_outlined
+                          : Icons.flashlight_on_outlined))),
             ]),
         body: SafeArea(
             child: LayoutBuilder(
@@ -130,129 +307,49 @@ class _BatteryQrScannerState extends State<BatteryQrScanner>
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               SizedBox(
-                                  height: max(160, bodyBox.maxHeight - 180),
-                                  child: LayoutBuilder(builder: (context, box) {
-                                    final side = max(
-                                        0.0,
-                                        min(
-                                            240.0,
-                                            min(box.maxWidth, box.maxHeight) -
-                                                32));
-                                    final scanWindow = Rect.fromCenter(
-                                        center: Offset(box.maxWidth / 2,
-                                            box.maxHeight / 2),
-                                        width: side,
-                                        height: side);
-                                    return Stack(
-                                        alignment: Alignment.center,
-                                        children: [
-                                          MobileScanner(
-                                              controller: camera,
-                                              scanWindow: scanWindow,
-                                              onDetect: (capture) {
-                                                if (!mounted || completed) {
-                                                  return;
-                                                }
-                                                lastQr = const JsonEncoder
-                                                        .withIndent('  ')
-                                                    .convert([
-                                                  for (final b in capture
-                                                      .barcodes
-                                                      .take(8))
-                                                    {
-                                                      'format': b.format.name,
-                                                      'text': b.rawValue
-                                                          ?.substring(
-                                                              0,
-                                                              min(
-                                                                  4096,
-                                                                  b.rawValue!
-                                                                      .length)),
-                                                      'display': b.displayValue
-                                                          ?.substring(
-                                                              0,
-                                                              min(
-                                                                  4096,
-                                                                  b.displayValue!
-                                                                      .length)),
-                                                      'byteCount':
-                                                          b.rawBytes?.length,
-                                                      'bytesHex': b.rawBytes
-                                                          ?.take(256)
-                                                          .map((v) => v
-                                                              .toRadixString(16)
-                                                              .padLeft(2, '0'))
-                                                          .join(),
-                                                    }
-                                                ]);
-                                                final values = capture.barcodes
-                                                    .map((b) => b.rawValue
-                                                                ?.isNotEmpty ==
-                                                            true
-                                                        ? b.rawValue
-                                                        : b.displayValue
-                                                                    ?.isNotEmpty ==
-                                                                true
-                                                            ? b.displayValue
-                                                            : b.rawBytes == null
-                                                                ? null
-                                                                : utf8.decode(
-                                                                    b.rawBytes!,
-                                                                    allowMalformed:
-                                                                        true))
-                                                    .whereType<String>()
-                                                    .toSet();
-                                                if (values.length > 1) {
-                                                  setState(() => error =
-                                                      'Sunt mai multe coduri în cadru. Îndreaptă camera spre o singură etichetă.');
-                                                } else if (values.isNotEmpty) {
-                                                  unawaited(
-                                                      accept(values.single));
-                                                } else if (capture
-                                                    .barcodes.isNotEmpty) {
-                                                  setState(() => error =
-                                                      'QR-ul a fost citit, dar nu conține un text MAC recunoscut. Vezi conținutul sau introdu MAC-ul manual.');
-                                                }
-                                              },
-                                              errorBuilder: (_, __, ___) =>
-                                                  const Center(
-                                                      child: Padding(
-                                                          padding:
-                                                              EdgeInsets.all(
-                                                                  24),
-                                                          child: Text(
-                                                              'Camera nu este disponibilă. Poți introduce MAC-ul manual.',
-                                                              textAlign: TextAlign
-                                                                  .center)))),
-                                          IgnorePointer(
-                                              child: Container(
-                                                  width: side,
-                                                  height: side,
-                                                  decoration: BoxDecoration(
-                                                      border: Border.all(
-                                                          color: ronicGreen,
-                                                          width: 3),
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              20)))),
-                                        ]);
-                                  })),
+                                  height: max(200, bodyBox.maxHeight - 250),
+                                  child: LayoutBuilder(
+                                      builder: (context, box) => preview(box))),
                               Padding(
                                   padding: const EdgeInsets.all(16),
                                   child: Column(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         const Text(
-                                            'Încadrează un singur QR. Aplicația caută și conectează numai MAC-ul de pe etichetă.',
+                                            'Apropie QR-ul „Second step”, lângă MAC, până este mare și clar. Se citește toată imaginea; codurile fără MAC sunt ignorate.',
                                             textAlign: TextAlign.center),
-                                        if (error.isNotEmpty)
-                                          Padding(
-                                              padding:
-                                                  const EdgeInsets.only(top: 8),
-                                              child: Text(error,
-                                                  style: TextStyle(
-                                                      color: context
-                                                          .tones.warning))),
+                                        ValueListenableBuilder(
+                                            valueListenable: camera,
+                                            builder: (context, state, _) =>
+                                                Row(children: [
+                                                  const Text('Mărire'),
+                                                  Expanded(
+                                                      child: Slider(
+                                                          value: zoom,
+                                                          label: 'Mărire',
+                                                          semanticFormatterCallback:
+                                                              (v) =>
+                                                                  'Mărire ${(v * 100).round()}%',
+                                                          onChanged: state
+                                                                      .isRunning &&
+                                                                  !inspecting
+                                                              ? (v) =>
+                                                                  unawaited(
+                                                                      setZoom(
+                                                                          v))
+                                                              : null)),
+                                                  IconButton(
+                                                      tooltip:
+                                                          'Resetează mărirea',
+                                                      onPressed:
+                                                          state.isRunning &&
+                                                                  !inspecting
+                                                              ? () => setZoom(0)
+                                                              : null,
+                                                      icon: const Icon(
+                                                          Icons.zoom_out)),
+                                                ])),
+                                        scanStatus(),
                                         if (error.isNotEmpty &&
                                             lastQr.isNotEmpty)
                                           TextButton.icon(
@@ -260,7 +357,7 @@ class _BatteryQrScannerState extends State<BatteryQrScanner>
                                               icon: const Icon(
                                                   Icons.info_outline),
                                               label: const Text('Conținut QR')),
-                                        const SizedBox(height: 12),
+                                        const SizedBox(height: 8),
                                         TextField(
                                             controller: manual,
                                             autocorrect: false,
