@@ -47,13 +47,16 @@ automat peste o baterie identificată diferit de iOS.
 ## Prima verificare pe Mac
 
 Pentru dezvoltare locală sunt necesare un Mac, Xcode cu SDK/simulator iOS,
-Flutter, CocoaPods și Python 3. Pentru Bluetooth este necesar un iPhone real,
+Flutter, Ruby/Bundler, CocoaPods și Python 3. Pentru Bluetooth este necesar un iPhone real,
 cu bateria în apropiere; simulatorul nu validează comunicația BLE.
 
 Toolchain-ul existent este Flutter **3.24.4** / Dart **3.5.4**. Fluxul de verificare
 inițial folosește Xcode **16.4**, fără semnare. Acesta verifică pregătirea pentru
 dezvoltare; înainte de TestFlight/App Store trebuie făcută separat actualizarea
 și verificarea Flutter/pluginurilor cu SDK-ul cerut atunci de Apple.
+`app/ios/Gemfile` fixează CocoaPods **1.16.2** și Xcodeproj **1.27.0**;
+scriptul instalează aceste unelte prin Bundler în `.tools/ios-bundle` și le
+folosește numai pentru acest proiect, inclusiv în procesele pornite de Flutter.
 
 Scannerul fixat la `mobile_scanner 5.2.3` depinde pe iOS de Google ML Kit 6,
 care nu oferă simulator arm64. Verificarea inițială folosește un runner **Mac Intel**
@@ -84,7 +87,8 @@ După generarea dependențelor, deschide `app/ios/Runner.xcworkspace` în Xcode,
 nu doar fișierul `.xcodeproj`. Selectează echipa Apple în Signing & Capabilities
 pentru instalarea pe un iPhone. Nu adăuga în Git certificate, chei sau profile;
 extensiile lor sunt excluse. `Podfile.lock` trebuie păstrat după prima rezolvare
-CocoaPods reușită; nu este inventat pe Windows.
+CocoaPods reușită; `Gemfile.lock` se păstrează împreună cu el pentru reproducerea
+mediului Ruby.
 
 ## Ce urmează înainte de o versiune pentru utilizatori
 

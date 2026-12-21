@@ -15,17 +15,21 @@ esac
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 command -v flutter >/dev/null
 command -v pod >/dev/null
+command -v bundle >/dev/null
+export BUNDLE_GEMFILE="$project_root/app/ios/Gemfile"
+export BUNDLE_PATH="$project_root/.tools/ios-bundle"
+bundle check || bundle install
 xcodebuild -version
 flutter --version
-pod --version
+bundle exec pod --version
 python3 "$project_root/tools/check_ios_project.py"
 cd "$project_root/app"
 flutter pub get --enforce-lockfile
 flutter analyze
 flutter test test/platform_support_test.dart
 if [[ "$build_target" == '--simulator' ]]; then
-  flutter build ios --simulator --debug --no-pub --verbose
+  bundle exec flutter build ios --simulator --debug --no-pub --verbose
 else
-  flutter build ios --release --no-codesign --no-pub
+  bundle exec flutter build ios --release --no-codesign --no-pub
   echo 'Build-ul este nesemnat. Pentru instalarea pe iPhone trebuie configurată semnarea în Xcode.'
 fi
