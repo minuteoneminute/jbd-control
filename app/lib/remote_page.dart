@@ -68,7 +68,7 @@ class RemotePage extends StatelessWidget {
                       if (b.sample != null) ...[
                         Text(
                             '${b.sample!.soc}% · ${b.sample!.voltage.toStringAsFixed(2)} V · ${b.sample!.current.toStringAsFixed(2)} A',
-                            style: const TextStyle(fontSize: 20)),
+                            style: const TextStyle(fontSize: 17)),
                         Text('Măsurat: ${dateTime(b.sample!.time.toLocal())}'),
                         const SizedBox(height: 12),
                         BatteryTimePanel(

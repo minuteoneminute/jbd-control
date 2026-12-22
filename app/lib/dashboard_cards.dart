@@ -61,7 +61,7 @@ class BatteryChargeSummary extends StatelessWidget {
                     children: [
                       Text('${sample.soc}%',
                           style: const TextStyle(
-                              fontSize: 32,
+                              fontSize: 24,
                               height: 1.1,
                               fontWeight: FontWeight.w700)),
                       Text(
@@ -107,7 +107,7 @@ class BatteryChargeSummary extends StatelessWidget {
                                                     fontWeight:
                                                         FontWeight.w600))),
                                       ]),
-                                  Text('Temperatura Baterie',
+                                  Text('Temperatură',
                                       style: TextStyle(
                                           color: context.tones.muted,
                                           fontSize: 11,

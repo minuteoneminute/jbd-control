@@ -1,3 +1,7 @@
+## UI/UX compact și unitar — 1.3.0
+
+Panoul folosește un grafic mai scund și rezumate scurte în locul repetării tuturor măsurătorilor. Energia sesiunii, autonomia și măsurătorile secundare se extind la cerere. Ambele tipuri de dispozitive se deschid în aceeași structură și păstrează navigarea principală. Preferințele sunt împărțite în pagini scurte. Tipografia și cardurile sunt comune inclusiv pentru istoric, monitorizare, rapoarte, configurare și Service. Criteriile de compactare, accesibilitate și dovezile sunt documentate în [UI_UX.md](UI_UX.md).
+
 ## Bateria întâi, solarul opțional — 1.2.1
 
 Ecranul de pornire deschide direct selectorul Bluetooth al bateriei. O baterie cu date are propriul `BatteryFlowDiagram`, fără panouri sau controlere fictive. Pagina este utilizabilă fără completarea vreunui pas solar; butonul „Adaugă MPPT” rămâne opțional. Meniul Dispozitive permite în continuare controlere independente. O simplă conexiune Bluetooth nu dovedește legătura fizică: desenul comun păstrează regulile existente de asociere, alegere a portului și validare a citirilor.

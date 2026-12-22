@@ -52,8 +52,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Roof'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Setări'));
-    await tester.tap(find.text('Setări'));
+    await tester.ensureVisible(find.ancestor(
+        of: find.text('Setări'),
+        matching: find.byWidgetPredicate((widget) => widget is TextButton)));
+    await tester.tap(find.ancestor(
+        of: find.text('Setări'),
+        matching: find.byWidgetPredicate((widget) => widget is TextButton)));
     await tester.pumpAndSettle();
     expect(find.byType(MpptSettingsPage), findsOneWidget);
     expect(link.settingsReads, 0);

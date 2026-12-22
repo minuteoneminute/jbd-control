@@ -18,7 +18,7 @@ class UpdateCard extends StatelessWidget {
                     children: [
                       Text('$appName ${updater.installedName}',
                           style: const TextStyle(
-                              fontSize: 17, fontWeight: FontWeight.w600)),
+                              fontSize: 14, fontWeight: FontWeight.w600)),
                       SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           title: const Text('Verifică automat actualizările'),

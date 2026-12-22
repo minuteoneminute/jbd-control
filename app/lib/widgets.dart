@@ -4,6 +4,28 @@ import 'parameters.dart';
 import 'palette.dart';
 export 'palette.dart';
 
+/// Keep secondary information accessible without making the live view a report.
+class InformationGroup extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final List<Widget> children;
+  const InformationGroup(
+      {super.key, required this.title, this.subtitle, required this.children});
+
+  @override
+  Widget build(BuildContext context) => Card(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      child: ExpansionTile(
+          key: PageStorageKey('information-group-$title'),
+          title: Text(title,
+              style:
+                  const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          subtitle: subtitle == null
+              ? null
+              : Text(subtitle!, style: const TextStyle(fontSize: 11)),
+          children: children));
+}
+
 class Notice extends StatelessWidget {
   final IconData icon;
   final String text;
@@ -29,7 +51,7 @@ Widget section(String title, {String? trailing}) => Builder(
           Expanded(
               child: Text(title,
                   style: const TextStyle(
-                      fontSize: 19, fontWeight: FontWeight.w600))),
+                      fontSize: 15, fontWeight: FontWeight.w600))),
           if (trailing != null)
             Text(trailing,
                 style:
@@ -95,7 +117,7 @@ Widget metric(
                               child: Text('$value $unit',
                                   style: TextStyle(
                                       color: color,
-                                      fontSize: 24,
+                                      fontSize: 20,
                                       fontWeight: FontWeight.w700))),
                         ])))));
 String dateTime(DateTime t) =>

@@ -63,7 +63,7 @@ class _CellsOverviewState extends State<CellsOverview> {
         ].join(', ');
     return ListView(
         key: const PageStorageKey('cell-overview'),
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
           section('${s.cellCount} celule'),
           const SizedBox(height: 8),
@@ -127,15 +127,19 @@ class _CellsOverviewState extends State<CellsOverview> {
                         scale: scale)),
             ]);
           }),
-          const SizedBox(height: 20),
-          section('Senzori de temperatură'),
           const SizedBox(height: 8),
-          if (s.temperatures.isEmpty)
-            Text('BMS nu a raportat senzori.',
-                style: TextStyle(color: context.tones.muted)),
-          for (var i = 0; i < s.temperatures.length; i++)
-            detail('Senzor ${i + 1}',
-                '${s.temperatures[i].toStringAsFixed(1)} °C'),
+          InformationGroup(
+              title: 'Senzori de temperatură',
+              subtitle:
+                  '${s.temperatures.length} ${s.temperatures.length == 1 ? 'senzor' : 'senzori'}',
+              children: [
+                if (s.temperatures.isEmpty)
+                  Text('BMS nu a raportat senzori.',
+                      style: TextStyle(color: context.tones.muted)),
+                for (var i = 0; i < s.temperatures.length; i++)
+                  detail('Senzor ${i + 1}',
+                      '${s.temperatures[i].toStringAsFixed(1)} °C'),
+              ]),
         ]);
   }
 }

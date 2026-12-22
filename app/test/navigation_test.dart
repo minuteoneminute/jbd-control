@@ -108,7 +108,7 @@ void main() {
       'Comenzi baterie': 'Încărcare',
       'Monitorizare': 'Panou cu mai multe baterii',
       'Rapoarte și date': 'Raport PDF RONIC',
-      'Setări aplicație': 'Verifică acum',
+      'Setări aplicație': 'Actualizări',
     }.entries) {
       await tester.scrollUntilVisible(find.text(section.key), 150,
           scrollable: find.byType(Scrollable).last);

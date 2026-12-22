@@ -84,7 +84,7 @@ class FleetPage extends StatelessWidget {
                                   children: [
                                     Text(
                                         '${r.sample!.soc}% · ${r.sample!.voltage.toStringAsFixed(2)} V · ${r.sample!.current.toStringAsFixed(2)} A',
-                                        style: const TextStyle(fontSize: 20)),
+                                        style: const TextStyle(fontSize: 17)),
                                     Text(
                                         '${r.sample!.power.toStringAsFixed(1)} W · ${r.sample!.cellCount} celule'),
                                     Text(

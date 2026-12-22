@@ -205,6 +205,10 @@ void main() {
     }
     expect(find.text('Curent încărcare'), findsOneWidget);
     expect(find.text('Putere încărcare'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Autonomie și încărcare'), 120,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Autonomie și încărcare'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.byType(BatteryTimePanel));
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byKey(const Key('charging-time'))).height,

@@ -193,7 +193,7 @@ void main() {
     await tester.tap(find.text('Luminos').last);
     await tester.pumpAndSettle();
     expect(appearance.mode, ThemeMode.light);
-    expect(Theme.of(tester.element(find.text('Verifică acum'))).brightness,
+    expect(Theme.of(tester.element(find.text('Actualizări'))).brightness,
         Brightness.light);
     expect(c.selected!.id, 'A');
     await tester.binding.handlePopRoute();

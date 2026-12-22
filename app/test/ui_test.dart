@@ -41,10 +41,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Setări aplicație'));
     await tester.pumpAndSettle();
-    expect(find.text('Verifică acum'), findsOneWidget);
+    expect(find.text('Actualizări'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Verifică acum'), findsNothing);
+    expect(find.text('Actualizări'), findsNothing);
     expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
         3);

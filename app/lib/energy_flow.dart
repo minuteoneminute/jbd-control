@@ -156,7 +156,7 @@ class _EnergyFlowDiagramState extends State<EnergyFlowDiagram>
         container: true,
         explicitChildNodes: true,
         child: AspectRatio(
-            aspectRatio: 320 / 350,
+            aspectRatio: 320 / 248,
             child: LayoutBuilder(
                 builder: (context, box) => Stack(children: [
                       Positioned.fill(
@@ -176,10 +176,10 @@ class _EnergyFlowDiagramState extends State<EnergyFlowDiagram>
                                               Brightness.dark))))),
                       if (widget.onSolarTap != null)
                         Positioned(
-                            left: box.maxWidth * 27 / 320,
-                            top: box.maxHeight * 137 / 350,
-                            width: box.maxWidth * 96 / 320,
-                            height: box.maxHeight * 92 / 350,
+                            left: box.maxWidth * 30 / 320,
+                            top: box.maxHeight * 95 / 248,
+                            width: box.maxWidth * 80 / 320,
+                            height: box.maxHeight * 64 / 248,
                             child: Semantics(
                                 button: true,
                                 label: 'Deschide controlerul solar',
@@ -190,10 +190,10 @@ class _EnergyFlowDiagramState extends State<EnergyFlowDiagram>
                                     child: const SizedBox.expand()))),
                       if (widget.onBatteryTap != null)
                         Positioned(
-                            left: box.maxWidth * 215 / 320,
-                            top: box.maxHeight * 140 / 350,
-                            width: box.maxWidth * 78 / 320,
-                            height: box.maxHeight * 90 / 350,
+                            left: box.maxWidth * 232 / 320,
+                            top: box.maxHeight * 95 / 248,
+                            width: box.maxWidth * 64 / 320,
+                            height: box.maxHeight * 64 / 248,
                             child: Semantics(
                                 button: true,
                                 label: 'Deschide bateria',
@@ -335,41 +335,38 @@ abstract class _FlowPainter extends CustomPainter {
       double? controllerTemperature) {
     canvas.save();
     canvas.scale(size.width / 320);
-    // Quiet background, with no arbitrary gauges or fabricated consumption.
     canvas.drawCircle(
-        const Offset(160, 176),
-        109,
+        const Offset(165, 133),
+        108,
         Paint()
-          ..shader = RadialGradient(colors: [
-            green.withOpacity(dark ? .035 : .06),
-            green.withOpacity(0)
-          ]).createShader(const Rect.fromLTWH(45, 61, 230, 230)));
+          ..shader = RadialGradient(
+                  colors: [green.withOpacity(.045), green.withOpacity(0)])
+              .createShader(const Rect.fromLTWH(57, 25, 216, 216)));
     final solar = Path()
-      ..moveTo(160, 79)
-      ..cubicTo(160, 110, 130, 102, 123, 147);
-    final controller = Path()
-      ..moveTo(75, 229)
-      ..cubicTo(75, 255, 118, 255, 170, 255);
-    final battery = Path()
-      ..moveTo(170, 255)
-      ..cubicTo(212, 255, 254, 262, 254, 230);
-    final consumers = Path()
-      ..moveTo(170, 255)
-      ..lineTo(170, 300);
+      ..moveTo(160, 48)
+      ..cubicTo(160, 87, 105, 70, 105, 104);
+    final output = Path()
+      ..moveTo(70, 159)
+      ..cubicTo(70, 180, 125, 180, 167, 180);
+    final batteryWire = Path()
+      ..moveTo(167, 180)
+      ..cubicTo(211, 180, 264, 186, 264, 159);
     cable(canvas, solar, amber, flowing: (panelWatts ?? 0) > .5);
-    cable(canvas, controller, green, flowing: snapshot.solarW > .5);
-    cable(canvas, battery, snapshot.batteryW < -.5 ? red : green,
+    cable(canvas, output, green, flowing: snapshot.solarW > .5);
+    cable(canvas, batteryWire, snapshot.batteryW < -.5 ? red : green,
         flowing: snapshot.batteryW.abs() > .5, reverse: snapshot.batteryW < 0);
-    cable(canvas, consumers, muted.withOpacity(.5));
-    canvas.drawCircle(
-        const Offset(170, 255),
-        5,
-        Paint()
-          ..color = dark ? const Color(0xff18231b) : const Color(0xffe6efdf));
-    canvas.drawCircle(const Offset(170, 255), 2.5, Paint()..color = green);
-
-    text(canvas, 'PANOURI SOLARE', const Offset(160, 12),
-        size: 10, color: muted, width: 180);
+    cable(
+        canvas,
+        Path()
+          ..moveTo(167, 180)
+          ..lineTo(167, 209),
+        muted.withOpacity(.45));
+    canvas.drawCircle(const Offset(167, 180), 3, Paint()..color = green);
+    text(canvas, 'PANOURI', const Offset(160, 7), size: 9, color: muted);
+    canvas.save();
+    canvas.translate(126, 16);
+    canvas.scale(68 / 103, 32 / 47);
+    canvas.translate(-108, -28);
     // Tilted panel, frame, cells and stand.
     final panel = Path()
       ..moveTo(119, 28)
@@ -405,20 +402,25 @@ abstract class _FlowPainter extends CustomPainter {
       final x = 119 - 11 * i / 3;
       canvas.drawLine(Offset(x, y), Offset(200 + 11 * i / 3, y), grid);
     }
+
+    canvas.restore();
     canvas.drawRRect(
         RRect.fromRectAndRadius(
-            const Rect.fromLTWH(124, 83, 72, 21), const Radius.circular(9)),
-        Paint()..color = palette.surface.withOpacity(.97));
+            const Rect.fromLTWH(124, 52, 72, 20), const Radius.circular(8)),
+        Paint()..color = palette.surface);
     text(
         canvas,
         panelWatts == null ? '— W' : '${panelWatts.toStringAsFixed(1)} W',
-        const Offset(160, 93),
-        size: 13,
+        const Offset(160, 62),
+        size: 12,
         color: palette.accentOrange);
-
     text(canvas, snapshot.sourceCount > 1 ? 'CONTROLERE' : 'CONTROLER',
-        const Offset(75, 119),
-        size: 10, color: muted);
+        const Offset(70, 83),
+        size: 9, color: muted);
+    canvas.save();
+    canvas.translate(30, 95);
+    canvas.scale(80 / 96, 64 / 92);
+    canvas.translate(-27, -137);
     final body = RRect.fromRectAndRadius(
         const Rect.fromLTWH(27, 137, 96, 92), const Radius.circular(12));
     canvas.drawRRect(body.shift(const Offset(0, 4)),
@@ -464,30 +466,13 @@ abstract class _FlowPainter extends CustomPainter {
               const Radius.circular(1.5)),
           Paint()..color = muted.withOpacity(.5));
     }
-    text(canvas, '${snapshot.solarW.toStringAsFixed(1)} W',
-        const Offset(75, 273),
-        size: 14, color: palette.accentGreen);
-    text(canvas, '${snapshot.solarA.toStringAsFixed(2)} A livrați',
-        const Offset(75, 291),
-        size: 10, color: muted);
 
-    text(
-        canvas,
-        controllerTemperature == null
-            ? '— °C'
-            : '${controllerTemperature.toStringAsFixed(1)} °C',
-        const Offset(75, 309),
-        size: 10,
-        color: muted);
-    text(
-        canvas,
-        batteryTemperature == null
-            ? '— °C'
-            : '${batteryTemperature.toStringAsFixed(1)} °C',
-        const Offset(254, 309),
-        size: 10,
-        color: muted);
-    text(canvas, 'BATERIE', const Offset(254, 119), size: 10, color: muted);
+    canvas.restore();
+    text(canvas, 'BATERIE', const Offset(264, 83), size: 9, color: muted);
+    canvas.save();
+    canvas.translate(232, 95);
+    canvas.scale(64 / 78, 64 / 90);
+    canvas.translate(-215, -140);
     canvas.drawRRect(
         RRect.fromRectAndRadius(
             const Rect.fromLTWH(229, 132, 12, 8), const Radius.circular(2)),
@@ -525,44 +510,53 @@ abstract class _FlowPainter extends CustomPainter {
     text(canvas, '$soc%', const Offset(254, 182),
         size: 23, color: palette.accentGreen, weight: FontWeight.w600);
     text(canvas, 'RONIC', const Offset(254, 213), size: 8, color: muted);
-    final batteryColor =
-        snapshot.batteryW < -.5 ? palette.accentRed : palette.accentGreen;
-    text(canvas, '${snapshot.batteryW.abs().toStringAsFixed(1)} W',
-        const Offset(254, 273),
-        size: 14, color: batteryColor);
+
+    canvas.restore();
+    text(canvas, '${snapshot.solarW.toStringAsFixed(1)} W',
+        const Offset(70, 198),
+        size: 13, color: palette.accentGreen);
+    text(canvas, '${snapshot.solarA.toStringAsFixed(2)} A',
+        const Offset(70, 215),
+        size: 10, color: muted);
     text(
         canvas,
-        snapshot.batteryW > .5
-            ? 'Se încarcă'
-            : snapshot.batteryW < -.5
-                ? 'Alimentează'
-                : 'În repaus',
-        const Offset(254, 291),
+        controllerTemperature == null
+            ? '— °C'
+            : '${controllerTemperature.toStringAsFixed(1)} °C',
+        const Offset(70, 231),
         size: 10,
         color: muted);
-
-    // Consumers have a physical branch but no claimed net reading.
+    text(canvas, '${snapshot.batteryW.abs().toStringAsFixed(1)} W',
+        const Offset(264, 198),
+        size: 13,
+        color:
+            snapshot.batteryW < -.5 ? palette.accentRed : palette.accentGreen);
+    text(canvas, _batteryDirection(snapshot.batteryW), const Offset(264, 215),
+        size: 10, color: muted);
+    text(
+        canvas,
+        batteryTemperature == null
+            ? '— °C'
+            : '${batteryTemperature.toStringAsFixed(1)} °C',
+        const Offset(264, 231),
+        size: 10,
+        color: muted);
     final home = Path()
-      ..moveTo(155, 314)
-      ..lineTo(170, 302)
-      ..lineTo(185, 314)
-      ..moveTo(158, 313)
-      ..lineTo(158, 325)
-      ..lineTo(182, 325)
-      ..lineTo(182, 313)
-      ..moveTo(167, 325)
-      ..lineTo(167, 317)
-      ..lineTo(173, 317)
-      ..lineTo(173, 325);
+      ..moveTo(155, 218)
+      ..lineTo(167, 208)
+      ..lineTo(179, 218)
+      ..moveTo(157, 217)
+      ..lineTo(157, 227)
+      ..lineTo(177, 227)
+      ..lineTo(177, 217);
     canvas.drawPath(
         home,
         Paint()
           ..color = muted
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.4
-          ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round);
-    text(canvas, 'Consumatori', const Offset(170, 341), size: 10, color: muted);
+    text(canvas, 'Consumatori', const Offset(167, 240), size: 8, color: muted);
     canvas.restore();
   }
 }

@@ -12,6 +12,7 @@ import 'package:jbd_companion/screens.dart';
 import 'package:jbd_companion/smart_manager.dart';
 import 'package:jbd_companion/energy_flow.dart';
 import 'package:jbd_companion/palette.dart';
+import 'package:jbd_companion/appearance.dart';
 import 'controller_test.dart' show MemoryStore;
 import 'mppt_controller_test.dart'
     show MemoryMpptStore, FakeMpptTransport, ControlledMpptTransport;
@@ -128,7 +129,7 @@ void main() {
     await t.tap(find.text('Alerte baterie'));
     await t.pumpAndSettle();
     expect(find.byType(Scaffold), findsOneWidget);
-    await t.pageBack();
+    await t.binding.handlePopRoute();
     await t.pumpAndSettle();
 
     expect(t.takeException(), isNull);
@@ -200,7 +201,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Bateria mea · Port secundar'));
     await t.pumpAndSettle();
-    await t.pageBack();
+    await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     expect(find.byType(EnergyFlowDiagram), findsOneWidget);
     expect(
@@ -209,7 +210,10 @@ void main() {
             .snapshot
             .solarW,
         closeTo(19.2, 1e-10));
-    await t.scrollUntilVisible(find.text('Intrat în baterie'), 180);
+    await t.scrollUntilVisible(find.text('Energie în perioada conectată'), 120);
+    await t.tap(find.text('Energie în perioada conectată'));
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.text('Intrat în baterie'), 120);
     expect(find.text('Intrat în baterie'), findsOneWidget);
     await t.scrollUntilVisible(
         find.byKey(const Key('flow-battery-target')), -180);
@@ -226,24 +230,26 @@ void main() {
     await t.tap(find.byKey(const Key('flow-solar-target')));
     await t.pumpAndSettle();
     expect(find.byTooltip('Opțiuni controler'), findsOneWidget);
-    await t.pageBack();
+    await t.binding.handlePopRoute();
     await t.pumpAndSettle();
 
     await t.scrollUntilVisible(find.byKey(const Key('solar-summary-O')), 150);
     await t.pumpAndSettle();
     final solarCard = find.byKey(const Key('solar-summary-O'));
-    expect(find.descendant(of: solarCard, matching: find.text('19.2 W')),
+    expect(find.descendant(of: solarCard, matching: find.text('Livrat 19.2 W')),
         findsOneWidget);
     expect(
         find.descendant(
-            of: solarCard, matching: find.text('Temperatură controler')),
+            of: solarCard, matching: find.byTooltip('Temperatură controler')),
         findsOneWidget);
     await t.tap(
         find.descendant(of: solarCard, matching: find.text('Controler solar')));
     await t.pumpAndSettle();
+    await t.tap(find.text('Baterie și ieșiri'));
+    await t.pumpAndSettle();
     expect(find.text('Temperatură baterie'), findsOneWidget);
     expect(find.text('Tensiune a doua ieșire'), findsOneWidget);
-    await t.pageBack();
+    await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     await t.scrollUntilVisible(find.byKey(const Key('battery-summary')), -150);
     await t.pumpAndSettle();
@@ -368,7 +374,7 @@ void main() {
       expect(find.byKey(const Key('flow-solar-target')), findsNothing);
       expect(find.text('Construiește-ți sistemul'), findsNothing);
       expect(find.text('27.5 °C'), findsOneWidget);
-      expect(find.text('În perioada conectată'), findsNothing);
+      expect(find.text('Energie în perioada conectată'), findsNothing);
       await capture(t, key, 'battery_only_${brightness.name}');
       await t.ensureVisible(find.text('Adaugă MPPT'));
       await t.pumpAndSettle();
@@ -422,18 +428,182 @@ void main() {
               .widget<EnergyFlowDiagram>(find.byType(EnergyFlowDiagram))
               .controllerTemperature,
           38.5);
+      final overviewScroll =
+          t.state<ScrollableState>(find.byType(Scrollable).first).position;
+      expect(overviewScroll.maxScrollExtent, lessThanOrEqualTo(24),
+          reason:
+              'Paired overview should fit a 360 × 720 phone with Android inset.');
+      expect(
+          t
+              .getBottomLeft(
+                  find.byKey(const PageStorageKey('system-session-energy')))
+              .dy,
+          lessThanOrEqualTo(t.getTopLeft(find.byType(NavigationBar)).dy));
       await capture(t, key, 'unified_system_${brightness.name}');
       await t.scrollUntilVisible(find.byKey(const Key('solar-summary-M')), 150);
       await t.pumpAndSettle();
       expect(find.text('38.5 °C'), findsOneWidget);
       await capture(t, key, 'system_details_${brightness.name}');
-      await t.scrollUntilVisible(find.text('În perioada conectată'), 150);
+      await t.scrollUntilVisible(
+          find.text('Energie în perioada conectată'), 150);
       await t.pumpAndSettle();
-      expect(t.getBottomLeft(find.text('În perioada conectată')).dy,
+      expect(t.getBottomLeft(find.text('Energie în perioada conectată')).dy,
           lessThanOrEqualTo(t.getTopLeft(find.byType(NavigationBar)).dy));
+      await t.tap(find.descendant(
+          of: find.byKey(const Key('solar-summary-M')),
+          matching: find.text('Controler solar')));
+      await t.pumpAndSettle();
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(Scaffold), findsOneWidget);
+      expect(find.text('Tensiune a doua ieșire'), findsNothing);
+      await capture(t, key, 'compact_mppt_${brightness.name}');
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
       await rootTab(t, 'Dispozitive');
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+      b.dispose();
+      m.dispose();
+      await t.pump();
+    });
+  }
+  for (final brightness in Brightness.values) {
+    testWidgets(
+        'Device details and preferences use the same compact shell in ${brightness.name}',
+        (t) async {
+      t.view.physicalSize = const Size(720, 1440);
+      t.view.devicePixelRatio = 2;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      final b = connectedBattery();
+      final m = MpptController(store: MemoryMpptStore());
+      await m.initialize();
+      final appearance = AppearanceSettings();
+      await appearance.setMode(
+          brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light);
+      final key = GlobalKey();
+      await t.pumpWidget(RepaintBoundary(
+          key: key,
+          child: JbdApp(
+              controller: b, mpptController: m, appearance: appearance)));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Bateria mea'));
+      await t.pumpAndSettle();
+      expect(find.byType(Scaffold), findsOneWidget);
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.text('Curent încărcare'), findsOneWidget);
+      expect(find.text('Cicluri'), findsNothing);
+      final detailScroll =
+          t.state<ScrollableState>(find.byType(Scrollable).last).position;
+      expect(detailScroll.maxScrollExtent, lessThan(180));
+      await capture(t, key, 'compact_battery_details_${brightness.name}');
+      await t.scrollUntilVisible(find.text('Despre baterie'), 120,
+          scrollable: find.byType(Scrollable).last);
+      await t.tap(find.text('Despre baterie'));
+      await t.pumpAndSettle();
+      expect(find.text('Cicluri'), findsOneWidget);
+      await rootTab(t, 'Sistem');
+      await t.tap(find.text('Bateria mea'));
+      await t.pumpAndSettle();
+      for (final section in ['Celule', 'Configurare', 'Comenzi']) {
+        final chip = find.widgetWithText(ChoiceChip, section);
+        expect(t.getRect(chip).right, lessThanOrEqualTo(360));
+        await t.tap(chip);
+        await t.pumpAndSettle();
+        expect(find.byType(Scaffold), findsOneWidget);
+        expect(find.byType(NavigationBar), findsOneWidget);
+        await capture(t, key, 'compact_battery_${section}_${brightness.name}');
+      }
+      for (final tab in ['Dispozitive', 'Istoric', 'Setări']) {
+        await rootTab(t, tab);
+        await capture(t, key, 'compact_menu_${tab}_${brightness.name}');
+      }
+      for (final title in [
+        'Monitorizare',
+        'Rapoarte și export',
+        'Asistență și opțiuni avansate'
+      ]) {
+        await t.tap(find.text(title));
+        await t.pumpAndSettle();
+        expect(find.byType(Scaffold), findsOneWidget);
+        await capture(t, key, 'compact_menu_${title}_${brightness.name}');
+        await rootTab(t, 'Setări');
+      }
+      await rootTab(t, 'Setări');
+      await t.tap(find.text('Preferințe'));
+      await t.pumpAndSettle();
+      expect(find.text('Verifică automat actualizările'), findsNothing);
+      expect(find.text('Actualizări'), findsOneWidget);
+      expect(find.text('Conexiune și citiri'), findsOneWidget);
+      await capture(t, key, 'compact_preferences_${brightness.name}');
+      await t.tap(find.text('Actualizări'));
+      await t.pumpAndSettle();
+      expect(find.text('Verifică acum'), findsOneWidget);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      await t.tap(find.text('Conexiune și citiri'));
+      await t.pumpAndSettle();
+      expect(find.byType(DropdownButton<int>), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+      b.dispose();
+      m.dispose();
+      appearance.dispose();
+      await t.pump();
+    });
+  }
+  for (final textScale in [1.0, 2.0]) {
+    testWidgets(
+        'Paired system and solar detail stay usable on a 320 pixel phone at $textScale text',
+        (t) async {
+      t.view.physicalSize = const Size(640, 1136);
+      t.view.devicePixelRatio = 2;
+      t.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      final b = connectedBattery();
+      final m = MpptController(
+          store: MemoryMpptStore(), factory: (_) async => WarmDualTransport());
+      await m.initialize();
+      final s = await m.add(const SavedMppt(
+          'M', 'Controler solar', MpptFamily.chargerConnect,
+          batteryId: 'B', batteryPort: MpptBatteryPort.auxiliary));
+      await s.start();
+      final key = GlobalKey();
+      await t.pumpWidget(RepaintBoundary(
+          key: key, child: JbdApp(controller: b, mpptController: m)));
+      await t.pumpAndSettle();
+      if (textScale == 1) {
+        expect(
+            t
+                .state<ScrollableState>(find.byType(Scrollable).first)
+                .position
+                .maxScrollExtent,
+            lessThan(150));
+      }
+      final solarTitle = find.descendant(
+          of: find.byKey(const Key('solar-summary-M')),
+          matching: find.text('Controler solar'));
+      await t.scrollUntilVisible(solarTitle, 120);
+      await Scrollable.ensureVisible(t.element(solarTitle), alignment: .4);
+      await t.pumpAndSettle();
+      await t.tap(find.descendant(
+          of: find.byKey(const Key('solar-summary-M')),
+          matching: find.text('Controler solar')));
+      await t.pumpAndSettle();
+      expect(find.byType(NavigationBar), findsOneWidget);
+      await t.ensureVisible(find.text('Baterie și ieșiri'));
+      await t.tap(find.text('Baterie și ieșiri'));
+      await t.pumpAndSettle();
+      await t.scrollUntilVisible(find.text('Tensiune a doua ieșire'), 120,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.text('Tensiune a doua ieșire'), findsOneWidget);
+      await capture(t, key, 'compact_mppt_text_$textScale');
+      expect(t.takeException(), isNull);
+      await rootTab(t, 'Setări');
+      expect(find.text('Setările tale'), findsOneWidget);
       await t.pumpWidget(const SizedBox());
       b.dispose();
       m.dispose();

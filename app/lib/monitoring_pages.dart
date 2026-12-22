@@ -192,7 +192,7 @@ class DailyStatisticsPage extends StatelessWidget {
               final days = DailyStatistics.calculate(snapshot.data!);
               return ListView(padding: const EdgeInsets.all(20), children: [
                 Text(c.selected?.name ?? id,
-                    style: const TextStyle(fontSize: 20)),
+                    style: const TextStyle(fontSize: 17)),
                 const SizedBox(height: 12),
                 Text(
                     'Estimări din citiri consecutive, cu maximum ${ReadingSchedule.historyMaxGap.inSeconds} s între ele. Curentul pozitiv înseamnă încărcare. Pauzele mai lungi sunt excluse. Timpul acoperit arată cât din zi a fost observat, fără a garanta precizia contorului BMS.'),
@@ -209,7 +209,7 @@ class DailyStatisticsPage extends StatelessWidget {
                               children: [
                                 Text(
                                     '${d.day.day.toString().padLeft(2, '0')}.${d.day.month.toString().padLeft(2, '0')}.${d.day.year}',
-                                    style: const TextStyle(fontSize: 20)),
+                                    style: const TextStyle(fontSize: 17)),
                                 const SizedBox(height: 10),
                                 Text(
                                     'Încărcare: ${d.chargeWh.toStringAsFixed(1)} Wh · ${d.chargeAh.toStringAsFixed(2)} Ah'),

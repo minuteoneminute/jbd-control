@@ -90,7 +90,56 @@ ThemeData ronicTheme({Brightness brightness = Brightness.dark}) {
   return ThemeData(
       useMaterial3: true,
       fontFamily: 'Lato',
+      textTheme: TextTheme(
+          displayLarge: TextStyle(
+              fontSize: 24, fontWeight: FontWeight.w600, color: p.text),
+          headlineLarge: TextStyle(
+              fontSize: 22, fontWeight: FontWeight.w600, color: p.text),
+          headlineMedium: TextStyle(
+              fontSize: 20, fontWeight: FontWeight.w600, color: p.text),
+          headlineSmall: TextStyle(
+              fontSize: 18, fontWeight: FontWeight.w600, color: p.text),
+          titleLarge: TextStyle(
+              fontSize: 16, fontWeight: FontWeight.w600, color: p.text),
+          titleMedium: TextStyle(
+              fontSize: 14, fontWeight: FontWeight.w600, color: p.text),
+          titleSmall: TextStyle(
+              fontSize: 13, fontWeight: FontWeight.w600, color: p.text),
+          bodyLarge: TextStyle(fontSize: 13, height: 1.35, color: p.text),
+          bodyMedium: TextStyle(fontSize: 12, height: 1.35, color: p.text),
+          bodySmall: TextStyle(fontSize: 11, height: 1.35, color: p.muted),
+          labelLarge: TextStyle(
+              fontSize: 12, fontWeight: FontWeight.w600, color: p.text)),
+      chipTheme: ChipThemeData(
+          selectedColor: p.brandTint,
+          secondarySelectedColor: p.brandTint,
+          backgroundColor: p.surface,
+          checkmarkColor: p.accentGreen,
+          labelStyle:
+              TextStyle(fontFamily: 'Lato', fontSize: 12, color: p.muted),
+          secondaryLabelStyle:
+              TextStyle(fontFamily: 'Lato', fontSize: 12, color: p.accentGreen),
+          side: BorderSide(color: p.outline.withOpacity(.4)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+      dialogTheme: DialogTheme(
+          titleTextStyle: TextStyle(
+              fontFamily: 'Lato',
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: p.text),
+          contentTextStyle:
+              TextStyle(fontFamily: 'Lato', fontSize: 13, color: p.text),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+      expansionTileTheme: const ExpansionTileThemeData(
+          tilePadding: EdgeInsets.symmetric(horizontal: 14),
+          childrenPadding: EdgeInsets.fromLTRB(14, 0, 14, 14),
+          shape: Border(),
+          collapsedShape: Border()),
       listTileTheme: ListTileThemeData(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+          minVerticalPadding: 8,
           titleTextStyle: TextStyle(
               fontFamily: 'Lato',
               color: p.text,
@@ -104,7 +153,7 @@ ThemeData ronicTheme({Brightness brightness = Brightness.dark}) {
               color: states.contains(WidgetState.selected)
                   ? p.accentGreen
                   : p.muted)),
-          height: 66,
+          height: 60,
           labelTextStyle: const WidgetStatePropertyAll(
               TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
           backgroundColor: p.surface,
@@ -121,7 +170,7 @@ ThemeData ronicTheme({Brightness brightness = Brightness.dark}) {
           color: p.surface,
           elevation: 0,
           shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(22))),
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
       filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
               backgroundColor: ronicGreen,
@@ -134,16 +183,8 @@ ThemeData ronicTheme({Brightness brightness = Brightness.dark}) {
       iconButtonTheme: IconButtonThemeData(
           style: IconButton.styleFrom(minimumSize: const Size(48, 48))),
       segmentedButtonTheme: const SegmentedButtonThemeData(
-          style: ButtonStyle(
-              minimumSize: WidgetStatePropertyAll(Size(48, 48)),
-              tapTargetSize: MaterialTapTargetSize.padded)),
-      progressIndicatorTheme: ProgressIndicatorThemeData(
-          color: p.accentGreen, linearTrackColor: p.outline.withOpacity(.25)),
+          style: ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(48, 48)), tapTargetSize: MaterialTapTargetSize.padded)),
+      progressIndicatorTheme: ProgressIndicatorThemeData(color: p.accentGreen, linearTrackColor: p.outline.withOpacity(.25)),
       dividerTheme: DividerThemeData(color: p.outline.withOpacity(.4)),
-      inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: p.backgroundColor,
-          border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide.none)));
+      inputDecorationTheme: InputDecorationTheme(filled: true, contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12), fillColor: p.backgroundColor, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none)));
 }

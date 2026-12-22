@@ -1,3 +1,12 @@
+# Ronic Smart Manager 1.3.0
+
+- Interfață uniformizată: texte și valori mai discrete, carduri, selecții și spațieri coerente în ambele teme.
+- Grafic compact și rezumate scurte. Panoul cu o baterie și un controler este verificat la 360 × 720 cu cel mult 24 px de derulare în starea implicită.
+- Bateria și controlerul păstrează aceeași bară principală și același comportament la revenire.
+- Informațiile secundare sunt grupate și se deschid la cerere: energie, autonomie, identificare, senzori și măsurători ale controlerului.
+- Secțiunile bateriei sunt vizibile fără derulare laterală. Textul mărit folosește o dispunere adaptată.
+- Preferințe scurte, cu pagini separate pentru conexiune, actualizări și informațiile aplicației. Funcțiile existente și datele sunt păstrate.
+
 # Ronic Smart Manager 1.2.1
 
 - Pornire directă cu scanarea și conectarea bateriei. Bateria are propriul grafic, fără elemente solare, și poate fi folosită fără pași suplimentari.

@@ -229,6 +229,8 @@ void main() {
     await tester.tap(find.text('Setări aplicație'));
     await tester.pumpAndSettle();
     expect(find.text('Redenumește bateria'), findsNothing);
+    await tester.tap(find.text('Conexiune și citiri'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.byType(DropdownButton<int>), 150,
         scrollable: find.byType(Scrollable).last);
     await tester.tap(find.byType(DropdownButton<int>));
@@ -241,6 +243,8 @@ void main() {
     expect(c.interval, 180);
     expect((await SharedPreferences.getInstance()).getInt('interval'), 180);
     expect(tester.takeException(), isNull);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Config').last);

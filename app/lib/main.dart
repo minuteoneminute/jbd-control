@@ -167,19 +167,26 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           : context.tones.muted)),
             ])),
       if (isDevice)
-        SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: Row(children: [
-              for (final section in [
+        Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: LayoutBuilder(builder: (context, box) {
+              final sections = [
                 ManagerBatterySection.information,
                 ManagerBatterySection.cells,
                 ManagerBatterySection.settings,
                 ManagerBatterySection.commands
-              ])
-                Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
+              ];
+              final columns =
+                  MediaQuery.textScalerOf(context).scale(11) > 15 ? 2 : 4;
+              return Wrap(spacing: 6, runSpacing: 0, children: [
+                for (final section in sections)
+                  SizedBox(
+                      width: (box.maxWidth - (columns - 1) * 6) / columns,
+                      child: ChoiceChip(
+                        showCheckmark: false,
+                        padding: EdgeInsets.zero,
+                        labelPadding: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 2),
                         label: Text(
                             switch (section) {
                               ManagerBatterySection.information => 'Informații',
@@ -187,10 +194,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                               ManagerBatterySection.commands => 'Comenzi',
                               _ => 'Celule',
                             },
-                            style: const TextStyle(fontSize: 12)),
+                            style: const TextStyle(fontSize: 11)),
                         selected: section == _section,
-                        onSelected: (_) => showSection(section))),
-            ])),
+                        onSelected: (_) => showSection(section),
+                      )),
+              ]);
+            })),
       if (c.demo)
         const Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
@@ -555,12 +564,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             color: context.tones.surface,
                             shape: BoxShape.circle),
                         child: Icon(Icons.battery_charging_full_rounded,
-                            color: context.tones.accentGreen, size: 64)),
+                            color: context.tones.accentGreen, size: 44)),
                     const SizedBox(height: 25),
                   ],
                   Text(title,
                       style: TextStyle(
-                          fontSize: compact ? 26 : 31,
+                          fontSize: compact ? 20 : 22,
                           fontWeight: FontWeight.w700,
                           letterSpacing: -1),
                       textAlign: TextAlign.center),
@@ -596,7 +605,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return RefreshIndicator(
         onRefresh: c.poll,
         child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             children: [
               if (!c.fresh)
                 Notice(
@@ -607,10 +616,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               BatteryChargeSummary(
                   sample: s, fresh: c.fresh, heating: c.heatingState),
               BatteryElectricalPanel(sample: s, fresh: c.fresh),
-              const SizedBox(height: 10),
-              BatteryTimePanel(
-                  sample: s, fresh: c.fresh, average: c.currentAverage),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               Card(
                   key: const Key('battery-voltage'),
                   margin: EdgeInsets.zero,
@@ -631,8 +637,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                     fontSize: 16,
                                     fontWeight: FontWeight.w600))),
                       ]))),
-              const SizedBox(height: 22),
-              section('Stare și protecții'),
+              const SizedBox(height: 8),
               Card(
                   margin: const EdgeInsets.only(top: 10),
                   child: Padding(
@@ -656,11 +661,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                         : s.alarms.join('\n'),
                                     style: const TextStyle(fontSize: 13)))
                           ]))),
-              const SizedBox(height: 14),
-              detail('Cicluri', '${s.cycles}'),
-              detail('Configurație', '${s.cellCount} celule în serie'),
-              if (!widget.embedded) detail('Firmware', s.firmware),
-              detail('Citire', dateTime(s.time)),
+              const SizedBox(height: 4),
+              InformationGroup(
+                  title: 'Autonomie și încărcare',
+                  subtitle: 'Estimări din curentul recent',
+                  children: [
+                    BatteryTimePanel(
+                        sample: s, fresh: c.fresh, average: c.currentAverage)
+                  ]),
+              InformationGroup(
+                  title: 'Despre baterie',
+                  subtitle:
+                      '${s.cycles} ${s.cycles == 1 ? 'ciclu' : 'cicluri'} · ${s.cellCount} celule',
+                  children: [
+                    detail('Cicluri', '${s.cycles}'),
+                    detail('Configurație', '${s.cellCount} celule în serie'),
+                    detail('Firmware', s.firmware),
+                    detail('Citire', dateTime(s.time)),
+                  ]),
             ]));
   }
 
@@ -752,7 +770,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Widget menuList(List<Widget> children) => ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 25), children: children);
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), children: children);
 
   Future<void> openControlSection(String title, Widget Function() body) =>
       Navigator.push<void>(
@@ -1180,7 +1198,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         unawaited(run(() => widget.appearance.setMode(value)));
                       }
                     }))),
-        UpdateCard(updater: updater),
+        controlEntry(
+            'Actualizări',
+            'Versiune și instalare',
+            Icons.system_update_outlined,
+            () => menuList([UpdateCard(updater: updater)])),
+        controlEntry(
+            'Conexiune și citiri',
+            'Bluetooth și monitorizare în fundal',
+            Icons.bluetooth_outlined,
+            connectionPreferences),
+        controlEntry('Despre aplicație', 'Date, versiune și licențe',
+            Icons.info_outline, aboutPage),
+      ]);
+
+  Widget connectionPreferences() => menuList([
         Card(
             margin: const EdgeInsets.only(top: 12),
             child: Column(children: [
@@ -1213,6 +1245,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   onChanged: (v) =>
                       run(() => c.preferences(keepBackground: v))),
             ])),
+      ]);
+
+  Widget aboutPage() => menuList([
         const SizedBox(height: 18),
         const Center(child: RonicLogo(width: 180, height: 68)),
         const SizedBox(height: 12),

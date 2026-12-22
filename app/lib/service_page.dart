@@ -86,7 +86,7 @@ class _ServicePageState extends State<ServicePage> {
                 ] else if (service.unlocked && !changing) ...[
                   const Text('Mod Service deblocat',
                       style:
-                          TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 12),
                   const Text(
                       'Sesiunea durează cel mult 15 minute și se blochează când aplicația trece în fundal. Copiile configurației rămân salvate pe telefon.'),
@@ -106,7 +106,7 @@ class _ServicePageState extends State<ServicePage> {
                           ? 'Schimbă parola Service'
                           : 'Deblochează modul Service',
                       style: const TextStyle(
-                          fontSize: 22, fontWeight: FontWeight.w600)),
+                          fontSize: 18, fontWeight: FontWeight.w600)),
                   field(current, 'Parola Service'),
                   if (changing) ...[
                     field(next, 'Parolă nouă · minimum 6 caractere'),

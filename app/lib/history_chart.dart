@@ -169,7 +169,7 @@ class _InteractiveHistoryChartState extends State<InteractiveHistoryChart> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(widget.metric.format(selected.value),
           key: const Key('chart-selected-value'),
-          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w600)),
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
       Text(
           '${selectedAt == null ? 'Ultima citire' : 'Citire selectată'} · ${chartTime(selected.time)}',
           key: const Key('chart-selected-time'),

@@ -89,7 +89,10 @@ void main() {
       await tester.runAsync(() => precacheImage(
           const AssetImage('assets/ronic-logo.png'), key.currentContext!));
       await tester.pumpAndSettle();
-      expect(find.byType(BatteryTimePanel), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Autonomie și încărcare'), 120,
+          scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.text('Autonomie și încărcare'));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.byType(BatteryTimePanel));
       await tester.pumpAndSettle();
       expect(find.text(current > 0 ? '≈ 4 h' : '≈ 5 h'), findsOneWidget);
