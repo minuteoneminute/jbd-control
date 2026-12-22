@@ -57,13 +57,19 @@ class SystemEnergySession {
   final String identity;
   DateTime? started;
   SystemSnapshot? _previous;
+  DateTime? _resumeAfter;
   double solarWh = 0, batteryInWh = 0, batteryInAh = 0;
   Duration observed = Duration.zero;
   SystemEnergySession(this.identity);
 
-  void pause() => _previous = null;
+  void pause({DateTime? at}) {
+    _previous = null;
+    _resumeAfter = at ?? DateTime.now();
+  }
+
   void add(SystemSnapshot value,
       {Duration maxGap = const Duration(seconds: 30)}) {
+    if (_resumeAfter != null && value.time.isBefore(_resumeAfter!)) return;
     started ??= value.time;
     final old = _previous;
     if (old != null && !value.time.isAfter(old.time)) return;

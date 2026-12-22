@@ -103,12 +103,24 @@ void main() {
   test('Disconnects and large gaps never become invented charging energy', () {
     final e = SystemEnergySession('system');
     e.add(snapshot(time, 2)!);
-    e.pause();
+    e.pause(at: time.add(const Duration(seconds: 5)));
     e.add(snapshot(time.add(const Duration(seconds: 10)), 2)!);
     expect(e.batteryInWh, 0);
     e.add(snapshot(time.add(const Duration(minutes: 2)), 2)!);
     expect(e.batteryInWh, 0);
     e.add(snapshot(time.add(const Duration(seconds: 130)), 2)!);
+    expect(e.batteryInWh, closeTo(26 * 10 / 3600, 1e-10));
+  });
+  test('A retained pre-disconnect reading cannot start a reconnection interval',
+      () {
+    final e = SystemEnergySession('system');
+    e.add(snapshot(time, 2)!);
+    e.pause(at: time.add(const Duration(seconds: 5)));
+    e.add(snapshot(time, 2)!);
+    e.add(snapshot(time.add(const Duration(seconds: 10)), 2)!);
+    expect(e.observed, Duration.zero);
+    expect(e.batteryInWh, 0);
+    e.add(snapshot(time.add(const Duration(seconds: 20)), 2)!);
     expect(e.batteryInWh, closeTo(26 * 10 / 3600, 1e-10));
   });
 }
