@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'branding.dart';
@@ -36,6 +37,7 @@ class _ConnectionTestPageState extends State<ConnectionTestPage>
   bool preparing = false,
       connecting = false,
       sharing = false,
+      comprehensive = false,
       includeParameters = true;
   bool _leaving = false, _popping = false;
   String error = '';
@@ -88,17 +90,31 @@ class _ConnectionTestPageState extends State<ConnectionTestPage>
       await widget.c.prepareConnectionTest(battery.id);
       _reserved = battery.id;
       if (!mounted || _leaving) return;
+      await keepScreenOn(true);
+      if (!mounted || _leaving) return;
       await runner.start(battery, widget.c.applicationVersion,
-          includeParameters: includeParameters);
+          includeParameters: includeParameters, comprehensive: comprehensive);
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {
+      await keepScreenOn(false);
       if (_reserved != null) widget.c.finishConnectionTest(_reserved!);
       _reserved = null;
       if (mounted) {
         setState(() => preparing = false);
         await loadReports();
       }
+    }
+  }
+
+  Future<void> keepScreenOn(bool enabled) async {
+    try {
+      await const MethodChannel('ro.localbms/monitor')
+          .invokeMethod<void>('diagnosticScreenOn', {'enabled': enabled});
+    } on MissingPluginException {
+      // Other platforms and widget tests have no Android window.
+    } on PlatformException {
+      // A window failure must not discard the diagnostic report.
     }
   }
 
@@ -220,6 +236,21 @@ class _ConnectionTestPageState extends State<ConnectionTestPage>
                                         }
                                       })),
                         CheckboxListTile(
+                            key: const Key('connection-test-comprehensive'),
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Diagnostic complet'),
+                            subtitle: const Text(
+                                'Aproximativ 3–6 minute: variantele cunoscute, reconectare și 12 citiri la minimum 10 secunde. Un singur raport.'),
+                            value: comprehensive,
+                            onChanged: working || connecting
+                                ? null
+                                : (v) =>
+                                    setState(() => comprehensive = v ?? false)),
+                        if (comprehensive)
+                          Text(
+                              'Ține aplicația deschisă și bateria aproape. Dacă ai încărcător și consumator, le poți folosi normal în timpul citirilor repetate pentru a surprinde ambele sensuri. Testul funcționează și în repaus și arată regimurile neobservate.',
+                              style: TextStyle(color: context.tones.muted)),
+                        CheckboxListTile(
                             contentPadding: EdgeInsets.zero,
                             title: const Text(
                                 'Citește și configurația, dacă este acceptată'),
@@ -231,7 +262,9 @@ class _ConnectionTestPageState extends State<ConnectionTestPage>
                                 : (v) => setState(
                                     () => includeParameters = v ?? true)),
                         Text(
-                            'Testul închide conexiunea curentă. Maximum 12 încercări, cu oprire automată după citirea validă. Poți opri oricând; raportul rămâne pe telefon.',
+                            comprehensive
+                                ? 'Testul închide conexiunea curentă. Nu modifică parametri sau MOS-uri. Poți opri oricând; datele citite rămân salvate pe telefon.'
+                                : 'Testul închide conexiunea curentă. Maximum 12 încercări, cu oprire automată după citirea validă. Poți opri oricând; raportul rămâne pe telefon.',
                             style: TextStyle(
                                 fontSize: 12, color: context.tones.muted)),
                         const SizedBox(height: 14),
@@ -325,6 +358,39 @@ class _ConnectionTestPageState extends State<ConnectionTestPage>
                                         error = '';
                                       })),
                       ])))));
+
+  Widget diagnosticSummary(ConnectionTestReport value) {
+    final summary = value.data['observationSummary'] as Map?;
+    final flows = summary?['reportedFlowCounts'] as Map? ?? const {};
+    final reconnects = value.data['reconnections'] as List? ?? const [];
+    final validated =
+        reconnects.where((r) => r['status'] == 'telemetryValidated').length;
+    final received = summary?['received'] ?? 0;
+    final expected = value.data['observationPlan']?['count'] ?? 12;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SizedBox(height: 12),
+      const Text('Diagnostic complet',
+          style: TextStyle(fontWeight: FontWeight.w700)),
+      Text('Citiri repetate valide: $received/$expected · '
+          'erori: ${summary?['failed'] ?? 0}'),
+      Text('Reconectări cu citire validă: $validated/${reconnects.length}'),
+      for (final entry in const {
+        'rest': 'Repaus',
+        'charging': 'Încărcare',
+        'discharging': 'Descărcare',
+      }.entries)
+        Text(
+            '${entry.value}: ${(flows[entry.key] as int? ?? 0) > 0 ? '${flows[entry.key]} ${flows[entry.key] == 1 ? 'citire' : 'citiri'}' : 'neobservat'}'),
+      if (received == 0)
+        Text('Nu sunt confirmate citiri repetate. Exportă raportul cu erorile.',
+            style: TextStyle(color: context.tones.warning)),
+      if (value.data['advertisement'] == null)
+        Text(
+            'Publicitate Bluetooth necapturată. O poți include alegând '
+            'bateria dintr-o scanare nouă înainte de test.',
+            style: TextStyle(fontSize: 12, color: context.tones.muted)),
+    ]);
+  }
 
   String identityStatus(Object? status) => switch (status) {
         'reported' => 'Raportat',
@@ -471,6 +537,8 @@ class _ConnectionTestPageState extends State<ConnectionTestPage>
                         'Citirea configurației nu a fost solicitată.',
                       _ => 'Configurația nu a fost citită.',
                     }),
+              if (value.data['mode'] == 'comprehensive')
+                diagnosticSummary(value),
               identification(value),
               if (value.data['error'] != null)
                 Text('${value.data['error']}',

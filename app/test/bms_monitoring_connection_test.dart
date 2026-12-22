@@ -25,6 +25,7 @@ class BatteryGattSimulator {
   final List<List<int>> writes = [];
   final bool jbd, supported, deviceInformation;
   final int variant;
+  final List<int>? moduleBattery;
   final Map<String, List<int>> identityValues;
   final Set<String> identityFailures, unreadableIdentity;
   final demo = DemoTransport();
@@ -33,6 +34,7 @@ class BatteryGattSimulator {
       this.supported = true,
       this.variant = 0x12,
       this.deviceInformation = false,
+      this.moduleBattery,
       this.identityValues = const {},
       this.identityFailures = const {},
       this.unreadableIdentity = const {}});
@@ -93,6 +95,15 @@ class BatteryGattSimulator {
           event('OnConnectionStateChanged',
               {'remote_id': id, 'connection_state': 0});
           return true;
+        case 'readRssi':
+          event('OnReadRssi', {
+            'remote_id': id,
+            'success': 1,
+            'rssi': -62,
+            'error_code': 0,
+            'error_string': '',
+          });
+          return true;
         case 'discoverServices':
           final service = supported ? (jbd ? 'ff00' : 'ffe0') : 'abcd';
           event('OnDiscoveredServices', {
@@ -101,6 +112,14 @@ class BatteryGattSimulator {
             'error_code': 0,
             'error_string': '',
             'services': [
+              if (moduleBattery != null)
+                {
+                  'remote_id': id,
+                  'service_uuid': '180f',
+                  'characteristics': [
+                    characteristic('180f', '2a19', read: true)
+                  ],
+                },
               {
                 'remote_id': id,
                 'service_uuid': service,
@@ -150,7 +169,9 @@ class BatteryGattSimulator {
             'success': 1,
             'error_code': 0,
             'error_string': '',
-            'value': hex(identity[key] ?? const [])
+            'value': hex(key == '2a19'
+                ? moduleBattery ?? const []
+                : identity[key] ?? const [])
           });
           return true;
         case 'setNotifyValue':

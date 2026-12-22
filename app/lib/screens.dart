@@ -149,8 +149,15 @@ class _DeviceSheetState extends State<DeviceSheet> {
       return;
     }
     if (!mounted) return;
+    final scanned =
+        results.where((r) => r.device.remoteId.str == id).firstOrNull;
     Navigator.pop(
-        context, widget.selectionOnly ? TestBatteryTarget(id, name) : null);
+        context,
+        widget.selectionOnly
+            ? scanned == null
+                ? TestBatteryTarget(id, name)
+                : TestBatteryTarget.fromScan(scanned, name)
+            : null);
     if (!widget.selectionOnly) unawaited(c.connect(id, name, simulated: demo));
   }
 

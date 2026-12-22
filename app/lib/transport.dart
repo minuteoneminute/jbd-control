@@ -277,6 +277,61 @@ class BleTransport implements BatteryTelemetryTransport {
     return info;
   }
 
+  /// Standard radio diagnostics; the module level is never used as BMS SOC.
+  Future<Map<String, Object?>> readBluetoothDiagnostics() async {
+    await _ensureActive();
+    final result = <String, Object?>{
+      'mtu': device.mtuNow,
+      'rssi': <String, Object?>{'status': 'notChecked'},
+      'moduleBatteryLevel': <String, Object?>{'status': 'notExposed'},
+    };
+    final signal = result['rssi'] as Map<String, Object?>;
+    try {
+      signal['dbm'] = await device.readRssi(timeout: 4);
+      await _ensureActive();
+      signal['status'] = 'received';
+    } catch (e) {
+      signal['status'] = 'failed';
+      signal['error'] = e.toString();
+    }
+    await _ensureActive();
+    final level = result['moduleBatteryLevel'] as Map<String, Object?>;
+    level['source'] = 'GATT 180F/2A19';
+    level['note'] =
+        'Nivelul raportat de modulul Bluetooth, separat de SOC-ul BMS.';
+    final characteristic = device.servicesList
+        .where((s) => s.uuid == Guid('180f'))
+        .expand((s) => s.characteristics)
+        .where((c) => c.uuid == Guid('2a19'))
+        .firstOrNull;
+    if (characteristic != null) {
+      if (!characteristic.properties.read) {
+        level['status'] = 'notReadable';
+      } else {
+        try {
+          final bytes = await characteristic.read(timeout: 4);
+          await _ensureActive();
+          _capture('moduleBatteryLevel', bytes);
+          level['rawHex'] = bytes
+              .take(512)
+              .map((v) => v.toRadixString(16).padLeft(2, '0'))
+              .join();
+          if (bytes.length == 1 && bytes.single <= 100) {
+            level['status'] = 'received';
+            level['percent'] = bytes.single;
+          } else {
+            level['status'] = 'invalid';
+          }
+        } catch (e) {
+          level['status'] = 'failed';
+          level['error'] = e.toString();
+        }
+      }
+    }
+    await _ensureActive();
+    return result;
+  }
+
   @override
   Future<JbdFrame> exchange(List<int> request) async {
     if (readOnly && !_diagnosticReadAllowed(request)) {

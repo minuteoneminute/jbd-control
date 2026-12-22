@@ -1,9 +1,9 @@
-# Ronic Battery Manager 1.0.37
+# Ronic Battery Manager 1.0.38
 
-- Scanare extinsă în **Control → Test conectare baterie**, cu secțiuni **Identificare BMS** și **Funcții și opțiuni**. Modelul și firmware-ul BMS apar cu sursa citirii ori starea Neraportat și explicația verificărilor.
-- Citirea identificatorilor Bluetooth standard: nume, model, firmware, hardware, software, producător și PnP ID. Raportul păstrează separat câmpurile neexpuse, erorile, răspunsurile goale și formatele invalide. Nu sunt citite serii, atribute necunoscute sau registre prin încercări exhaustive.
-- Datele modulului Bluetooth sunt separate de identitatea plăcii BMS. Numele bateriei, varianta protocolului, versiunea aplicației și revizia PnP nu sunt prezentate ca model ori firmware BMS.
-- Lista de funcții distinge citirile confirmate, funcțiile neconfirmate, comenzile netestate și suportul implementat în aplicație. Starea MOS nu confirmă posibilitatea comutării, iar un indicator de încălzire oprit nu confirmă dotarea.
-- Exportul JSON include `identification` și `detectedOptions`, cu surse și stări. Rapoartele vechi se deschid în continuare; un test nou citește câmpurile suplimentare de pe baterie.
+- Opțiune **Diagnostic complet** în **Control → Test conectare baterie**, pentru colectarea unui singur raport într-o vizită. Modul rapid rămâne disponibil.
+- Continuă cu celelalte variante de citire cunoscute oferite de GATT, fără a înlocui primul profil validat. Variantele neîncercate din cauza limitei de timp sunt marcate separat.
+- Reconectare și 12 citiri repetate la minimum 10 secunde, cu reluare pe o legătură nouă după eroare. Numără citirile valide și eșuate, reconectările și regimurile observate: repaus, încărcare, descărcare.
+- JSON unic cu fragmente brute, latențe, intervale pe celule și temperaturi, alarme, stări MOS și acoperirea testului. Publicitate Bluetooth din scanarea folosită la alegere, RSSI, MTU și nivel Bluetooth standard păstrat separat de SOC-ul BMS.
+- Salvare după fiecare pas, export al rezultatului parțial și ecran Android menținut aprins numai în timpul testului.
 
-O citire reală în repaus a confirmat profilul BMS Monitoring 0x10. Pentru acel profil, mesajele de telemetrie cunoscute nu furnizează model și firmware; identificarea exactă rămâne dependentă de informațiile expuse de dispozitiv sau de documentarea unei comenzi proprii de identificare. Scanarea nu modifică parametri sau stări MOS. Verificată cu teste automate și GATT simulat.
+Durată orientativă 3–6 minute, cu aplicația deschisă și bateria aproape. Dacă sunt disponibile, încărcătorul și consumatorul obișnuit pot surprinde ambele sensuri în seria repetată. Nu se modifică parametri sau MOS-uri. Modelul și firmware-ul exact rămân dependente de informațiile expuse de BMS; testul nu garantează identificarea ori suportul tuturor funcțiilor. Verificată prin teste automate și Bluetooth simulat; confirmarea hardware urmează pe bateria reală.

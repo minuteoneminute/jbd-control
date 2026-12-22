@@ -13,6 +13,7 @@ import 'package:jbd_companion/connection_test_store.dart';
 import 'package:jbd_companion/controller.dart';
 import 'controller_test.dart' show MemoryStore;
 import 'connection_test_test.dart' show target, jbd, legacy, TestReadLink;
+import 'connection_diagnostic_test.dart' show DiagnosticLink;
 
 class MemoryConnectionReports extends ConnectionTestStore {
   final reports = <String, String>{};
@@ -40,6 +41,7 @@ void main() {
   late ConnectionTestStore store;
   late BmsController c;
   final shares = <MethodCall>[];
+  final screenCalls = <bool>[];
   const paths = MethodChannel('plugins.flutter.io/path_provider');
   const sharing = MethodChannel('dev.fluttercommunity.plus/share');
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -51,6 +53,15 @@ void main() {
     c = BmsController(store: MemoryStore(), automaticPolling: false);
     await c.initialize();
     shares.clear();
+    screenCalls.clear();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('ro.localbms/monitor'),
+            (call) async {
+      if (call.method == 'diagnosticScreenOn') {
+        screenCalls.add((call.arguments as Map)['enabled'] as bool);
+      }
+      return null;
+    });
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(paths, (_) async => root.path);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -61,6 +72,9 @@ void main() {
   });
   tearDown(() async {
     c.dispose();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('ro.localbms/monitor'), null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(paths, null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -75,6 +89,43 @@ void main() {
           store: store,
           runner: runner,
           pickBattery: (_) async => target));
+
+  testWidgets(
+      'Full diagnostic can be enabled and exports observation coverage at narrow width',
+      (tester) async {
+    tester.view.physicalSize = const Size(640, 1280);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final runner = ConnectionTestRunner(
+        save: store.save,
+        observationInterval: Duration.zero,
+        observationCount: 2,
+        factory: (_, options, log) =>
+            DiagnosticLink(options, [legacy], currents: [5, -4]));
+    await tester.pumpWidget(app(runner));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alege bateria pentru test'));
+    await tester.pumpAndSettle();
+    final full = find.byKey(const Key('connection-test-comprehensive'));
+    await reveal(tester, full, 180);
+    await tester.tap(full);
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('Pornește testul'), 180);
+    await tester.tap(find.text('Pornește testul'));
+    await tester.pumpAndSettle();
+    expect(runner.report!.data['mode'], 'comprehensive');
+    await reveal(tester, find.text('Încărcare: 1 citire'), 180);
+    expect(find.text('Descărcare: 1 citire'), findsOneWidget);
+    expect(find.text('Repaus: neobservat'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    final exported = (await store.load()).single;
+    expect(exported.data['observations'], hasLength(2));
+    expect(exported.data['observationPlan']['status'], 'completed');
+    expect(screenCalls, [true, false]);
+    await tester.pumpWidget(const SizedBox());
+    runner.dispose();
+  });
 
   testWidgets(
       'Unknown battery can be selected, tested, saved and exported at large text sizes',

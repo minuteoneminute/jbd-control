@@ -5,13 +5,35 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'branding.dart';
 import 'bms_identification.dart';
 import 'connection_options.dart';
+import 'connection_diagnostic.dart';
 import 'parameters.dart';
 import 'protocol.dart';
 import 'transport.dart';
 
 class TestBatteryTarget {
   final String id, name;
-  const TestBatteryTarget(this.id, this.name);
+  final Map<String, dynamic>? advertisement;
+  const TestBatteryTarget(this.id, this.name, {this.advertisement});
+
+  factory TestBatteryTarget.fromScan(ScanResult result, String name) {
+    final ad = result.advertisementData;
+    String hex(List<int> bytes) =>
+        bytes.take(512).map((v) => v.toRadixString(16).padLeft(2, '0')).join();
+    return TestBatteryTarget(result.device.remoteId.str, name, advertisement: {
+      'observedAt': result.timeStamp.toUtc().toIso8601String(),
+      'name': ad.advName,
+      'rssiDbm': result.rssi,
+      'connectable': ad.connectable,
+      'txPowerLevel': ad.txPowerLevel,
+      'serviceUuids': ad.serviceUuids.map((u) => u.str).toList(),
+      'manufacturerDataHex': ad.manufacturerData
+          .map((id, bytes) => MapEntry(id.toString(), hex(bytes))),
+      'serviceDataHex':
+          ad.serviceData.map((uuid, bytes) => MapEntry(uuid.str, hex(bytes))),
+      'note': 'Publicitate Bluetooth observată la alegerea bateriei; '
+          'identificatorii nu confirmă producătorul plăcii BMS.',
+    });
+  }
 }
 
 class ConnectionTestReport {
@@ -29,6 +51,7 @@ class ConnectionTestReport {
       'updated': now.toIso8601String(),
       'status': 'running',
       'device': {'id': target.id, 'name': target.name},
+      if (target.advertisement != null) 'advertisement': target.advertisement,
       'discovery': <String, dynamic>{},
       'attempts': <Map<String, dynamic>>[],
       'successfulConnection': null,
@@ -105,6 +128,27 @@ class ConnectionTestReport {
     final result = inspection;
     data['identification'] = result.identification;
     data['detectedOptions'] = result.options;
+    if (data['mode'] == 'comprehensive') {
+      final candidates = data['discovery']['candidates'] as List? ?? const [];
+      data['protocolCoverage'] = [
+        for (final candidate in candidates)
+          {
+            'options': candidate,
+            'status': attempts.any((a) =>
+                    a['options']['protocol'] == candidate['protocol'] &&
+                    a['options']['preferResponse'] ==
+                        candidate['preferResponse'] &&
+                    a['status'] == 'success')
+                ? 'validated'
+                : attempts.any((a) =>
+                        a['options']['protocol'] == candidate['protocol'] &&
+                        a['options']['preferResponse'] ==
+                            candidate['preferResponse'])
+                    ? 'attemptedWithoutValidation'
+                    : 'notAttempted',
+          }
+      ];
+    }
     return const JsonEncoder.withIndent('  ').convert(data);
   }
 }
@@ -117,17 +161,23 @@ class ConnectionTestRunner extends ChangeNotifier {
   final ConnectionTestLinkFactory factory;
   final SaveConnectionTest save;
   final Duration budget;
+  final Duration observationInterval;
+  final int observationCount;
   static const maxAttempts = 12;
   bool running = false, _cancelled = false, _disposed = false;
   String stage = '', storageError = '';
   ConnectionTestReport? report;
   BleTransport? _active;
   Future<void>? _operation;
+  Completer<void>? _cancelSignal;
   ConnectionTestRunner(
       {required this.save,
       ConnectionTestLinkFactory? factory,
-      this.budget = const Duration(minutes: 2)})
-      : factory = factory ??
+      this.budget = const Duration(minutes: 2),
+      this.observationInterval = const Duration(seconds: 10),
+      this.observationCount = 12})
+      : assert(observationCount > 0 && observationCount <= 12),
+        factory = factory ??
             ((id, options, log) => BleTransport(BluetoothDevice.fromId(id), log,
                 connectionOptions: options, readOnly: true));
 
@@ -153,19 +203,30 @@ class ConnectionTestRunner extends ChangeNotifier {
   }
 
   Future<void> start(TestBatteryTarget target, String version,
-      {bool includeParameters = true}) {
+      {bool includeParameters = true, bool comprehensive = false}) {
     if (running) throw StateError('Un test este deja în curs.');
     running = true;
     _cancelled = false;
+    _cancelSignal = Completer<void>();
     storageError = '';
     report = ConnectionTestReport.create(target, version);
+    report!.data['mode'] = comprehensive ? 'comprehensive' : 'quick';
+    if (comprehensive) {
+      report!.data['observationPlan'] = {
+        'count': observationCount,
+        'intervalSeconds': observationInterval.inMilliseconds / 1000,
+        'status': 'notStarted',
+      };
+    }
     _update('Caut serviciile Bluetooth…');
-    return _operation = _run(target, includeParameters: includeParameters);
+    return _operation = _run(target,
+        includeParameters: includeParameters, comprehensive: comprehensive);
   }
 
   Future<void> cancel() async {
     if (!running) return;
     _cancelled = true;
+    if (_cancelSignal?.isCompleted == false) _cancelSignal!.complete();
     _update('Opresc testul și păstrez raportul…');
     try {
       await _active?.close();
@@ -182,7 +243,7 @@ class ConnectionTestRunner extends ChangeNotifier {
   }
 
   Future<void> _run(TestBatteryTarget target,
-      {required bool includeParameters}) async {
+      {required bool includeParameters, required bool comprehensive}) async {
     final clock = Stopwatch()..start();
     final discovery = report!.data['discovery'] as Map<String, dynamic>;
     final discoveryLogs = <String>[];
@@ -208,6 +269,10 @@ class ConnectionTestRunner extends ChangeNotifier {
           _checkCancelled();
           discovery['services'] = List.of(link.services);
           discovery['deviceInformation'] = await link.readDeviceInformation();
+          if (comprehensive) {
+            discovery['bluetoothDiagnostics'] =
+                await link.readBluetoothDiagnostics();
+          }
           _checkCancelled();
           discovery['status'] = 'received';
           details['status'] = 'received';
@@ -249,14 +314,25 @@ class ConnectionTestRunner extends ChangeNotifier {
           final success = await _attempt(target, candidate, round,
               includeParameters: includeParameters);
           if (success) {
-            report!.data['status'] = 'success';
-            _update('Citire reușită. Raportul poate fi exportat.');
-            return;
+            if (!comprehensive) {
+              report!.data['status'] = 'success';
+              _update('Citire reușită. Raportul poate fi exportat.');
+              return;
+            }
           }
         }
-        if (report!.attempts.length >= maxAttempts || clock.elapsed >= budget) {
+        if (report!.sample != null ||
+            report!.attempts.length >= maxAttempts ||
+            clock.elapsed >= budget) {
           break;
         }
+      }
+      if (comprehensive && report!.successfulOptions != null) {
+        await _observe(target, report!.successfulOptions!);
+        _checkCancelled();
+        report!.data['status'] = 'success';
+        _update('Diagnostic complet încheiat. Exportă raportul unic.');
+        return;
       }
       report!.data['status'] = 'failed';
       _update(
@@ -272,6 +348,15 @@ class ConnectionTestRunner extends ChangeNotifier {
           : 'Conectarea nu a reușit. Raportul poate fi exportat.');
     } finally {
       await _close();
+      for (final session
+          in report!.data['reconnections'] as List? ?? const []) {
+        session['ended'] ??= DateTime.now().toUtc().toIso8601String();
+      }
+      if (comprehensive &&
+          report!.data['observationPlan']['status'] != 'completed') {
+        report!.data['observationPlan']['status'] =
+            _cancelled ? 'cancelled' : 'incomplete';
+      }
       report!.data['durationMs'] = clock.elapsedMilliseconds;
       await _save();
       running = false;
@@ -339,13 +424,19 @@ class ConnectionTestRunner extends ChangeNotifier {
       }
       _checkCancelled();
       // Only a fully decoded sample can establish a successful candidate.
+      attempt['sample'] = sample.toJson();
+      final primary = report!.sample == null;
+      attempt['actualWriteMode'] =
+          link.withoutResponse ? 'withoutResponse' : 'withResponse';
+      if (!primary) {
+        attempt['status'] = 'success';
+        return true;
+      }
       report!.data['sample'] = sample.toJson();
       report!.data['successfulConnection'] = BatteryConnectionOptions(
               options.protocol,
               preferResponse: !link.withoutResponse)
           .toJson();
-      attempt['actualWriteMode'] =
-          link.withoutResponse ? 'withoutResponse' : 'withResponse';
       report!.data['capabilities']['telemetryRead'] = 'observed';
       report!.data['capabilities']['readableFields'] = [
         'voltage',
@@ -434,6 +525,112 @@ class ConnectionTestRunner extends ChangeNotifier {
       await _close();
       await _save();
     }
+  }
+
+  Future<void> _pause() async {
+    final elapsed = Completer<void>();
+    final timer = Timer(observationInterval, elapsed.complete);
+    try {
+      await Future.any([elapsed.future, _cancelSignal!.future]);
+    } finally {
+      timer.cancel();
+    }
+    _checkCancelled();
+  }
+
+  Future<void> _observe(
+      TestBatteryTarget target, BatteryConnectionOptions options) async {
+    final values = <Map<String, dynamic>>[];
+    final sessions = <Map<String, dynamic>>[];
+    report!.data['observations'] = values;
+    report!.data['reconnections'] = sessions;
+    report!.data['observationPlan']['status'] = 'running';
+    BleTransport? link;
+    Map<String, dynamic>? session;
+    for (var index = 0; index < observationCount; index++) {
+      if (index > 0) await _pause();
+      _checkCancelled();
+      _update('Citire repetată ${index + 1}/$observationCount · '
+          'Poți folosi încărcătorul sau consumatorul obișnuit, dacă sunt disponibile.');
+      final clock = Stopwatch()..start();
+      final value = <String, dynamic>{
+        'number': index + 1,
+        'started': DateTime.now().toUtc().toIso8601String(),
+        'status': 'running',
+      };
+      values.add(value);
+      await _save();
+      try {
+        if (link == null) {
+          session = <String, dynamic>{
+            'number': sessions.length + 1,
+            'started': DateTime.now().toUtc().toIso8601String(),
+            'status': 'connecting',
+            'options': options.toJson(),
+            'logs': <String>[],
+          };
+          sessions.add(session);
+          final sessionLogs = session['logs'] as List<String>;
+          link = factory(target.id, options, (v) {
+            if (sessionLogs.length < 80) sessionLogs.add(v);
+          });
+          _active = link;
+          await link.open();
+          _checkCancelled();
+          session['services'] = List.of(link.services);
+          session['status'] = 'connected';
+        }
+        value['session'] = session!['number'];
+        link.trace.clear();
+        BatterySample sample;
+        if (options.isJbd) {
+          final basic = await link.exchange(JbdProtocol.request(3));
+          _checkCancelled();
+          final cells = await link.exchange(JbdProtocol.request(4));
+          sample = JbdProtocol.basic(basic.data)
+              .withCells(JbdProtocol.cells(cells.data));
+        } else {
+          sample = await link.readTelemetry();
+          if (sample.sourceProtocol != 'bmsMonitoring') {
+            throw const FormatException('Telemetrie incompatibilă.');
+          }
+        }
+        _checkCancelled();
+        value['status'] = 'received';
+        value['sample'] = sample.toJson();
+        value['reportedFlow'] = reportedFlow(sample);
+        session['status'] = 'telemetryValidated';
+        session['validatedReads'] =
+            (session['validatedReads'] as int? ?? 0) + 1;
+      } catch (e) {
+        value['status'] = _cancelled ? 'cancelled' : 'failed';
+        value['error'] = e.toString();
+        if (session != null) {
+          session['lastError'] = e.toString();
+          if (session['status'] != 'telemetryValidated') {
+            session['status'] = _cancelled ? 'cancelled' : 'failed';
+          }
+        }
+        _checkCancelled();
+      } finally {
+        value['durationMs'] = clock.elapsedMilliseconds;
+        value['ended'] = DateTime.now().toUtc().toIso8601String();
+        value['trace'] = List.of(link?.trace ?? const []);
+        if (link?.monitoringOnly == true) {
+          value['protocolDetails'] = link!.telemetryDiagnostic;
+        }
+        if (value['status'] != 'received' || index == observationCount - 1) {
+          await _close();
+          link = null;
+          if (session != null) {
+            session['ended'] = DateTime.now().toUtc().toIso8601String();
+          }
+        }
+        report!.data['observationSummary'] = summarizeObservations(values);
+        await _save();
+      }
+    }
+    report!.data['observationPlan']['status'] = 'completed';
   }
 
   @override
