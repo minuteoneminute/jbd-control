@@ -177,8 +177,8 @@ void main() {
       ..selected = SavedBattery('AA:BB:CC:DD:EE:12', 'RONIC · 100 Ah')
       ..sample = sample(current: 44.83);
     final key = GlobalKey();
-    await tester
-        .pumpWidget(RepaintBoundary(key: key, child: JbdApp(controller: c)));
+    await tester.pumpWidget(RepaintBoundary(
+        key: key, child: JbdApp(initialBatteryPage: true, controller: c)));
     await tester.runAsync(() => precacheImage(
         const AssetImage('assets/ronic-logo.png'), key.currentContext!));
     await tester.pumpAndSettle();
@@ -242,7 +242,7 @@ void main() {
         ..selected = SavedBattery('AA:BB:CC:DD:EE:12', 'RONIC · 100 Ah')
         ..sample = BatterySample.fromJson(
             {...sample().toJson(), 'protections': protections});
-      await tester.pumpWidget(JbdApp(controller: c));
+      await tester.pumpWidget(JbdApp(initialBatteryPage: true, controller: c));
       await tester.pumpAndSettle();
       final label = protections == 0
           ? 'Nicio protecție activă raportată de BMS'

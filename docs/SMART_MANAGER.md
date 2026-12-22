@@ -1,0 +1,66 @@
+# Ronic Smart Manager
+
+Proiectul activ este `D:/Projects/Ronic Smart Control`. Baza este istoricul Git al aplicației din `xiaoxiang`; pachetul Android, semnarea, baza de date BMS și preferințele existente se păstrează pentru actualizare. Resursele RONIC sunt refolosite. APK-urile producătorilor și analiza lor rămân locale, excluse din Git.
+
+## Cerințe și implementare
+
+| Cerință | Implementare / verificare |
+| --- | --- |
+| Baterie fără MPPT | Pagina Baterie cu toate cele patru meniuri existente; testele de regresie ale acestei pagini folosesc explicit `initialBatteryPage` |
+| MPPT fără baterie conectată la aplicație | Panoul poate salva, conecta și monitoriza MPPT fără sesiune BMS |
+| Ambele surse | BMS și fiecare MPPT au conexiune, coadă de cereri și istoric propriu |
+| Trei familii | SolarLifeBT/Lumiax, ChargerConnect/OLYS, ChargePro/Helios; profilurile GATT și cadrele sunt validate separat |
+| Identificare | Numele și reclamele BLE sunt indicii; GATT + citirea validă confirmă familia. FF00 și FFE0 singure nu identifică un MPPT |
+| Corelare | Asociere fizică confirmată de utilizator, fără demo, surse recente, diferență de timp maxim 15 s; tensiunile și curenții rămân etichetați cu sursa |
+| Istoric | SQLite MPPT separat, până la 30 zile și 100.000 de citiri, CSV; curba PV nu completează golurile dintre conexiuni |
+| Comenzi | SolarLife: ieșire consumatori DC, confirmare, ACK valid și recitirea stării. Alte comenzi/configurări MPPT necesită dovezi suplimentare |
+| GitHub | Același depozit și același canal de actualizare; modificarea este pregătită pentru revizuire, fără schimbarea identității Android |
+
+Compatibilitatea fizică a dispozitivelor utilizatorului nu este încă verificată. Numele aplicațiilor nu dovedesc că toate modelele sau firmware-urile folosesc exact același profil. Sunt necesare modelele controlerelor și un test real pentru fiecare familie.
+
+## Analiza aplicațiilor și surselor
+
+Analiză începută la 22 decembrie 2026. APK-uri disponibile: SolarLifeBT 1.1.7 (Google Play, extras de pe telefonul utilizatorului), ChargerConnect 1.6 și ChargePro 2.0 cu versiune internă 1.0.0 (arhive oficiale, mai vechi). Nu se afirmă că ultimele două reprezintă versiunile actuale Google Play. Inventarul local este în `aplicatii bt/download-manifest.json`, cu dimensiuni și SHA-256.
+
+### SolarLifeBT
+
+- Ecranele din aplicație și manual separă PV, Battery și Load, apoi istoricul și parametrii. Panoul comun păstrează această separare, dar identifică explicit valorile estimate de MPPT și cele BMS.
+- GATT FF00 / notificări FF01 / scriere FF02, confirmate în APK. Cereri Modbus RTU; registrul 0x3030 începe blocul de telemetrie. Driverul solicită 41 registre, acoperite de o captură publică fizică.
+- Testele au detectat un CRC nevalid în exemplul demonstrativ al APK-ului. Exemplul este păstrat ca dovadă negativă; driverul nu acceptă cadre cu CRC greșit. Protocolul oficial și capturile au prioritate față de șirurile demonstrative.
+- Recenziile Google Play includ probleme de reconectare, diagrame/istoric și export. Sunt relatări individuale, nu defecte reproduse pe toate dispozitivele. Ronic folosește reconectare cu temporizare, indicarea citirilor vechi, unități explicite și export local.
+- Surse: [Google Play](https://play.google.com/store/apps/details?id=com.ble.solarlife), [manual oficial Android](https://lumiax.com/kindeditor/attached/file/User%20Manuals/Accessories/Bluetooth%20App%20Instructions%20V1.1.1%20%28Android%29.pdf), [protocol oficial V4.3](https://www.lumiax.cn/kindeditor/attached/file/User%20Manuals/Accessories/Lumiax%20Modbus%20Communication%20Protocol%20%20V4.3.pdf), [captură și implementare comunitară](https://github.com/subDesTagesMitExtraKaese/solarlife-mppt-ble-client), [captură mai veche](https://github.com/majki09/lumiax_solar_bt).
+
+### ChargerConnect
+
+- Aplicația oficială identifică tipul controlerului, afișează măsurători, alarme și istoric. Există și dispozitive OLYS DC-DC/AC, deci un modul BT10 nu confirmă singur un MPPT.
+- GATT 18F0 / notificări 2AF0 / scriere 2AF1. Identificare FF E1, telemetrie FF E2 cu lungime 40 octeți și sumă de control. Identificatorul de tip este validat înaintea citirilor MPPT.
+- Cadrul demonstrativ oficial validează scalările; nu înlocuiește testul pe hardware.
+- Recenziile Google Play descriu blocaje și reconectări dificile, inclusiv resetarea adaptorului. Manualul BT10 precizează un singur telefon conectat simultan. Ronic oferă deconectare explicită, diagnostic și sesiuni separate.
+- Surse: [Google Play](https://play.google.com/store/apps/details?id=com.olys.olysble), [pagina oficială și arhiva APK](https://www.olyssolar.com/product_Info-31-53.html), [manual BT10](https://device.report/m/0e50f0e308369ad2afdc6640a9785ee7a5bd1da8b4a36d9a8a10f6c15422e291).
+
+### ChargePro 2.0
+
+- Rularea APK-ului vechi în emulator a arătat un procent de 100% în lipsa conexiunii. Ronic afișează „—” pentru informații necomunicate și nu deduce SoC pentru acest profil. Această observație privește versiunea analizată, nu certifică comportamentul versiunilor mai noi.
+- Materialele oficiale arată trei pagini: date actuale, istoric, parametri. Funcțiile includ tipul bateriei, praguri și moduri de consumatori, dar existența lor în interfața producătorului nu documentează automat comenzile BLE pentru fiecare model.
+- Familia Helios/HQST folosește FFE0 / FFE1 și cereri Modbus 01 03. Blocul 0x0101 de 19 registre include telemetrie și contoare. Răspunsurile sunt fragmentate în mai multe notificări.
+- Validarea are o captură publică HQST, cu valorile așteptate publicate independent. Nu se inventează SoC sau curent PV când nu sunt raportate.
+- Surse: [Google Play](https://play.google.com/store/apps/details?id=com.paoding.heli_solar_app), [pagina producătorului cu capturi și APK](https://www.helios-ne.com/bluetooth-app.html), [capturi HQST](https://github.com/ddrown/ble-solar), [documentarea protocolului și verificare live HP-2430N](https://github.com/jbff/ha-chargepro/blob/main/PROTOCOL.md).
+
+### Reddit și alte discuții
+
+Au fost căutate separat cele trei denumiri pe Reddit. Nu s-au găsit rezultate relevante suficient de clare pentru a fundamenta implementarea; nu sunt atribuite Reddit concluzii inexistente. Sursele tehnice sunt documente de producător, observații din APK și capturi publice ale autorilor care au testat hardware. Discuțiile și recenziile sunt indicii de utilizare, nu probe de compatibilitate.
+
+## Reguli de corelare
+
+BMS raportează curentul net la baterie. MPPT raportează curentul de la controler la magistrala bateriei. Puterea PV este la intrarea controlerului și nu este adunată încă o dată cu ieșirea spre baterie. Procentul BMS are sursă distinctă de procentul estimat de MPPT. Nu se calculează SoC din tensiune.
+
+Diferența ieșire MPPT minus putere netă BMS este etichetată bilanț orientativ al acelei surse: poate include consumatori, pierderi și alte surse. Nu este consumul total măsurat. Dacă tensiunile diferă cu peste max(0,5 V, 3%), bilanțul nu este afișat și se cere verificarea asocierii/cablării. Pentru mai multe MPPT-uri, fiecare comparație rămâne identificată separat.
+
+## Verificare și lucrări rămase
+
+- Teste pentru cadre de referință, fiecare punct de fragmentare, CRC/sumă de control, date corupte, semn/scalare, sesiuni independente, stocare, asociere și interfață pe telefon mic.
+- Suita existentă de baterii este păstrată. Identitatea și schema bazei BMS nu sunt modificate.
+- În curs: verificarea APK-ului final în emulator, completarea comenzilor/configurării MPPT din dovezi și testele fizice. Monitorizarea MPPT este în prezent destinată aplicației active; modul de fundal existent pentru baterii rămâne disponibil.
+- Pentru verificarea fizică sunt necesare modelele MPPT-urilor, identificarea fiecăruia în scanare și comparația valorilor cu aplicația producătorului. Confirmarea nu poate fi dedusă numai din teste de protocol sau din emulator.
+
+Nu se ocolește autentificarea dispozitivelor, nu se introduc credențiale ascunse și nu se folosesc comenzi ghicite. Implementarea Ronic este proprie; codul și grafica producătorilor nu sunt redistribuite.

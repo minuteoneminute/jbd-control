@@ -1,0 +1,325 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'mppt_models.dart';
+import 'mppt_store.dart';
+import 'mppt_transport.dart';
+import 'reading_schedule.dart';
+
+typedef MpptFactory = Future<MpptTransport> Function(SavedMppt device);
+
+class MpptSession extends ChangeNotifier {
+  SavedMppt device;
+  final MpptFactory factory;
+  final MpptStore store;
+  final int Function() interval;
+  MpptSample? sample;
+  MpptTransport? _transport;
+  bool enabled = false, busy = false, connected = false, _disposed = false;
+  String error = '', storageError = '';
+  Map<String, Object?> diagnostic = {};
+  DateTime? _lastAttempt, _retryAt, _lastSaved;
+  int _failures = 0;
+  Future<void>? _operation;
+  MpptSession(this.device, this.factory, this.store, this.interval);
+  bool get fresh =>
+      connected &&
+      sample != null &&
+      !DateTime.now().difference(sample!.time).isNegative &&
+      DateTime.now().difference(sample!.time) <=
+          ReadingSchedule.freshness(interval());
+  bool get canSwitchLoad =>
+      fresh &&
+      !busy &&
+      sample?.loadEnabled != null &&
+      _transport is MpptControlTransport &&
+      (_transport as MpptControlTransport).canSwitchLoad;
+  Future<void> switchLoad(bool enabled) {
+    if (!canSwitchLoad || !this.enabled || _disposed || _operation != null) {
+      throw StateError('Comanda cere o conexiune MPPT și o citire recentă.');
+    }
+    return _operation =
+        _switchLoad(enabled).whenComplete(() => _operation = null);
+  }
+
+  Future<void> _switchLoad(bool enabled) async {
+    busy = true;
+    notifyListeners();
+    try {
+      final transport = _transport! as MpptControlTransport;
+      await transport.switchLoad(enabled);
+      final actual = await transport.read();
+      actual.validate();
+      if (_disposed || !this.enabled) {
+        throw StateError('Operația a fost întreruptă.');
+      }
+      sample = actual;
+      diagnostic = transport.diagnostic;
+      if (actual.loadEnabled != enabled) {
+        throw StateError(
+            'Comanda a fost trimisă, dar recitirea nu confirmă starea cerută.');
+      }
+      error = '';
+    } catch (e) {
+      error = '$e';
+      connected = false;
+      final transport = _transport;
+      _transport = null;
+      diagnostic = transport?.diagnostic ?? diagnostic;
+      try {
+        await transport?.close();
+      } catch (_) {}
+      _retryAt = DateTime.now().add(const Duration(seconds: 10));
+      rethrow;
+    } finally {
+      busy = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<void> start() async {
+    if (_disposed) return;
+    enabled = true;
+    _retryAt = null;
+    _lastAttempt = null;
+    await tick(force: true);
+  }
+
+  Future<void> tick({bool force = false}) =>
+      _operation ??= _tick(force: force).whenComplete(() => _operation = null);
+  Future<void> _tick({bool force = false}) async {
+    final now = DateTime.now();
+    if (!enabled ||
+        _disposed ||
+        (!force &&
+            ((_retryAt != null && now.isBefore(_retryAt!)) ||
+                (_lastAttempt != null &&
+                    now.difference(_lastAttempt!).inSeconds < interval())))) {
+      return;
+    }
+    busy = true;
+    _lastAttempt = now;
+    notifyListeners();
+    try {
+      if (_transport == null) {
+        final transport = await factory(device);
+        if (!enabled || _disposed) {
+          await transport.close();
+          return;
+        }
+        _transport = transport;
+      }
+      final reading = await _transport!.read();
+      reading.validate();
+      if (!enabled || _disposed) return;
+      diagnostic = _transport!.diagnostic;
+      sample = reading;
+      connected = true;
+      error = '';
+      _retryAt = null;
+      _failures = 0;
+      if (_lastSaved == null ||
+          reading.time.difference(_lastSaved!).inSeconds >= 10) {
+        try {
+          await store.save(device.id, reading);
+          _lastSaved = reading.time;
+          storageError = '';
+        } catch (e) {
+          storageError = 'Istoricul MPPT nu s-a salvat: $e';
+        }
+      }
+    } catch (e) {
+      connected = false;
+      error = '$e';
+      diagnostic = e is MpptConnectionFailure
+          ? e.diagnostic
+          : _transport?.diagnostic ?? diagnostic;
+      final failed = _transport;
+      _transport = null;
+      try {
+        await failed?.close();
+      } catch (_) {}
+      _failures++;
+      _retryAt = DateTime.now()
+          .add(Duration(seconds: min(120, 5 * (1 << min(_failures, 4)))));
+    } finally {
+      busy = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<void> stop() async {
+    enabled = false;
+    connected = false;
+    // Await a running request before closing its transport.
+    try {
+      await _operation;
+    } catch (_) {/* Failure is already recorded by the operation. */}
+    final transport = _transport;
+    _transport = null;
+    try {
+      await transport?.close();
+    } finally {
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    unawaited(stop());
+    super.dispose();
+  }
+}
+
+class MpptController extends ChangeNotifier {
+  final MpptStore store;
+  final MpptFactory factory;
+  final List<MpptSession> sessions = [];
+  SharedPreferences? _prefs;
+  Timer? _timer;
+  bool ready = false, _disposed = false;
+  String error = '';
+  int interval = 10;
+  MpptController({MpptStore? store, MpptFactory? factory})
+      : store = store ?? MpptStore(),
+        factory = factory ?? _bleFactory;
+  static Future<MpptTransport> _bleFactory(SavedMppt saved) async {
+    final link =
+        BleMpptTransport(BluetoothDevice.fromId(saved.id), saved.family);
+    await link.open();
+    return link;
+  }
+
+  Future<void> initialize() async {
+    try {
+      _prefs = await SharedPreferences.getInstance();
+      if (_disposed) return;
+      try {
+        await store.open();
+      } catch (e) {
+        error = 'Istoricul MPPT nu este disponibil: $e';
+      }
+      if (_disposed) {
+        await store.close();
+        return;
+      }
+      for (final text
+          in _prefs!.getStringList('ronicMpptDevices') ?? <String>[]) {
+        try {
+          final saved =
+              SavedMppt.fromJson(jsonDecode(text) as Map<String, dynamic>);
+          if (sessions.any((s) => s.device.id == saved.id)) continue;
+          final session = _add(saved);
+          final history = await store.history(saved.id, limit: 1);
+          if (history.isNotEmpty) session.sample = history.last;
+        } catch (e) {
+          error = 'Un dispozitiv MPPT salvat nu s-a încărcat: $e';
+        }
+      }
+      // Saved devices stay offline until explicitly connected; no surprise radio access.
+      if (_disposed) {
+        for (final session in sessions) {
+          session.dispose();
+        }
+        await store.close();
+        return;
+      }
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        for (final session in sessions) {
+          unawaited(session.tick());
+        }
+        if (!_disposed) notifyListeners();
+      });
+    } catch (e) {
+      error = 'Stocarea MPPT nu este disponibilă: $e';
+    }
+    ready = true;
+    if (!_disposed) notifyListeners();
+  }
+
+  MpptSession _add(SavedMppt device) {
+    final session = MpptSession(device, factory, store, () => interval);
+    session.addListener(_changed);
+    sessions.add(session);
+    return session;
+  }
+
+  void _changed() {
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> _save() async {
+    final prefs = _prefs;
+    if (prefs == null ||
+        !await prefs.setStringList('ronicMpptDevices',
+            sessions.map((s) => jsonEncode(s.device.toJson())).toList())) {
+      throw StateError('Dispozitivele MPPT nu s-au putut salva.');
+    }
+  }
+
+  Future<MpptSession> add(SavedMppt device) async {
+    final existing =
+        sessions.where((s) => s.device.id == device.id).firstOrNull;
+    if (existing != null) {
+      if (existing.device.family != device.family) {
+        throw StateError(
+            'Acest dispozitiv este deja salvat cu alt profil. Elimină-l înainte de schimbare.');
+      }
+      return existing;
+    }
+    final session = _add(device);
+    try {
+      await _save();
+    } catch (_) {
+      sessions.remove(session);
+      session.dispose();
+      rethrow;
+    }
+    notifyListeners();
+    return session;
+  }
+
+  Future<void> update(MpptSession session, SavedMppt value) async {
+    final before = session.device;
+    session.device = value;
+    try {
+      await _save();
+    } catch (_) {
+      session.device = before;
+      rethrow;
+    }
+    notifyListeners();
+  }
+
+  Future<void> remove(MpptSession session) async {
+    await session.stop();
+    final index = sessions.indexOf(session);
+    sessions.remove(session);
+    try {
+      await _save();
+    } catch (_) {
+      sessions.insert(index, session);
+      rethrow;
+    }
+    session.removeListener(_changed);
+    session.dispose();
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _timer?.cancel();
+    final pending = [for (final session in sessions) session.stop()];
+    for (final session in sessions) {
+      session.removeListener(_changed);
+      session.dispose();
+    }
+    unawaited(Future.wait(pending).then((_) => store.close()));
+    super.dispose();
+  }
+}

@@ -14,7 +14,7 @@ void main() {
     await controller.initialize();
     await controller.store.clear('demo');
     addTearDown(controller.dispose);
-    runApp(app.JbdApp(controller: controller));
+    runApp(app.JbdApp(initialBatteryPage: true, controller: controller));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Explorează modul demo').first);
     await tester.pumpAndSettle(const Duration(milliseconds: 200));

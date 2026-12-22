@@ -13,6 +13,7 @@ JBD-Control-source-*.zip
 dist/
 *.pyc
 __pycache__/
+/aplicatii bt/
 
 /VERIFICARE.md
 /jbd_diagnostic_*.json

@@ -32,6 +32,8 @@ import 'reading_schedule.dart';
 import 'heating.dart';
 import 'connection_test.dart';
 import 'connection_test_page.dart';
+import 'smart_manager.dart';
+import 'mppt_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -48,7 +50,14 @@ void main() {
 class JbdApp extends StatefulWidget {
   final BmsController? controller;
   final AppearanceSettings? appearance;
-  const JbdApp({super.key, this.controller, this.appearance});
+  final bool initialBatteryPage;
+  final MpptController? mpptController;
+  const JbdApp(
+      {super.key,
+      this.controller,
+      this.appearance,
+      this.initialBatteryPage = false,
+      this.mpptController});
   @override
   State<JbdApp> createState() => _JbdAppState();
 }
@@ -77,14 +86,23 @@ class _JbdAppState extends State<JbdApp> {
           theme: ronicTheme(brightness: Brightness.light),
           darkTheme: ronicTheme(),
           themeMode: appearance.mode,
-          home:
-              HomePage(controller: widget.controller, appearance: appearance)));
+          home: widget.initialBatteryPage
+              ? HomePage(controller: widget.controller, appearance: appearance)
+              : SmartManagerHome(
+                  battery: widget.controller,
+                  mppt: widget.mpptController,
+                  batteryPage: (battery, onManager) => HomePage(
+                      controller: battery,
+                      appearance: appearance,
+                      onManager: onManager))));
 }
 
 class HomePage extends StatefulWidget {
   final BmsController? controller;
   final AppearanceSettings appearance;
-  const HomePage({super.key, this.controller, required this.appearance});
+  final VoidCallback? onManager;
+  const HomePage(
+      {super.key, this.controller, required this.appearance, this.onManager});
   @override
   State<HomePage> createState() => _HomePageState();
 }
@@ -116,6 +134,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         tabHistory.removeLast();
         tab = tabHistory.last;
       });
+    } else {
+      widget.onManager?.call();
     }
   }
 
@@ -297,6 +317,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         icon: const Icon(Icons.arrow_back))
                     : null,
                 actions: [
+                  if (widget.onManager != null)
+                    IconButton(
+                        tooltip: 'Panou energie',
+                        onPressed: widget.onManager,
+                        icon: const Icon(Icons.home_outlined)),
                   IconButton(
                       tooltip: 'Bateriile mele',
                       onPressed: c.ready ? devices : null,

@@ -26,6 +26,6 @@ if ($LASTEXITCODE -ne 0) { throw 'Testele au eșuat.' }
 if ($LASTEXITCODE -ne 0) { throw 'Compilarea APK a eșuat.' }
 $versionLine = (Get-Content -LiteralPath 'pubspec.yaml' | Where-Object { $_ -match '^version:' })
 $versionName = (($versionLine -replace '^version:\s*','') -split '\+')[0]
-$destination = Join-Path (Split-Path -Parent $PSScriptRoot) "JBD-Control-$versionName.apk"
+$destination = Join-Path (Split-Path -Parent $PSScriptRoot) "Ronic-Smart-Manager-$versionName.apk"
 Copy-Item -LiteralPath 'build/app/outputs/flutter-apk/app-release.apk' -Destination $destination -Force
 Get-FileHash -LiteralPath $destination -Algorithm SHA256

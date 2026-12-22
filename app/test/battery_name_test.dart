@@ -65,7 +65,7 @@ void main() {
       ..selected = a
       ..sample = sample();
     c.batteries.addAll([a, b]);
-    await tester.pumpWidget(JbdApp(controller: c));
+    await tester.pumpWidget(JbdApp(initialBatteryPage: true, controller: c));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Config').last);
     await tester.pumpAndSettle();

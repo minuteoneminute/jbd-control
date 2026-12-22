@@ -51,8 +51,8 @@ void main() {
     });
     final c = BmsController(store: MemoryStore())..ready = true;
     final key = GlobalKey();
-    await tester
-        .pumpWidget(RepaintBoundary(key: key, child: JbdApp(controller: c)));
+    await tester.pumpWidget(RepaintBoundary(
+        key: key, child: JbdApp(initialBatteryPage: true, controller: c)));
     await tester.runAsync(() => precacheImage(
         const AssetImage('assets/ronic-logo.png'), key.currentContext!));
     await tester.pumpAndSettle();
@@ -75,7 +75,7 @@ void main() {
     expect(find.text('Mod Service'), findsOneWidget);
     expect(find.text('Parametri și protecții V12'), findsOneWidget);
     expect(find.text('Nicio baterie selectată'), findsOneWidget);
-    expect(find.text('Ronic Battery Manager'), findsOneWidget);
+    expect(find.text('Ronic Smart Manager'), findsOneWidget);
     expect(
         tester.getTopLeft(find.text('Configurația bateriei')).dy,
         greaterThan(
@@ -100,7 +100,7 @@ void main() {
       'Control sections open and return without losing the selected tab',
       (tester) async {
     final c = BmsController(store: MemoryStore())..ready = true;
-    await tester.pumpWidget(JbdApp(controller: c));
+    await tester.pumpWidget(JbdApp(initialBatteryPage: true, controller: c));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Control').last);
     await tester.pumpAndSettle();
@@ -137,7 +137,7 @@ void main() {
     final c = BmsController(store: MemoryStore(), automaticPolling: false);
     await c.initialize();
     c.selected = SavedBattery('AA:BB:CC:DD:EE:91', 'Bateria Garaj');
-    await tester.pumpWidget(JbdApp(controller: c));
+    await tester.pumpWidget(JbdApp(initialBatteryPage: true, controller: c));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Control').last);
     await tester.pumpAndSettle();
@@ -178,7 +178,7 @@ void main() {
       ..ready = true
       ..connected = true
       ..sample = reading(DateTime.now());
-    await tester.pumpWidget(JbdApp(controller: c));
+    await tester.pumpWidget(JbdApp(initialBatteryPage: true, controller: c));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Control').last);
     await tester.pumpAndSettle();
@@ -212,7 +212,7 @@ void main() {
       await c.connect('demo', 'RONIC demonstrativă', simulated: true);
       await c.setChemistry(Chemistry.lifepo4);
     });
-    await tester.pumpWidget(JbdApp(controller: c));
+    await tester.pumpWidget(JbdApp(initialBatteryPage: true, controller: c));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Config').last);
     await tester.pumpAndSettle();

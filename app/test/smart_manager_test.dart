@@ -1,0 +1,110 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jbd_companion/widgets.dart';
+import 'package:jbd_companion/controller.dart';
+import 'package:jbd_companion/mppt_controller.dart';
+import 'package:jbd_companion/mppt_models.dart';
+import 'package:jbd_companion/smart_manager.dart';
+import 'package:jbd_companion/main.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'controller_test.dart' show MemoryStore;
+import 'mppt_controller_test.dart' show MemoryMpptStore, FakeMpptTransport;
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({'automaticUpdates': false});
+    FlutterSecureStorage.setMockInitialValues({});
+  });
+  testWidgets(
+      'Production app starts at the hub and retains battery navigation across switches',
+      (tester) async {
+    final battery = BmsController(store: MemoryStore())..ready = true;
+    final mppt = MpptController(store: MemoryMpptStore());
+    await mppt.initialize();
+    await tester.pumpWidget(JbdApp(controller: battery, mpptController: mppt));
+    await tester.pumpAndSettle();
+    expect(find.text('Energia ta, într-un singur loc.'), findsOneWidget);
+    await tester.tap(find.text('Conectează bateria'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Control'));
+    await tester.pumpAndSettle();
+    expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        3);
+    await tester.tap(find.byTooltip('Panou energie'));
+    await tester.pumpAndSettle();
+    expect(find.text('Adaugă MPPT'), findsOneWidget);
+    await tester.tap(find.text('Conectează bateria'));
+    await tester.pumpAndSettle();
+    expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        3);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    battery.dispose();
+    mppt.dispose();
+    await tester.pump();
+  });
+  testWidgets(
+      'Hub fits a small phone; battery workspace stays mounted when switching',
+      (tester) async {
+    tester.view.physicalSize = const Size(640, 1136);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final battery = BmsController(store: MemoryStore())..ready = true;
+    final mppt = MpptController(store: MemoryMpptStore());
+    await mppt.initialize();
+    await tester.pumpWidget(MaterialApp(
+        theme: ronicTheme(),
+        home: SmartManagerHome(
+            battery: battery,
+            mppt: mppt,
+            batteryPage: (b, back) => Scaffold(
+                body: TextButton(
+                    onPressed: back, child: const Text('Retour panou'))))));
+    await tester.pumpAndSettle();
+    expect(find.text('Conectează bateria'), findsOneWidget);
+    expect(find.text('Adaugă MPPT'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Conectează bateria'));
+    await tester.pumpAndSettle();
+    expect(find.text('Retour panou'), findsOneWidget);
+    await tester.tap(find.text('Retour panou'));
+    await tester.pumpAndSettle();
+    expect(find.text('Adaugă MPPT'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    battery.dispose();
+    mppt.dispose();
+    await tester.pump();
+  });
+  testWidgets(
+      'MPPT-only shows controller values with no invented BMS percentage or correlation',
+      (tester) async {
+    final battery = BmsController(store: MemoryStore())..ready = true;
+    final mppt = MpptController(
+        store: MemoryMpptStore(), factory: (_) async => FakeMpptTransport());
+    await mppt.initialize();
+    final session =
+        await mppt.add(const SavedMppt('M', 'Acoperiș', MpptFamily.chargePro));
+    await session.start();
+    await tester.pumpWidget(MaterialApp(
+        theme: ronicTheme(),
+        home: SmartManagerHome(
+            battery: battery,
+            mppt: mppt,
+            batteryPage: (_, __) => const SizedBox())));
+    await tester.pumpAndSettle();
+    expect(find.text('Acoperiș'), findsOneWidget);
+    expect(find.text('28.0 W'), findsOneWidget);
+    expect(find.textContaining('Nivel estimat de MPPT:'), findsNothing);
+    expect(find.textContaining('Bilanț orientativ al acestei surse:'),
+        findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    battery.dispose();
+    mppt.dispose();
+    await tester.pump();
+  });
+}

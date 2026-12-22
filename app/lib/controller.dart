@@ -114,6 +114,7 @@ class BmsController extends ChangeNotifier {
   String? _wantedId;
   bool _disposed = false, _opening = false;
   Future<void> Function(String id)? beforeConnect;
+  Set<String> reservedMpptIds = {};
   bool Function(String id)? usesExternalMonitor;
   String? _openingTarget, _testTarget;
   bool get testingConnection => _testTarget != null;
@@ -242,6 +243,10 @@ class BmsController extends ChangeNotifier {
       {bool simulated = false,
       bool retry = false,
       BatteryConnectionOptions? connectionOptions}) async {
+    if (!simulated && reservedMpptIds.contains(id)) {
+      throw StateError(
+          'Dispozitivul este salvat ca MPPT. Folosește panoul MPPT.');
+    }
     if (testingConnection) {
       throw StateError(
           'Oprește testul de conectare înainte de a conecta bateria.');

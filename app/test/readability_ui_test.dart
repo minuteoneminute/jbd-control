@@ -175,7 +175,8 @@ void main() {
     final c = BmsController(store: MemoryStore())..ready = true;
     c.selected = SavedBattery('A', 'RONIC A');
     final appearance = AppearanceSettings();
-    await tester.pumpWidget(JbdApp(controller: c, appearance: appearance));
+    await tester.pumpWidget(JbdApp(
+        initialBatteryPage: true, controller: c, appearance: appearance));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Control').last);
     await tester.pumpAndSettle();
@@ -244,7 +245,8 @@ void main() {
               soc: 50 + i ~/ 3));
       c.connected = true;
       c.error = 'Citire nereușită: TimeoutException: technical diagnostic';
-      await tester.pumpWidget(JbdApp(controller: c, appearance: appearance));
+      await tester.pumpWidget(JbdApp(
+          initialBatteryPage: true, controller: c, appearance: appearance));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.tap(find.text('Celule').last);
@@ -354,8 +356,8 @@ void main() {
     c.sample = reading(DateTime.now());
     c.connected = true;
     final key = GlobalKey();
-    await tester
-        .pumpWidget(RepaintBoundary(key: key, child: JbdApp(controller: c)));
+    await tester.pumpWidget(RepaintBoundary(
+        key: key, child: JbdApp(initialBatteryPage: true, controller: c)));
     await tester.runAsync(() => precacheImage(
         const AssetImage('assets/ronic-logo.png'), key.currentContext!));
     await tester.pumpAndSettle();

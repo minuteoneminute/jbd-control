@@ -51,9 +51,9 @@ jobs:
             echo 'A newer commit is queued; only the current main commit is released.'
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
-          echo "name=1.0.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "name=1.1.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
           echo "code=$((GITHUB_RUN_NUMBER + 1))" >> "$GITHUB_OUTPUT"
-          published=$(gh release view "v1.0.${GITHUB_RUN_NUMBER}" --json isDraft --jq '.isDraft' 2>/dev/null || true)
+          published=$(gh release view "v1.1.${GITHUB_RUN_NUMBER}" --json isDraft --jq '.isDraft' 2>/dev/null || true)
           if [ "$published" = false ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         if: steps.version.outputs.skip != 'true'
@@ -101,7 +101,7 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/* --clobber
           else
-            gh release create "$tag" dist/* --draft --target "$GITHUB_SHA" --title "Ronic Battery Manager ${VERSION_NAME}" --notes-file RELEASE_NOTES.md
+            gh release create "$tag" dist/* --draft --target "$GITHUB_SHA" --title "Ronic Smart Manager ${VERSION_NAME}" --notes-file RELEASE_NOTES.md
           fi
           gh release edit "$tag" --draft=false --latest
       - name: Remove runner signing material

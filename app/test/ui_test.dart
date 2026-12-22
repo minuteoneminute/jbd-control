@@ -13,7 +13,7 @@ void main() {
       'Android back returns through tabs and nested routes without exiting',
       (tester) async {
     final c = BmsController(store: MemoryStore())..ready = true;
-    await tester.pumpWidget(JbdApp(controller: c));
+    await tester.pumpWidget(JbdApp(initialBatteryPage: true, controller: c));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Control').last);
     await tester.pumpAndSettle();
@@ -98,7 +98,7 @@ void main() {
     });
     c.demo = true;
     c.connected = true;
-    await tester.pumpWidget(JbdApp(controller: c));
+    await tester.pumpWidget(JbdApp(initialBatteryPage: true, controller: c));
     await tester.pumpAndSettle();
     expect(find.text('78%'), findsOneWidget);
     expect(tester.takeException(), isNull);

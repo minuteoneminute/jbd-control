@@ -391,7 +391,7 @@ void main() {
       await c.initialize();
       await c.connect('demo', 'OEM veche', simulated: true);
     });
-    await tester.pumpWidget(JbdApp(controller: c));
+    await tester.pumpWidget(JbdApp(initialBatteryPage: true, controller: c));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Config').last);
     await tester.pumpAndSettle();

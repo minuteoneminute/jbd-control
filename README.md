@@ -1,8 +1,12 @@
-# Ronic Battery Manager
+# Ronic Smart Manager
 
-Aplicație Android pentru monitorizarea și controlul BMS-urilor JBD, cu suport experimental de monitorizare BMS Monitoring și interfață în română.
+Aplicație Android în română pentru baterii JBD/BMS Monitoring și controlere solare Bluetooth SolarLifeBT/Lumiax, ChargerConnect/OLYS și ChargePro/Helios.
 
-Numele aplicației și cel de pe telefon este **Ronic Battery Manager**. Sigla RONIC este afișată în antetul tuturor paginilor și al meniurilor de baterii și copii de siguranță. Pictograma Android folosește fișierul [`favicon.png`](favicon.png) furnizat, inclusiv în format adaptiv pentru telefoanele moderne. Sigla din antet provine de pe [ronicenergy.com](https://www.ronicenergy.com/).
+Panoul **Energie** permite folosirea bateriei, a unuia sau mai multor MPPT-uri ori a ambelor. Pagina **Baterie** păstrează funcțiile existente. Dispozitivele sunt asociate explicit după cablarea fizică; sursele și citirile vechi sunt etichetate separat. Compatibilitatea cu MPPT-urile fizice ale utilizatorului este încă în verificare.
+
+Arhitectura, analiza aplicațiilor, sursele și lucrările rămase sunt în [documentația Ronic Smart Manager](docs/SMART_MANAGER.md).
+
+Numele aplicației și cel de pe telefon este **Ronic Smart Manager**. Sigla RONIC este afișată în antetul tuturor paginilor și al meniurilor de baterii și copii de siguranță. Pictograma Android folosește fișierul [`favicon.png`](favicon.png) furnizat, inclusiv în format adaptiv pentru telefoanele moderne. Sigla din antet provine de pe [ronicenergy.com](https://www.ronicenergy.com/).
 
 Interfața folosește verdele și portocaliul din favicon pentru butoane, navigare, grafice și indicatori. În **Control → Setări aplicație → Temă** poți alege **Întunecat**, **Luminos** sau **Automat · după telefon**. Alegerea se salvează local și nu schimbă bateria sau meniul deschis. Textul urmărește setarea telefonului, iar comenzile au zone de atingere de cel puțin 48 dp.
 

@@ -74,7 +74,7 @@ void main() {
   });
 
   Future<void> openCommands(WidgetTester tester, BmsController c) async {
-    await tester.pumpWidget(JbdApp(controller: c));
+    await tester.pumpWidget(JbdApp(initialBatteryPage: true, controller: c));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Control').last);
     await tester.pumpAndSettle();

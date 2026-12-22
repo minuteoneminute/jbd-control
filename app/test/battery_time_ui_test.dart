@@ -84,8 +84,8 @@ void main() {
         ..selected = SavedBattery('AA:BB:CC:DD:EE:FF', 'RONIC · 100 Ah')
         ..sample = sample(current: current);
       final key = GlobalKey();
-      await tester
-          .pumpWidget(RepaintBoundary(key: key, child: JbdApp(controller: c)));
+      await tester.pumpWidget(RepaintBoundary(
+          key: key, child: JbdApp(initialBatteryPage: true, controller: c)));
       await tester.runAsync(() => precacheImage(
           const AssetImage('assets/ronic-logo.png'), key.currentContext!));
       await tester.pumpAndSettle();

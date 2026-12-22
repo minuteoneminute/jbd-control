@@ -39,7 +39,8 @@ void main() {
           ..connected = true
           ..selected = SavedBattery('AA:BB:CC:DD:EE:12', 'RONIC · 100 Ah')
           ..sample = sample();
-        await tester.pumpWidget(JbdApp(controller: c));
+        await tester
+            .pumpWidget(JbdApp(initialBatteryPage: true, controller: c));
         await tester.pumpAndSettle();
         final summary = find.byKey(const Key('battery-charge-summary'));
         final element = tester.element(summary);

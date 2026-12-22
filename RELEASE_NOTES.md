@@ -1,9 +1,10 @@
-# Ronic Battery Manager 1.0.38
+# Ronic Smart Manager 1.1
 
-- Opțiune **Diagnostic complet** în **Control → Test conectare baterie**, pentru colectarea unui singur raport într-o vizită. Modul rapid rămâne disponibil.
-- Continuă cu celelalte variante de citire cunoscute oferite de GATT, fără a înlocui primul profil validat. Variantele neîncercate din cauza limitei de timp sunt marcate separat.
-- Reconectare și 12 citiri repetate la minimum 10 secunde, cu reluare pe o legătură nouă după eroare. Numără citirile valide și eșuate, reconectările și regimurile observate: repaus, încărcare, descărcare.
-- JSON unic cu fragmente brute, latențe, intervale pe celule și temperaturi, alarme, stări MOS și acoperirea testului. Publicitate Bluetooth din scanarea folosită la alegere, RSSI, MTU și nivel Bluetooth standard păstrat separat de SOC-ul BMS.
-- Salvare după fiecare pas, export al rezultatului parțial și ecran Android menținut aprins numai în timpul testului.
+Panou de energie pentru baterii și controlere solare Bluetooth. Funcțiile existente ale bateriilor sunt păstrate, inclusiv istoricul, celulele, configurarea, comenzile, monitorizarea și actualizările.
 
-Durată orientativă 3–6 minute, cu aplicația deschisă și bateria aproape. Dacă sunt disponibile, încărcătorul și consumatorul obișnuit pot surprinde ambele sensuri în seria repetată. Nu se modifică parametri sau MOS-uri. Modelul și firmware-ul exact rămân dependente de informațiile expuse de BMS; testul nu garantează identificarea ori suportul tuturor funcțiilor. Verificată prin teste automate și Bluetooth simulat; confirmarea hardware urmează pe bateria reală.
+- Adăugare și monitorizare independentă pentru familiile SolarLifeBT/Lumiax, ChargerConnect/OLYS și ChargePro/Helios.
+- Mai multe MPPT-uri salvate, fiecare cu propria sesiune și propriul istoric local; export CSV și diagnostic JSON.
+- Asociere confirmată cu bateria cablată fizic; comparații numai între citiri reale, recente și apropiate în timp. Datele BMS și MPPT sunt identificate separat.
+- SolarLife: comandă pentru consumatorii DC, cu confirmare și recitire. Celelalte comenzi și configurări MPPT sunt încă în verificare.
+
+Compatibilitatea controlerelor fizice ale utilizatorului nu este încă confirmată. Unele familii sau firmware-uri pot necesita completări. Pachetul Android și cheia originală se păstrează pentru actualizare peste aplicația de baterii.

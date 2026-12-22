@@ -220,7 +220,7 @@ void main() {
     await c.initialize();
     c.selected = SavedBattery('demo', 'Demo');
     c.sample = reading(DateTime.now());
-    await tester.pumpWidget(JbdApp(controller: c));
+    await tester.pumpWidget(JbdApp(initialBatteryPage: true, controller: c));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Control').last);
     await tester.pumpAndSettle();

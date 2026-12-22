@@ -336,7 +336,7 @@ void main() {
     c.sample = heatingSample(3);
     c.connected = true;
     try {
-      await tester.pumpWidget(JbdApp(controller: c));
+      await tester.pumpWidget(JbdApp(initialBatteryPage: true, controller: c));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Config'));
       await tester.pumpAndSettle();

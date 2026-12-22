@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'dart:math';
 import 'palette.dart';
 
-const appName = 'Ronic Battery Manager';
+const appName = 'Ronic Smart Manager';
 const ronicLogoAsset = 'assets/ronic-logo.png';
 
 class RonicLogo extends StatelessWidget {
