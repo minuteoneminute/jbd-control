@@ -24,18 +24,22 @@ void main() {
   String hex(List<int> bytes) =>
       bytes.map((v) => v.toRadixString(16).padLeft(2, '0')).join();
   test(
-      'Real BLE transport binds GATT, reads settings, survives a valid rejection and resumes telemetry',
+      'BLE transport binds all three families and keeps settings transactions separate from telemetry',
       () async {
-    for (final family in [MpptFamily.solarLife, MpptFamily.chargePro]) {
+    for (final family in MpptFamily.values) {
       final id = 'TEST:${family.name}';
       var reject = false;
       final requests = <String>[];
       final telemetry = fixture(family == MpptFamily.solarLife
           ? 'solarlife_physical_capture'
-          : 'chargepro_hqst_capture');
-      final settings = fixture(family == MpptFamily.solarLife
-          ? 'solarlife_synthetic_settings'
-          : 'chargepro_hqst_settings');
+          : family == MpptFamily.chargerConnect
+              ? 'olys_synthetic_dual'
+              : 'chargepro_hqst_capture');
+      final settings = family == MpptFamily.chargerConnect
+          ? <int>[]
+          : fixture(family == MpptFamily.solarLife
+              ? 'solarlife_synthetic_settings'
+              : 'chargepro_hqst_settings');
       Map<String, Object?> characteristic(String uuid) => {
             'remote_id': id,
             'service_uuid': family.service,
@@ -105,11 +109,13 @@ void main() {
             requests.add(value);
             await emit(
                 'OnCharacteristicWritten', response(family.write, value));
-            final isSettings =
+            final isSettings = MpptSettingsProtocol.supports(family) &&
                 value == hex(MpptSettingsProtocol.request(family, address: 1));
-            final answer = isSettings
-                ? (reject ? withModbusCrc([1, 0x83, 2]) : settings)
-                : telemetry;
+            final answer = value == 'ffe101e2'
+                ? [255, 0xe1, 7, 0xe8]
+                : isSettings
+                    ? (reject ? withModbusCrc([1, 0x83, 2]) : settings)
+                    : telemetry;
             for (var start = 0; start < answer.length; start += 11) {
               final end =
                   start + 11 < answer.length ? start + 11 : answer.length;
@@ -130,6 +136,15 @@ void main() {
         await link.open();
         expect(link.family, family);
         final initial = await link.read();
+        if (family == MpptFamily.chargerConnect) {
+          expect(link.deviceType, 7);
+          expect(initial.auxiliaryChargeCurrent, 1.5);
+          expect(initial.hasLoadTelemetry, false);
+          expect(link.canReadSettings, false);
+          await expectLater(link.readSettings(), throwsStateError);
+          expect(requests, ['ffe101e2', 'ffe202e4']);
+          continue;
+        }
         reject = true;
         await expectLater(
             link.readSettings(), throwsA(isA<MpptRequestRejected>()));

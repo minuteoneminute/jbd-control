@@ -23,7 +23,15 @@ void main() {
     await store.save(
         'A', MpptSample(time: at, batteryVoltage: 13, pvPower: 70));
     await store.save(
-        'B', MpptSample(time: at, batteryVoltage: 25, chargeCurrent: 4));
+        'B',
+        MpptSample(
+            time: at,
+            batteryVoltage: 25,
+            chargeCurrent: 4,
+            auxiliaryBatteryVoltage: 12.8,
+            auxiliaryChargeCurrent: 1.5,
+            batteryChargeTotalWh: 12345,
+            auxiliaryChargeTotalWh: 2345));
     await store.save(
         'A',
         MpptSample(
@@ -38,6 +46,11 @@ void main() {
     expect(a.first.soc, isNull);
     expect((await store.history('A', limit: 1)).single.pvPower, 80);
     expect((await store.history('B')).single.batteryVoltage, 25);
+    final dual = (await store.history('B')).single;
+    expect(dual.auxiliaryBatteryVoltage, 12.8);
+    expect(dual.auxiliaryChargeCurrent, 1.5);
+    expect(dual.batteryChargeTotalWh, 12345);
+    expect(dual.auxiliaryChargeTotalWh, 2345);
     expect(await store.history('missing'), isEmpty);
     await store.close();
     await dir.delete(recursive: true);

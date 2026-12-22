@@ -8,6 +8,9 @@ import 'package:jbd_companion/mppt_models.dart';
 import 'package:jbd_companion/smart_manager.dart';
 import 'package:jbd_companion/main.dart';
 import 'package:jbd_companion/screens.dart';
+import 'package:jbd_companion/protocol.dart';
+import 'olys_dual_test.dart' show DualFakeMpptTransport;
+import 'monitoring_test.dart' show reading;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'controller_test.dart' show MemoryStore;
 import 'mppt_controller_test.dart'
@@ -32,6 +35,59 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
             const MethodChannel('flutter_blue_plus/methods'), null);
+  });
+  testWidgets(
+      'A dual OLYS association requires a port and compares only the explicitly selected output',
+      (tester) async {
+    tester.view.physicalSize = const Size(1000, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final savedBattery = SavedBattery('B', 'Bateria test');
+    final battery = BmsController(store: MemoryStore(), automaticPolling: false)
+      ..ready = true
+      ..connected = true
+      ..selected = savedBattery
+      ..sample = BatterySample.fromJson(
+          {...reading(DateTime.now()).toJson(), 'voltage': 12.8, 'current': 1});
+    battery.batteries.add(savedBattery);
+    final mppt = MpptController(
+        store: MemoryMpptStore(),
+        factory: (_) async => DualFakeMpptTransport());
+    await mppt.initialize();
+    final session = await mppt.add(const SavedMppt(
+        'O', 'OLYS duo', MpptFamily.chargerConnect,
+        batteryId: 'B'));
+    await session.start();
+    await tester.pumpWidget(MaterialApp(
+        theme: ronicTheme(),
+        home: SmartManagerHome(
+            battery: battery,
+            mppt: mppt,
+            batteryPage: (_, __) => const SizedBox())));
+    await tester.pumpAndSettle();
+    expect(find.text('Curent · port secundar'), findsOneWidget);
+    expect(find.text('Consumatori DC'), findsNothing);
+    expect(find.textContaining('Confirmă portul cablat fizic'), findsOneWidget);
+    expect(find.textContaining('Bilanț orientativ al acestei surse:'),
+        findsNothing);
+    await tester.ensureVisible(find.byTooltip('Opțiuni MPPT'));
+    await tester.tap(find.byTooltip('Opțiuni MPPT'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Asociază cu bateria'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bateria test · Port principal'), findsOneWidget);
+    await tester.tap(find.text('Bateria test · Port secundar'));
+    await tester.pumpAndSettle();
+    expect(session.device.batteryPort, MpptBatteryPort.auxiliary);
+    expect(find.textContaining('Port baterie MPPT: 19.2 W'), findsOneWidget);
+    expect(find.textContaining('Bilanț orientativ al acestei surse: 6.4 W'),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    battery.dispose();
+    mppt.dispose();
+    await tester.pump();
   });
   testWidgets(
       'Selecting the physical WIN model hides nonexistent LOAD values and commands',

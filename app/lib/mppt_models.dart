@@ -3,6 +3,14 @@ import 'protocol.dart';
 
 enum MpptFamily { solarLife, chargerConnect, chargePro }
 
+enum MpptBatteryPort {
+  primary('Port principal'),
+  auxiliary('Port secundar');
+
+  final String label;
+  const MpptBatteryPort(this.label);
+}
+
 /// Selected from the physical label, independently of BLE family identification.
 enum MpptModel {
   win2075K('RONIC WIN2075-K', MpptFamily.solarLife),
@@ -66,9 +74,12 @@ class SavedMppt {
   final MpptFamily family;
   final bool autoDetect;
   final String? batteryId;
+
+  /// Null is an older/unconfirmed association. A dual-output source requires a choice.
+  final MpptBatteryPort? batteryPort;
   final MpptModel? model;
   const SavedMppt(this.id, this.name, this.family,
-      {this.batteryId, this.autoDetect = false, this.model});
+      {this.batteryId, this.autoDetect = false, this.model, this.batteryPort});
   bool get loadOutputAbsent =>
       !autoDetect && model?.family == family && model?.hasLoadOutput == false;
   String get profileLabel =>
@@ -76,6 +87,7 @@ class SavedMppt {
   SavedMppt copy(
           {String? name,
           String? batteryId,
+          MpptBatteryPort? batteryPort,
           bool unlink = false,
           MpptFamily? family,
           bool? autoDetect,
@@ -83,6 +95,9 @@ class SavedMppt {
           bool clearModel = false}) =>
       SavedMppt(id, name ?? this.name, family ?? this.family,
           batteryId: unlink ? null : batteryId ?? this.batteryId,
+          batteryPort: unlink || (family != null && family != this.family)
+              ? null
+              : batteryPort ?? this.batteryPort,
           autoDetect: autoDetect ?? this.autoDetect,
           model: clearModel ||
                   (model ?? this.model)?.family != (family ?? this.family)
@@ -94,6 +109,7 @@ class SavedMppt {
         'family': family.name,
         'autoDetect': autoDetect,
         'batteryId': batteryId,
+        'batteryPort': batteryPort?.name,
         'model': model?.name,
       };
   factory SavedMppt.fromJson(Map<String, dynamic> j) => SavedMppt(
@@ -101,6 +117,9 @@ class SavedMppt {
       j['name'] as String,
       MpptFamily.values.byName(j['family'] as String),
       batteryId: j['batteryId'] as String?,
+      batteryPort: MpptBatteryPort.values
+          .where((port) => port.name == j['batteryPort'])
+          .firstOrNull,
       model: MpptModel.values
           .where((m) => m.name == j['model'] && m.family.name == j['family'])
           .firstOrNull,
@@ -115,6 +134,10 @@ class MpptSample {
   final double? loadVoltage, loadCurrent, loadPower;
   final double? controllerTemperature, batteryTemperature, soc;
   final double? solarTodayWh, solarTotalWh, loadTodayWh, loadTotalWh;
+  final double? batteryChargeTotalWh;
+  final double? auxiliaryBatteryVoltage,
+      auxiliaryChargeCurrent,
+      auxiliaryChargeTotalWh;
   final bool? loadEnabled;
   final String stage;
   final List<String> alarms;
@@ -136,16 +159,35 @@ class MpptSample {
       this.solarTotalWh,
       this.loadTodayWh,
       this.loadTotalWh,
+      this.batteryChargeTotalWh,
+      this.auxiliaryBatteryVoltage,
+      this.auxiliaryChargeCurrent,
+      this.auxiliaryChargeTotalWh,
       this.loadEnabled,
       this.stage = 'Necomunicată',
       this.alarms = const [],
       this.raw = const {}});
   double? get outputPower =>
       chargeCurrent == null ? null : batteryVoltage * chargeCurrent!;
+  bool get hasAuxiliaryOutput =>
+      auxiliaryBatteryVoltage != null || auxiliaryChargeCurrent != null;
+  bool get hasLoadTelemetry =>
+      loadVoltage != null ||
+      loadCurrent != null ||
+      loadPower != null ||
+      loadEnabled != null;
+  double? get auxiliaryOutputPower =>
+      auxiliaryBatteryVoltage == null || auxiliaryChargeCurrent == null
+          ? null
+          : auxiliaryBatteryVoltage! * auxiliaryChargeCurrent!;
   void validate() {
     if (!batteryVoltage.isFinite ||
         batteryVoltage <= 0 ||
         batteryVoltage > 200 ||
+        (auxiliaryBatteryVoltage != null &&
+            (!auxiliaryBatteryVoltage!.isFinite ||
+                auxiliaryBatteryVoltage! < 0 ||
+                auxiliaryBatteryVoltage! > 200)) ||
         (soc != null && (!soc!.isFinite || soc! < 0 || soc! > 100))) {
       throw const FormatException('Telemetrie MPPT invalidă.');
     }
@@ -168,6 +210,10 @@ class MpptSample {
         'solarTotalWh': solarTotalWh,
         'loadTodayWh': loadTodayWh,
         'loadTotalWh': loadTotalWh,
+        'batteryChargeTotalWh': batteryChargeTotalWh,
+        'auxiliaryBatteryVoltage': auxiliaryBatteryVoltage,
+        'auxiliaryChargeCurrent': auxiliaryChargeCurrent,
+        'auxiliaryChargeTotalWh': auxiliaryChargeTotalWh,
         'loadEnabled': loadEnabled,
         'stage': stage,
         'alarms': alarms,
@@ -192,6 +238,10 @@ class MpptSample {
         solarTotalWh: n('solarTotalWh'),
         loadTodayWh: n('loadTodayWh'),
         loadTotalWh: n('loadTotalWh'),
+        batteryChargeTotalWh: n('batteryChargeTotalWh'),
+        auxiliaryBatteryVoltage: n('auxiliaryBatteryVoltage'),
+        auxiliaryChargeCurrent: n('auxiliaryChargeCurrent'),
+        auxiliaryChargeTotalWh: n('auxiliaryChargeTotalWh'),
         loadEnabled: j['loadEnabled'] as bool?,
         stage: j['stage'] as String,
         alarms: (j['alarms'] as List).cast<String>(),
@@ -213,6 +263,8 @@ class EnergyComparison {
       required MpptSample? mppt,
       required bool mpptFresh,
       required bool linked,
+      MpptBatteryPort port = MpptBatteryPort.primary,
+      bool portConfirmed = false,
       DateTime? now}) {
     if (!linked ||
         battery == null ||
@@ -220,7 +272,14 @@ class EnergyComparison {
         !batteryFresh ||
         !mpptFresh ||
         batteryDemo ||
-        mppt.chargeCurrent == null) return null;
+        (mppt.hasAuxiliaryOutput && !portConfirmed)) return null;
+    final voltage = port == MpptBatteryPort.primary
+        ? mppt.batteryVoltage
+        : mppt.auxiliaryBatteryVoltage;
+    final current = port == MpptBatteryPort.primary
+        ? mppt.chargeCurrent
+        : mppt.auxiliaryChargeCurrent;
+    if (voltage == null || voltage <= 0 || current == null) return null;
     final at = now ?? DateTime.now();
     if (at.difference(battery.time).isNegative ||
         at.difference(mppt.time).isNegative ||
@@ -228,8 +287,8 @@ class EnergyComparison {
             const Duration(seconds: 15)) {
       return null;
     }
-    final delta = (battery.voltage - mppt.batteryVoltage).abs();
-    final output = mppt.outputPower!;
+    final delta = (battery.voltage - voltage).abs();
+    final output = voltage * current;
     final net = battery.voltage * battery.current;
     return EnergyComparison._(delta, output, net, output - net,
         delta > max(0.5, battery.voltage * .03));

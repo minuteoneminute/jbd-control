@@ -253,7 +253,9 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
         batteryDemo: battery.demo,
         mppt: sample,
         mpptFresh: session.fresh,
-        linked: linked);
+        linked: linked,
+        port: saved.batteryPort ?? MpptBatteryPort.primary,
+        portConfirmed: saved.batteryPort != null);
     return Card(
         child: Padding(
             padding: const EdgeInsets.all(16),
@@ -317,17 +319,45 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                 Wrap(spacing: 20, runSpacing: 16, children: [
                   _metric('Producție PV', mpptValue(sample.pvPower, 'W')),
                   _metric('Tensiune PV', mpptValue(sample.pvVoltage, 'V')),
-                  _metric('Curent baterie la MPPT',
+                  _metric(
+                      sample.hasAuxiliaryOutput
+                          ? 'Curent · port principal'
+                          : 'Curent baterie la MPPT',
                       mpptValue(sample.chargeCurrent, 'A', decimals: 2)),
-                  _metric('Tensiune la MPPT',
+                  _metric(
+                      sample.hasAuxiliaryOutput
+                          ? 'Tensiune · port principal'
+                          : 'Tensiune la MPPT',
                       mpptValue(sample.batteryVoltage, 'V', decimals: 2)),
-                  if (!saved.loadOutputAbsent)
+                  if (sample.batteryChargeTotalWh != null)
+                    _metric(
+                        'Energie cumulată · port principal',
+                        mpptValue(sample.batteryChargeTotalWh, 'Wh',
+                            decimals: 0)),
+                  if (sample.hasAuxiliaryOutput) ...[
+                    _metric(
+                        'Curent · port secundar',
+                        mpptValue(sample.auxiliaryChargeCurrent, 'A',
+                            decimals: 2)),
+                    _metric(
+                        'Tensiune · port secundar',
+                        mpptValue(sample.auxiliaryBatteryVoltage, 'V',
+                            decimals: 2)),
+                    _metric('Putere · port secundar',
+                        mpptValue(sample.auxiliaryOutputPower, 'W')),
+                    _metric(
+                        'Energie cumulată · port secundar',
+                        mpptValue(sample.auxiliaryChargeTotalWh, 'Wh',
+                            decimals: 0)),
+                  ],
+                  if (!saved.loadOutputAbsent && sample.hasLoadTelemetry)
                     _metric('Consumatori DC', mpptValue(sample.loadPower, 'W')),
                   _metric('Producție astăzi',
                       mpptValue(sample.solarTodayWh, 'Wh', decimals: 0)),
                 ]),
                 const SizedBox(height: 12),
-                Text('Etapă: ${sample.stage}'),
+                Text(
+                    'Etapă${sample.hasAuxiliaryOutput ? ' · port principal' : ''}: ${sample.stage}'),
                 if (!saved.loadOutputAbsent && sample.loadEnabled != null)
                   Text(
                       'Ieșire consumatori DC: ${sample.loadEnabled! ? 'pornită' : 'oprită'}'),
@@ -348,9 +378,17 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                 Text(linked
                     ? 'Asociat: ${battery.selected!.name}'
                     : 'Asociat cu altă baterie salvată'),
+                Text(
+                    'Ieșire asociată: ${saved.batteryPort?.label ?? (sample?.hasAuxiliaryOutput == true ? 'Neconfirmată' : 'Port principal')}'),
                 if (comparison == null)
-                  const Text(
-                      'Compararea așteaptă citiri reale, recente și la cel mult 15 s distanță, de la bateria asociată și MPPT.'),
+                  Text(sample?.hasAuxiliaryOutput == true &&
+                          saved.batteryPort == null
+                      ? 'Confirmă portul cablat fizic la baterie din „Asociază cu bateria”.'
+                      : saved.batteryPort == MpptBatteryPort.auxiliary &&
+                              sample != null &&
+                              !sample.hasAuxiliaryOutput
+                          ? 'Portul secundar nu este raportat de citirea curentă. Verifică portul asociat.'
+                          : 'Compararea așteaptă citiri reale, recente și la cel mult 15 s distanță, de la bateria asociată și MPPT.'),
                 if (comparison != null) ...[
                   Text(
                       'Diferență de tensiune: ${comparison.voltageDifference.toStringAsFixed(2)} V'),
@@ -484,30 +522,41 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
   }
 
   Future<void> _link(MpptSession session) async {
-    final choice = await showDialog<String>(
-        context: context,
-        builder: (context) => SimpleDialog(
-                title: const Text('Bateria conectată fizic la acest MPPT'),
-                children: [
-                  const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text(
-                          'Confirmă doar dacă MPPT-ul este cablat la această baterie. Tensiuni similare nu dovedesc aceeași instalație.')),
-                  SimpleDialogOption(
-                      onPressed: () => Navigator.pop(context, ''),
-                      child: const Text('Fără asociere')),
-                  for (final b
-                      in battery.batteries.where((b) => b.id != 'demo'))
-                    SimpleDialogOption(
-                        onPressed: () => Navigator.pop(context, b.id),
-                        child: Text(b.name)),
-                ]));
+    final ports = [
+      MpptBatteryPort.primary,
+      if (session.sample?.hasAuxiliaryOutput == true) MpptBatteryPort.auxiliary
+    ];
+    final choice =
+        await showDialog<({String? batteryId, MpptBatteryPort port})>(
+            context: context,
+            builder: (context) => SimpleDialog(
+                    title: const Text('Bateria conectată fizic la acest MPPT'),
+                    children: [
+                      const Padding(
+                          padding: EdgeInsets.all(16),
+                          child: Text(
+                              'Confirmă bateria și portul MPPT cablate fizic între ele. Tensiuni similare nu dovedesc aceeași instalație.')),
+                      SimpleDialogOption(
+                          onPressed: () => Navigator.pop(context,
+                              (batteryId: null, port: MpptBatteryPort.primary)),
+                          child: const Text('Fără asociere')),
+                      for (final b
+                          in battery.batteries.where((b) => b.id != 'demo'))
+                        for (final port in ports)
+                          SimpleDialogOption(
+                              onPressed: () => Navigator.pop(
+                                  context, (batteryId: b.id, port: port)),
+                              child: Text(ports.length == 1
+                                  ? b.name
+                                  : '${b.name} · ${port.label}')),
+                    ]));
     if (choice != null) {
       await _run(() => mppt.update(
           session,
           session.device.copy(
-              batteryId: choice.isEmpty ? null : choice,
-              unlink: choice.isEmpty)));
+              batteryId: choice.batteryId,
+              batteryPort: choice.port,
+              unlink: choice.batteryId == null)));
     }
   }
 
@@ -761,20 +810,7 @@ class _MpptHistoryPageState extends State<MpptHistoryPage> {
                         final dir = await getTemporaryDirectory();
                         final file = File(
                             '${dir.path}/ronic_mppt_istoric_${DateTime.now().millisecondsSinceEpoch}.csv');
-                        await file.writeAsString([
-                          'time,pv_W,pv_V,mppt_battery_V,mppt_output_A,load_W,solar_today_Wh,load_today_Wh',
-                          for (final s in all)
-                            [
-                              s.time.toUtc().toIso8601String(),
-                              s.pvPower ?? '',
-                              s.pvVoltage ?? '',
-                              s.batteryVoltage,
-                              s.chargeCurrent ?? '',
-                              s.loadPower ?? '',
-                              s.solarTodayWh ?? '',
-                              s.loadTodayWh ?? ''
-                            ].join(',')
-                        ].join('\n'));
+                        await file.writeAsString(mpptHistoryCsv(all));
                         await Share.shareXFiles([XFile(file.path)],
                             text: 'Istoric MPPT · $appName');
                       } catch (e) {
@@ -789,7 +825,7 @@ class _MpptHistoryPageState extends State<MpptHistoryPage> {
                 for (final s in data.reversed.take(100))
                   ListTile(
                       title: Text(
-                          '${mpptValue(s.pvPower, 'W')} PV · ${mpptValue(s.chargeCurrent, 'A')} spre baterie'),
+                          '${mpptValue(s.pvPower, 'W')} PV · ${mpptValue(s.chargeCurrent, 'A')} spre bateria principală${s.hasAuxiliaryOutput ? ' · ${mpptValue(s.auxiliaryChargeCurrent, 'A')} spre bateria secundară' : ''}'),
                       subtitle:
                           Text(s.time.toLocal().toString().split('.').first)),
               ]);

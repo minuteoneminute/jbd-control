@@ -2,6 +2,26 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 import 'mppt_models.dart';
 
+String mpptHistoryCsv(Iterable<MpptSample> readings) => [
+      'time,pv_W,pv_V,mppt_battery_V,mppt_output_A,load_W,solar_today_Wh,load_today_Wh,aux_battery_V,aux_output_A,aux_output_W,main_charge_total_Wh,aux_charge_total_Wh',
+      for (final s in readings)
+        [
+          s.time.toUtc().toIso8601String(),
+          s.pvPower ?? '',
+          s.pvVoltage ?? '',
+          s.batteryVoltage,
+          s.chargeCurrent ?? '',
+          s.loadPower ?? '',
+          s.solarTodayWh ?? '',
+          s.loadTodayWh ?? '',
+          s.auxiliaryBatteryVoltage ?? '',
+          s.auxiliaryChargeCurrent ?? '',
+          s.auxiliaryOutputPower ?? '',
+          s.batteryChargeTotalWh ?? '',
+          s.auxiliaryChargeTotalWh ?? ''
+        ].join(','),
+    ].join('\n');
+
 class MpptStore {
   final String? path;
   Database? _db;

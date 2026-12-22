@@ -21,6 +21,7 @@ int mpptWord(List<int> b, int i) => (b[i] << 8) | b[i + 1];
 int signedWord(int value) => value >= 0x8000 ? value - 0x10000 : value;
 
 class MpptProtocol {
+  static const supportedOlysMpptTypes = {1, 2, 3, 7, 16};
   static List<int> loadRequest(bool enabled, {int address = 1}) =>
       withModbusCrc([address, 5, 0, 0, enabled ? 255 : 0, 0]);
   static List<int> read(MpptFamily family) => switch (family) {
@@ -43,12 +44,12 @@ class MpptProtocol {
   }
 
   static MpptSample decode(MpptFamily family, List<int> frame,
-      {DateTime? time}) {
+      {DateTime? time, int? olysDeviceType}) {
     final at = time ?? DateTime.now();
     final sample = switch (family) {
       MpptFamily.solarLife => _solar(frame, at),
       MpptFamily.chargePro => _helios(frame, at),
-      MpptFamily.chargerConnect => _olys(frame, at),
+      MpptFamily.chargerConnect => _olys(frame, at, olysDeviceType),
     };
     sample.validate();
     return sample;
@@ -124,7 +125,7 @@ class MpptProtocol {
         solarTotalWh: wide(30).toDouble(),
         loadTotalWh: wide(34).toDouble(),
         loadEnabled: flags & 0x8000 != 0,
-      stage: flags & 2 != 0 ? 'MPPT' : 'Neconfirmată',
+        stage: flags & 2 != 0 ? 'MPPT' : 'Neconfirmată',
         raw: {'flags': flags});
   }
 
@@ -138,22 +139,32 @@ class MpptProtocol {
         frame.last;
   }
 
-  static MpptSample _olys(List<int> frame, DateTime time) {
+  static MpptSample _olys(List<int> frame, DateTime time, int? deviceType) {
+    if (deviceType != null && !supportedOlysMpptTypes.contains(deviceType)) {
+      throw const FormatException('Tipul OLYS nu confirmă un profil MPPT.');
+    }
     if (frame.length != 40 || frame[1] != 0xe2 || !olysValid(frame)) {
       throw const FormatException('Răspuns OLYS invalid.');
     }
     int w(int offset) => mpptWord(frame, offset);
     final flags = frame[21];
+    final dual = deviceType == 7;
+    final loadApplicable = ![1, 7, 16].contains(deviceType);
+    double total(int offset) =>
+        ((frame[offset] << 16) | w(offset + 1)).toDouble();
     return MpptSample(
         time: time,
         batteryVoltage: w(4) / 100,
         chargeCurrent: w(2) / 10,
         pvPower: w(10).toDouble(),
         pvVoltage: w(12) / 10,
-        loadVoltage: w(16) / 10,
-        loadCurrent: w(14) / 10,
-        loadPower: w(18).toDouble(),
-        solarTotalWh: ((frame[25] << 16) | w(26)).toDouble(),
+        loadVoltage: loadApplicable ? w(16) / 10 : null,
+        loadCurrent: loadApplicable ? w(14) / 10 : null,
+        loadPower: loadApplicable ? w(18).toDouble() : null,
+        batteryChargeTotalWh: total(25),
+        auxiliaryBatteryVoltage: dual ? w(8) / 100 : null,
+        auxiliaryChargeCurrent: dual ? w(6) / 10 : null,
+        auxiliaryChargeTotalWh: dual ? total(31) : null,
         stage: flags & 0x40 != 0 ? 'Încărcare' : 'Fără încărcare',
         alarms: [
           if (flags & 8 == 0) 'Temperatură controler',
@@ -162,7 +173,11 @@ class MpptProtocol {
           if (flags & 1 == 0) 'Subtensiune baterie'
         ],
         raw: {
-          'flags': flags
+          'flags': flags,
+          'deviceType': deviceType,
+          'reportedLoadVoltage': w(16) / 10,
+          'reportedLoadCurrent': w(14) / 10,
+          'reportedLoadPower': w(18),
         });
   }
 }
