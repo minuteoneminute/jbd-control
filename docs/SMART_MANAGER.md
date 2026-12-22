@@ -50,6 +50,12 @@ Analiză începută la 22 decembrie 2026. APK-uri disponibile: SolarLifeBT 1.1.7
 
 Au fost căutate separat cele trei denumiri pe Reddit. Nu s-au găsit rezultate relevante suficient de clare pentru a fundamenta implementarea; nu sunt atribuite Reddit concluzii inexistente. Sursele tehnice sunt documente de producător, observații din APK și capturi publice ale autorilor care au testat hardware. Discuțiile și recenziile sunt indicii de utilizare, nu probe de compatibilitate.
 
+## Conectare și pierderea legăturii
+
+Butonul de conectare a bateriei din panoul comun deschide direct selectorul existent Bluetooth/QR/MAC. Anularea păstrează panoul; o eroare de conectare este afișată și în sumarul bateriei. Pagina completă a bateriei rămâne accesibilă separat.
+
+Dispariția unei legături BLE MPPT marchează imediat sursa ca deconectată și dezactivează comenzile/corelarea, fără a aștepta următoarea citire programată. Ultima măsurătoare se păstrează ca neactuală. Reconectarea așteaptă închiderea transportului vechi și respectă temporizarea de reluare; un interval de citire de 180 s nu amână o reluare deja programată.
+
 ## Reguli de corelare
 
 BMS raportează curentul net la baterie. MPPT raportează curentul de la controler la magistrala bateriei. Puterea PV este la intrarea controlerului și nu este adunată încă o dată cu ieșirea spre baterie. Procentul BMS are sursă distinctă de procentul estimat de MPPT. Nu se calculează SoC din tensiune.
@@ -60,7 +66,7 @@ Diferența ieșire MPPT minus putere netă BMS este etichetată bilanț orientat
 
 - Teste pentru cadre de referință, fiecare punct de fragmentare, CRC/sumă de control, date corupte, semn/scalare, sesiuni independente, stocare, asociere și interfață pe telefon mic.
 - Suita existentă de baterii este păstrată. Identitatea și schema bazei BMS nu sunt modificate.
-- În curs: verificarea APK-ului final în emulator, completarea comenzilor/configurării MPPT din dovezi și testele fizice. Monitorizarea MPPT este în prezent destinată aplicației active; modul de fundal existent pentru baterii rămâne disponibil.
+- Verificat în emulator: instalare peste aplicația existentă, panou orizontal și vertical, pagina bateriei, revenire la panou și selector MPPT. Verificarea GitHub Actions pentru prima versiune a trecut. În curs: completarea comenzilor/configurării MPPT din dovezi și testele fizice. Monitorizarea MPPT este în prezent destinată aplicației active; modul de fundal existent pentru baterii rămâne disponibil.
 - Pentru verificarea fizică sunt necesare modelele MPPT-urilor, identificarea fiecăruia în scanare și comparația valorilor cu aplicația producătorului. Confirmarea nu poate fi dedusă numai din teste de protocol sau din emulator.
 
 Nu se ocolește autentificarea dispozitivelor, nu se introduc credențiale ascunse și nu se folosesc comenzi ghicite. Implementarea Ronic este proprie; codul și grafica producătorilor nu sunt redistribuite.

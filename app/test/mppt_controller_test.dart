@@ -69,9 +69,141 @@ class ControlledMpptTransport extends FakeMpptTransport
       loadEnabled: load);
 }
 
+class ObservedMpptTransport extends FakeMpptTransport
+    implements MpptConnectionEvents {
+  final events = StreamController<void>.broadcast(sync: true);
+  bool linkUp = true;
+  Completer<void>? closing;
+  Future<void>? _closeOperation;
+  @override
+  bool get isConnected => linkUp && !closed;
+  @override
+  Stream<void> get disconnected => events.stream;
+  void loseLink() {
+    linkUp = false;
+    events.add(null);
+  }
+
+  @override
+  Future<void> close() => _closeOperation ??= _close();
+  Future<void> _close() async {
+    if (pending != null && !pending!.isCompleted) {
+      pending!.completeError(StateError('link lost'));
+    }
+    await closing?.future;
+    await super.close();
+    await events.close();
+  }
+}
+
+class ObservedControlledMpptTransport extends ObservedMpptTransport
+    implements MpptControlTransport {
+  @override
+  bool get canSwitchLoad => true;
+  @override
+  Future<void> switchLoad(bool enabled) async {}
+  @override
+  Future<MpptSample> read() async {
+    final sample = await super.read();
+    return MpptSample(
+        time: sample.time,
+        batteryVoltage: sample.batteryVoltage,
+        chargeCurrent: sample.chargeCurrent,
+        loadEnabled: false);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  test(
+      'Retry backoff overrides a long polling interval without reconnecting early',
+      () async {
+    var now = DateTime.utc(2026, 12, 22);
+    var attempts = 0;
+    final s =
+        MpptSession(const SavedMppt('A', 'A', MpptFamily.solarLife), (_) async {
+      attempts++;
+      return FakeMpptTransport()..fail = true;
+    }, MemoryMpptStore(), () => 180, clock: () => now);
+    await s.start();
+    expect(attempts, 1);
+    now = now.add(const Duration(seconds: 9));
+    await s.tick();
+    expect(attempts, 1);
+    now = now.add(const Duration(seconds: 1));
+    await s.tick();
+    expect(attempts, 2);
+    now = now.add(const Duration(seconds: 19));
+    await s.tick();
+    expect(attempts, 2);
+    now = now.add(const Duration(seconds: 1));
+    await s.tick();
+    expect(attempts, 3);
+    await s.stop();
+    s.dispose();
+  });
+  test(
+      'Disconnect invalidates freshness immediately at a 180 second polling interval',
+      () async {
+    final link = ObservedControlledMpptTransport();
+    final s = MpptSession(const SavedMppt('A', 'A', MpptFamily.solarLife),
+        (_) async => link, MemoryMpptStore(), () => 180);
+    await s.start();
+    final previous = s.sample;
+    expect(s.fresh, true);
+    expect(s.canSwitchLoad, true);
+    link.loseLink();
+    expect(s.connected, false);
+    expect(s.fresh, false);
+    expect(s.canSwitchLoad, false);
+    expect(s.sample, same(previous));
+    expect(s.error, contains('deconectat'));
+    await s.stop();
+    expect(link.closed, true);
+    s.dispose();
+  });
+  test(
+      'Reconnect waits for old link cleanup; stopped sessions do not reconnect',
+      () async {
+    final first = ObservedMpptTransport()..closing = Completer<void>();
+    final second = ObservedMpptTransport();
+    var connects = 0;
+    final s = MpptSession(
+        const SavedMppt('A', 'A', MpptFamily.solarLife),
+        (_) async => ++connects == 1 ? first : second,
+        MemoryMpptStore(),
+        () => 180);
+    await s.start();
+    first.loseLink();
+    final refresh = s.tick(force: true);
+    await Future<void>.delayed(Duration.zero);
+    expect(connects, 1);
+    first.closing!.complete();
+    await refresh;
+    expect(connects, 2);
+    expect(s.fresh, true);
+    await s.stop();
+    await s.tick(force: true);
+    expect(connects, 2);
+    expect(second.closed, true);
+    s.dispose();
+  });
+  test('Disconnect during a pending read does not publish an invalid reading',
+      () async {
+    final link = ObservedMpptTransport()..pending = Completer<MpptSample>();
+    final s = MpptSession(const SavedMppt('A', 'A', MpptFamily.chargePro),
+        (_) async => link, MemoryMpptStore(), () => 180);
+    final start = s.start();
+    await Future<void>.delayed(Duration.zero);
+    link.loseLink();
+    await start;
+    expect(s.sample, isNull);
+    expect(s.fresh, false);
+    expect(s.busy, false);
+    await s.stop();
+    s.dispose();
+  });
   test('Failed GATT discovery remains available in exported diagnostics',
       () async {
     final s = MpptSession(

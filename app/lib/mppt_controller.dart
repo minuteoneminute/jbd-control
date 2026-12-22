@@ -18,19 +18,41 @@ class MpptSession extends ChangeNotifier {
   final int Function() interval;
   MpptSample? sample;
   MpptTransport? _transport;
+  StreamSubscription<void>? _disconnects;
   bool enabled = false, busy = false, connected = false, _disposed = false;
   String error = '', storageError = '';
   Map<String, Object?> diagnostic = {};
   DateTime? _lastAttempt, _retryAt, _lastSaved;
   int _failures = 0;
   Future<void>? _operation;
-  MpptSession(this.device, this.factory, this.store, this.interval);
+  Future<void> _closing = Future.value();
+  final DateTime Function() _now;
+  MpptSession(this.device, this.factory, this.store, this.interval,
+      {DateTime Function()? clock})
+      : _now = clock ?? DateTime.now;
+  Future<void> _detachConnectionEvents() async {
+    final subscription = _disconnects;
+    _disconnects = null;
+    await subscription?.cancel();
+  }
+
+  void _connectionLost(MpptTransport source) {
+    if (_disposed || !identical(source, _transport)) return;
+    connected = false;
+    diagnostic = source.diagnostic;
+    _transport = null;
+    _retryAt = _now().add(const Duration(seconds: 10));
+    if (enabled) error = 'MPPT deconectat. Reconectare automată în curs.';
+    unawaited(_detachConnectionEvents());
+    _closing = source.close().catchError((Object _) {});
+    notifyListeners();
+  }
+
   bool get fresh =>
       connected &&
       sample != null &&
-      !DateTime.now().difference(sample!.time).isNegative &&
-      DateTime.now().difference(sample!.time) <=
-          ReadingSchedule.freshness(interval());
+      !_now().difference(sample!.time).isNegative &&
+      _now().difference(sample!.time) <= ReadingSchedule.freshness(interval());
   bool get canSwitchLoad =>
       fresh &&
       !busy &&
@@ -68,11 +90,12 @@ class MpptSession extends ChangeNotifier {
       connected = false;
       final transport = _transport;
       _transport = null;
+      await _detachConnectionEvents();
       diagnostic = transport?.diagnostic ?? diagnostic;
       try {
         await transport?.close();
       } catch (_) {}
-      _retryAt = DateTime.now().add(const Duration(seconds: 10));
+      _retryAt = _now().add(const Duration(seconds: 10));
       rethrow;
     } finally {
       busy = false;
@@ -91,12 +114,13 @@ class MpptSession extends ChangeNotifier {
   Future<void> tick({bool force = false}) =>
       _operation ??= _tick(force: force).whenComplete(() => _operation = null);
   Future<void> _tick({bool force = false}) async {
-    final now = DateTime.now();
+    final now = _now();
     if (!enabled ||
         _disposed ||
         (!force &&
-            ((_retryAt != null && now.isBefore(_retryAt!)) ||
-                (_lastAttempt != null &&
+            (_retryAt != null
+                ? now.isBefore(_retryAt!)
+                : (_lastAttempt != null &&
                     now.difference(_lastAttempt!).inSeconds < interval())))) {
       return;
     }
@@ -104,6 +128,8 @@ class MpptSession extends ChangeNotifier {
     _lastAttempt = now;
     notifyListeners();
     try {
+      await _closing;
+      if (!enabled || _disposed) return;
       if (_transport == null) {
         final transport = await factory(device);
         if (!enabled || _disposed) {
@@ -111,6 +137,13 @@ class MpptSession extends ChangeNotifier {
           return;
         }
         _transport = transport;
+        if (transport is MpptConnectionEvents) {
+          _disconnects =
+              transport.disconnected.listen((_) => _connectionLost(transport));
+          if (!transport.isConnected) {
+            throw StateError('MPPT deconectat înainte de prima citire.');
+          }
+        }
       }
       final reading = await _transport!.read();
       reading.validate();
@@ -139,12 +172,13 @@ class MpptSession extends ChangeNotifier {
           : _transport?.diagnostic ?? diagnostic;
       final failed = _transport;
       _transport = null;
+      await _detachConnectionEvents();
       try {
         await failed?.close();
       } catch (_) {}
       _failures++;
-      _retryAt = DateTime.now()
-          .add(Duration(seconds: min(120, 5 * (1 << min(_failures, 4)))));
+      _retryAt =
+          _now().add(Duration(seconds: min(120, 5 * (1 << min(_failures, 4)))));
     } finally {
       busy = false;
       if (!_disposed) notifyListeners();
@@ -158,8 +192,10 @@ class MpptSession extends ChangeNotifier {
     try {
       await _operation;
     } catch (_) {/* Failure is already recorded by the operation. */}
+    await _closing;
     final transport = _transport;
     _transport = null;
+    await _detachConnectionEvents();
     try {
       await transport?.close();
     } finally {

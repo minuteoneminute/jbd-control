@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jbd_companion/widgets.dart';
 import 'package:jbd_companion/controller.dart';
@@ -6,6 +7,7 @@ import 'package:jbd_companion/mppt_controller.dart';
 import 'package:jbd_companion/mppt_models.dart';
 import 'package:jbd_companion/smart_manager.dart';
 import 'package:jbd_companion/main.dart';
+import 'package:jbd_companion/screens.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'controller_test.dart' show MemoryStore;
 import 'mppt_controller_test.dart' show MemoryMpptStore, FakeMpptTransport;
@@ -15,6 +17,41 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({'automaticUpdates': false});
     FlutterSecureStorage.setMockInitialValues({});
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('flutter_blue_plus/methods'),
+            (call) async => switch (call.method) {
+                  'flutterRestart' => 0,
+                  'getAdapterState' => {'adapter_state': 4},
+                  'isSupported' => true,
+                  _ => true,
+                });
+  });
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('flutter_blue_plus/methods'), null);
+  });
+  testWidgets(
+      'Hub connects battery directly through the existing picker and cancellation stays on hub',
+      (tester) async {
+    final battery = BmsController(store: MemoryStore())..ready = true;
+    final mppt = MpptController(store: MemoryMpptStore());
+    await mppt.initialize();
+    await tester.pumpWidget(JbdApp(controller: battery, mpptController: mppt));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Conectează bateria'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DeviceSheet), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(DeviceSheet), findsNothing);
+    expect(find.text('Energia ta, într-un singur loc.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    battery.dispose();
+    mppt.dispose();
+    await tester.pump();
   });
   testWidgets(
       'Production app starts at the hub and retains battery navigation across switches',
@@ -25,7 +62,7 @@ void main() {
     await tester.pumpWidget(JbdApp(controller: battery, mpptController: mppt));
     await tester.pumpAndSettle();
     expect(find.text('Energia ta, într-un singur loc.'), findsOneWidget);
-    await tester.tap(find.text('Conectează bateria'));
+    await tester.tap(find.byTooltip('Deschide toate funcțiile bateriei'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Control'));
     await tester.pumpAndSettle();
@@ -35,7 +72,7 @@ void main() {
     await tester.tap(find.byTooltip('Panou energie'));
     await tester.pumpAndSettle();
     expect(find.text('Adaugă MPPT'), findsOneWidget);
-    await tester.tap(find.text('Conectează bateria'));
+    await tester.tap(find.byTooltip('Deschide toate funcțiile bateriei'));
     await tester.pumpAndSettle();
     expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
@@ -68,7 +105,7 @@ void main() {
     expect(find.text('Conectează bateria'), findsOneWidget);
     expect(find.text('Adaugă MPPT'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Conectează bateria'));
+    await tester.tap(find.byTooltip('Deschide toate funcțiile bateriei'));
     await tester.pumpAndSettle();
     expect(find.text('Retour panou'), findsOneWidget);
     await tester.tap(find.text('Retour panou'));

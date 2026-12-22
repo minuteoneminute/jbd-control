@@ -1,7 +1,9 @@
-# Ronic Smart Manager 1.1
+# Ronic Smart Manager 1.1.1
 
 Panou de energie pentru baterii și controlere solare Bluetooth. Funcțiile existente ale bateriilor sunt păstrate, inclusiv istoricul, celulele, configurarea, comenzile, monitorizarea și actualizările.
 
+- Conectarea bateriei se deschide direct din panoul comun, prin selectorul Bluetooth/QR/MAC existent.
+- Pierderea conexiunii MPPT invalidează imediat starea și comenzile, inclusiv la intervale de citire de 180 s. Reconectarea urmează temporizarea de reluare, independent de intervalul normal de citire.
 - Adăugare și monitorizare independentă pentru familiile SolarLifeBT/Lumiax, ChargerConnect/OLYS și ChargePro/Helios.
 - Mai multe MPPT-uri salvate, fiecare cu propria sesiune și propriul istoric local; export CSV și diagnostic JSON.
 - Asociere confirmată cu bateria cablată fizic; comparații numai între citiri reale, recente și apropiate în timp. Datele BMS și MPPT sunt identificate separat.

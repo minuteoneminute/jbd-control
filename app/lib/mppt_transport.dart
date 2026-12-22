@@ -14,6 +14,12 @@ abstract class MpptControlTransport implements MpptTransport {
   Future<void> switchLoad(bool enabled);
 }
 
+/// Optional connection events for transports whose link can disappear between reads.
+abstract class MpptConnectionEvents implements MpptTransport {
+  bool get isConnected;
+  Stream<void> get disconnected;
+}
+
 class MpptConnectionFailure implements Exception {
   final String message;
   final Map<String, Object?> diagnostic;
@@ -22,7 +28,7 @@ class MpptConnectionFailure implements Exception {
   String toString() => message;
 }
 
-class BleMpptTransport implements MpptControlTransport {
+class BleMpptTransport implements MpptControlTransport, MpptConnectionEvents {
   final BluetoothDevice device;
   final MpptFamily family;
   late final MpptFrameDecoder _decoder = MpptFrameDecoder(family);
@@ -34,10 +40,27 @@ class BleMpptTransport implements MpptControlTransport {
   int? _function, _responseAddress;
   bool _echo = false;
   bool _closed = false;
+  bool _reportedDisconnect = false;
+  final _disconnections = StreamController<void>.broadcast(sync: true);
   int? deviceType;
   final List<Map<String, Object?>> _trace = [];
   final List<Map<String, Object?>> _services = [];
   BleMpptTransport(this.device, this.family);
+  @override
+  bool get isConnected =>
+      !_closed && !_reportedDisconnect && device.isConnected;
+  @override
+  Stream<void> get disconnected => _disconnections.stream;
+
+  void _connectionLost(Object error) {
+    if (_closed) return;
+    final pending = _pending;
+    if (pending != null && !pending.isCompleted) pending.completeError(error);
+    if (!_reportedDisconnect) {
+      _reportedDisconnect = true;
+      _disconnections.add(null);
+    }
+  }
 
   Future<void> open() async {
     try {
@@ -76,18 +99,12 @@ class BleMpptTransport implements MpptControlTransport {
             'Dispozitivul nu oferă profilul Bluetooth ${family.label}.');
       }
       _rx = notify.onValueReceived.listen(_receive, onError: (Object error) {
-        final pending = _pending;
-        if (pending != null && !pending.isCompleted) {
-          pending.completeError(error);
-        }
+        _connectionLost(error);
       });
       await notify.setNotifyValue(true);
       _connection = device.connectionState.listen((state) {
         if (state != BluetoothConnectionState.disconnected || _closed) return;
-        final pending = _pending;
-        if (pending != null && !pending.isCompleted) {
-          pending.completeError(StateError('MPPT deconectat.'));
-        }
+        _connectionLost(StateError('MPPT deconectat.'));
       });
       if (family == MpptFamily.chargerConnect) {
         final identity = await _exchange([255, 0xe1, 1, 0xe2], command: 0xe1);
@@ -208,6 +225,10 @@ class BleMpptTransport implements MpptControlTransport {
     }
     await _rx?.cancel();
     await _connection?.cancel();
-    await device.disconnect();
+    try {
+      await device.disconnect();
+    } finally {
+      await _disconnections.close();
+    }
   }
 }

@@ -11,6 +11,7 @@ import 'mppt_controller.dart';
 import 'mppt_models.dart';
 import 'mppt_store.dart';
 import 'palette.dart';
+import 'screens.dart';
 
 String mpptValue(double? value, String unit, {int decimals = 1}) =>
     value == null ? '— $unit' : '${value.toStringAsFixed(decimals)} $unit';
@@ -45,6 +46,14 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
 
   bool _batteryOpen = false;
   void _batteryPage() => setState(() => _batteryOpen = true);
+  Future<void> _connectBattery() async {
+    await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: context.tones.surface,
+        builder: (_) => DeviceSheet(c: battery));
+  }
+
   Future<void> _addMppt() async {
     await showModalBottomSheet<void>(
         context: context,
@@ -81,11 +90,21 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
               const SizedBox(height: 20),
               Wrap(spacing: 12, runSpacing: 12, children: [
                 FilledButton.icon(
-                    onPressed: _batteryPage,
+                    onPressed: !battery.ready
+                        ? null
+                        : battery.connected
+                            ? _batteryPage
+                            : battery.busy ||
+                                    battery.connecting ||
+                                    battery.testingConnection
+                                ? null
+                                : _connectBattery,
                     icon: const Icon(Icons.battery_charging_full),
-                    label: Text(battery.connected
-                        ? 'Deschide bateria'
-                        : 'Conectează bateria')),
+                    label: Text(battery.connecting
+                        ? 'Se conectează…'
+                        : battery.connected
+                            ? 'Deschide bateria'
+                            : 'Conectează bateria')),
                 FilledButton.tonalIcon(
                     onPressed: mppt.ready ? _addMppt : null,
                     icon: const Icon(Icons.solar_power),
@@ -130,17 +149,24 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                   icon: const Icon(Icons.arrow_forward))
             ]),
             Text(
-                battery.demo
-                    ? 'DEMO · date simulate'
-                    : battery.fresh
-                        ? 'Conectată · BMS'
-                        : battery.sample == null
-                            ? 'Neconectată'
-                            : 'Ultima citire · BMS deconectat sau date neactuale',
+                battery.connecting
+                    ? 'Conectare baterie în curs…'
+                    : battery.demo
+                        ? 'DEMO · date simulate'
+                        : battery.fresh
+                            ? 'Conectată · BMS'
+                            : battery.sample == null
+                                ? 'Neconectată'
+                                : 'Ultima citire · BMS deconectat sau date neactuale',
                 style: TextStyle(
                     color: battery.fresh && !battery.demo
                         ? context.tones.accentGreen
                         : context.tones.muted)),
+            if (battery.error.isNotEmpty)
+              Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(battery.error,
+                      style: TextStyle(color: context.tones.error))),
             if (battery.sample != null) ...[
               const SizedBox(height: 12),
               Wrap(spacing: 22, runSpacing: 12, children: [
