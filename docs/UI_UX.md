@@ -19,3 +19,7 @@ Au fost consultate documentația [VictronConnect](https://www.victronenergy.com/
 `smart_manager_test.dart` verifică limitele de derulare, accesul din desen/carduri, aceeași navigare pentru ambele dispozitive, extinderea detaliilor, date necunoscute, teme, preferințe și ecran de 320 px la text de 100%/200%. `readability_ui_test.dart`, `dashboard_cards_test.dart` și testele existente păstrează verificările de accesibilitate, teme, celule, istoric, comenzi și parametri. Previzualizările sunt randări Flutter cu fonturile reale și date sintetice, nu teste radio pe controlere fizice.
 
 Capturi în `app/build/verification`: `readability_unified_system_*`, `readability_battery_only_*`, `readability_compact_battery_details_*`, `readability_compact_mppt_*`, `readability_compact_preferences_*`, `readability_compact_battery_*` și `readability_compact_menu_*`.
+
+## Rafinare grafică — 1.3.1
+
+Bateria folosește un singur desen vectorial în ambele moduri: carcasă în perspectivă, borne roșie/neagră și marcaje de polaritate, mâner, afișaj cu contrast propriu și bară segmentată de încărcare. Ultimul segment este proporțional, astfel încât 99% nu este desenat drept 100%. Cablu și retur ajung la bornele desenate; segmentele animate urmăresc sensul fluxului net. În modul baterie, capetele externe nu sunt etichetate ca încărcător sau consumator identificat. Desenul este o ilustrație a datelor, nu o identificare a carcasei/modelului fizic. Dimensiunile panoului rămân 320 × 190 și 320 × 248.

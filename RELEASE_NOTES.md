@@ -1,3 +1,9 @@
+# Ronic Smart Manager 1.3.1
+
+- Baterie redesenată, cu carcasă în perspectivă, mâner, borne marcate și afișaj lizibil în ambele teme.
+- Același desen în modul baterie și în sistemul comun; cabluri către borne, animație mai discretă și nivel segmentat proporțional cu procentul raportat.
+- Dimensiunile panoului și accesul prin apăsare sunt păstrate, inclusiv preferința pentru mișcare redusă și oprirea animației pe date neactuale.
+
 # Ronic Smart Manager 1.3.0
 
 - Interfață uniformizată: texte și valori mai discrete, carduri, selecții și spațieri coerente în ambele teme.

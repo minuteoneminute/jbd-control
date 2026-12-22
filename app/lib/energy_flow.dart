@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'palette.dart';
+import 'palette.dart' show RonicPalette, RonicThemeContext;
 import 'protocol.dart';
 import 'system_summary.dart';
 
@@ -190,10 +190,10 @@ class _EnergyFlowDiagramState extends State<EnergyFlowDiagram>
                                     child: const SizedBox.expand()))),
                       if (widget.onBatteryTap != null)
                         Positioned(
-                            left: box.maxWidth * 232 / 320,
-                            top: box.maxHeight * 95 / 248,
-                            width: box.maxWidth * 64 / 320,
-                            height: box.maxHeight * 64 / 248,
+                            left: box.maxWidth * 224 / 320,
+                            top: box.maxHeight * 90 / 248,
+                            width: box.maxWidth * 80 / 320,
+                            height: box.maxHeight * 80 / 248,
                             child: Semantics(
                                 button: true,
                                 label: 'Deschide bateria',
@@ -275,35 +275,38 @@ abstract class _FlowPainter extends CustomPainter {
   void cable(Canvas c, Path path, Color color,
       {bool flowing = false, bool reverse = false}) {
     c.drawPath(
-        path.shift(const Offset(0, 5)),
+        path.shift(const Offset(0, 1.5)),
         Paint()
-          ..color = dark ? const Color(0xff080e0c) : const Color(0xffb3bcb0)
+          ..color = Colors.black.withOpacity(dark ? .22 : .10)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
+          ..strokeWidth = 5
           ..strokeCap = StrokeCap.round);
     c.drawPath(
         path,
         Paint()
-          ..color = color.withOpacity(.22)
+          ..color = dark ? const Color(0xff303c37) : const Color(0xffb7c1ba)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 8
+          ..strokeWidth = 4
           ..strokeCap = StrokeCap.round);
     c.drawPath(
         path,
         Paint()
-          ..color = color.withOpacity(.7)
+          ..color = color.withOpacity(.65)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
+          ..strokeWidth = 1.8
           ..strokeCap = StrokeCap.round);
     if (!flowing) return;
     for (final m in path.computeMetrics()) {
-      for (var n = 0; n < 4; n++) {
-        final t = (phase + n / 4) % 1;
-        final at = m.getTangentForOffset(m.length * (reverse ? 1 - t : t));
-        if (at != null) {
-          c.drawCircle(at.position, 6, Paint()..color = color.withOpacity(.10));
-          c.drawCircle(at.position, 2.4, Paint()..color = color);
-        }
+      for (var n = 0; n < 2; n++) {
+        final progress = (phase + n / 2) % 1;
+        final at = m.length * (reverse ? 1 - progress : progress);
+        c.drawPath(
+            m.extractPath(math.max(0, at - 9), math.min(m.length, at + 3)),
+            Paint()
+              ..color = color
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2.8
+              ..strokeCap = StrokeCap.round);
       }
       final arrow = m.getTangentForOffset(m.length * .55);
       if (arrow != null) {
@@ -312,17 +315,193 @@ abstract class _FlowPainter extends CustomPainter {
         c.drawPath(
             Path()
               ..moveTo(
-                  tip.dx - 5 * math.cos(a - .6), tip.dy - 5 * math.sin(a - .6))
+                  tip.dx - 4 * math.cos(a - .6), tip.dy - 4 * math.sin(a - .6))
               ..lineTo(tip.dx, tip.dy)
               ..lineTo(
-                  tip.dx - 5 * math.cos(a + .6), tip.dy - 5 * math.sin(a + .6)),
+                  tip.dx - 4 * math.cos(a + .6), tip.dy - 4 * math.sin(a + .6)),
             Paint()
               ..color = color
               ..style = PaintingStyle.stroke
-              ..strokeWidth = 1.7
+              ..strokeWidth = 1.3
               ..strokeCap = StrokeCap.round);
       }
     }
+  }
+
+  Offset positiveTerminal(Rect box) =>
+      Offset(box.left + box.width * .26, box.top + box.height * 16 / 104);
+  Offset negativeTerminal(Rect box) =>
+      Offset(box.left + box.width * .74, box.top + box.height * 16 / 104);
+
+  /// One piece of device artwork is shared by the standalone and paired views.
+  /// Only the segment rail represents SoC; case shading is purely decorative.
+  void batteryCase(Canvas c, Rect box, int soc,
+      {required bool fresh, bool charging = false}) {
+    c.save();
+    c.translate(box.left, box.top);
+    c.scale(box.width / 100, box.height / 104);
+    final level = fresh ? const Color(0xff9cdd63) : const Color(0xffa3ada6);
+    c.drawOval(
+        const Rect.fromLTWH(5, 95, 92, 7),
+        Paint()
+          ..color = Colors.black.withOpacity(dark ? .22 : .12)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    for (final x in [20.0, 70.0]) {
+      c.drawRRect(
+          RRect.fromRectAndRadius(
+              Rect.fromLTWH(x, 92, 13, 7), const Radius.circular(2)),
+          Paint()..color = const Color(0xff1a2420));
+    }
+    // Rear handle and lid: a small perspective offset gives the case depth.
+    final handle = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRRect(RRect.fromRectAndRadius(
+          const Rect.fromLTWH(36, 5, 29, 17), const Radius.circular(5)))
+      ..addRRect(RRect.fromRectAndRadius(
+          const Rect.fromLTWH(41, 9, 19, 9), const Radius.circular(2)));
+    c.drawPath(handle, Paint()..color = const Color(0xff5d6b64));
+    c.drawPath(
+        Path()
+          ..moveTo(88, 28)
+          ..lineTo(96, 18)
+          ..lineTo(96, 86)
+          ..lineTo(88, 96)
+          ..close(),
+        Paint()
+          ..shader = const LinearGradient(
+                  colors: [Color(0xff293631), Color(0xff14201b)])
+              .createShader(const Rect.fromLTWH(88, 18, 8, 78)));
+    final lid = Path()
+      ..moveTo(8, 28)
+      ..lineTo(18, 18)
+      ..lineTo(96, 18)
+      ..lineTo(88, 28)
+      ..close();
+    c.drawPath(
+        lid,
+        Paint()
+          ..shader = const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xff738079), Color(0xff46584e)])
+              .createShader(const Rect.fromLTWH(8, 18, 88, 10)));
+    c.drawPath(
+        lid,
+        Paint()
+          ..color = const Color(0xff9aa79d).withOpacity(.45)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .7);
+    final front = RRect.fromRectAndRadius(
+        const Rect.fromLTWH(8, 28, 80, 68), const Radius.circular(8));
+    c.drawRRect(
+        front,
+        Paint()
+          ..shader = const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xff42534a),
+                Color(0xff27362e),
+                Color(0xff202d26)
+              ]).createShader(const Rect.fromLTWH(8, 28, 80, 68)));
+    c.drawRRect(
+        front,
+        Paint()
+          ..color = const Color(0xff91a28e).withOpacity(.45)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .8);
+    c.drawLine(
+        const Offset(11, 40),
+        const Offset(85, 40),
+        Paint()
+          ..color = const Color(0xffa4b69c).withOpacity(.16)
+          ..strokeWidth = .7);
+    text(c, 'RONIC', const Offset(48, 36),
+        size: 7.5, color: const Color(0xffb9c9b0), weight: FontWeight.w700);
+    final screen = RRect.fromRectAndRadius(
+        const Rect.fromLTWH(17, 46, 62, 31), const Radius.circular(5));
+    c.drawRRect(
+        screen,
+        Paint()
+          ..shader = const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xff0a1710), Color(0xff13251a)])
+              .createShader(const Rect.fromLTWH(17, 46, 62, 31)));
+    c.drawRRect(
+        screen,
+        Paint()
+          ..color = const Color(0xff70806a).withOpacity(.4)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .6);
+    text(c, '${soc.clamp(0, 100)}%', const Offset(48, 62),
+        size: 24, color: level, width: 60, weight: FontWeight.w600);
+    // A partially filled final segment keeps 1%, 99% and 100% distinct.
+    for (var i = 0; i < 10; i++) {
+      final segment = Rect.fromLTWH(20 + i * 5.7, 82, 4.1, 3);
+      final shape = RRect.fromRectAndRadius(segment, const Radius.circular(.8));
+      c.drawRRect(shape, Paint()..color = const Color(0xff0e1c14));
+      final fraction = (soc.clamp(0, 100) / 10 - i).clamp(0.0, 1.0);
+      if (fraction > 0) {
+        c.save();
+        c.clipRRect(shape);
+        c.drawRect(
+            Rect.fromLTWH(segment.left, segment.top, segment.width * fraction,
+                segment.height),
+            Paint()..color = level);
+        c.restore();
+      }
+    }
+    text(c, 'ENERGY', const Offset(48, 91),
+        size: 4.8, color: const Color(0xff94a58d));
+    if (charging && fresh) {
+      c.drawPath(
+          Path()
+            ..moveTo(83, 49)
+            ..lineTo(79, 56)
+            ..lineTo(82, 56)
+            ..lineTo(79, 63)
+            ..lineTo(85, 54)
+            ..lineTo(82, 54)
+            ..close(),
+          Paint()..color = level);
+    }
+    for (final p in [
+      const Offset(13, 34),
+      const Offset(83, 34),
+      const Offset(13, 91),
+      const Offset(83, 91)
+    ]) {
+      c.drawCircle(p, 1.1, Paint()..color = const Color(0xff819184));
+      c.drawLine(
+          p - const Offset(.6, 0),
+          p + const Offset(.6, 0),
+          Paint()
+            ..color = const Color(0xff26372c)
+            ..strokeWidth = .65);
+    }
+    // Insulated red/black bases with metal studs and polarity markings.
+    for (final (x, color, polarity) in [
+      (26.0, const Color(0xffd75a4c), '+'),
+      (74.0, const Color(0xff202a25), '−')
+    ]) {
+      c.drawRRect(
+          RRect.fromRectAndRadius(
+              Rect.fromCenter(center: Offset(x, 19), width: 15, height: 7),
+              const Radius.circular(2)),
+          Paint()..color = color);
+      c.drawOval(Rect.fromCenter(center: Offset(x, 16), width: 12, height: 5),
+          Paint()..color = color);
+      c.drawRRect(
+          RRect.fromRectAndRadius(
+              Rect.fromLTWH(x - 2.4, 10, 4.8, 7), const Radius.circular(1)),
+          Paint()..color = const Color(0xffb7c0b9));
+      c.drawOval(Rect.fromCenter(center: Offset(x, 10), width: 4.8, height: 2),
+          Paint()..color = const Color(0xffe0e5df));
+      text(c, polarity, Offset(x + 11, 23),
+          size: 7, color: const Color(0xffc7d1c4));
+    }
+    c.restore();
   }
 
   void paintConnectedSystem(
@@ -348,9 +527,19 @@ abstract class _FlowPainter extends CustomPainter {
     final output = Path()
       ..moveTo(70, 159)
       ..cubicTo(70, 180, 125, 180, 167, 180);
+    const batteryBox = Rect.fromLTWH(224, 90, 80, 80);
+    final positive = positiveTerminal(batteryBox);
+    final negative = negativeTerminal(batteryBox);
     final batteryWire = Path()
       ..moveTo(167, 180)
-      ..cubicTo(211, 180, 264, 186, 264, 159);
+      ..cubicTo(202, 180, 218, 185, 218, 150)
+      ..cubicTo(218, 120, 228, 101, positive.dx, positive.dy);
+    final returnWire = Path()
+      ..moveTo(167, 186)
+      ..cubicTo(201, 186, 222, 193, 222, 154)
+      ..cubicTo(222, 109, 224, 91, 254, 91)
+      ..cubicTo(270, 91, 279, 94, negative.dx, negative.dy);
+    cable(canvas, returnWire, muted.withOpacity(.4));
     cable(canvas, solar, amber, flowing: (panelWatts ?? 0) > .5);
     cable(canvas, output, green, flowing: snapshot.solarW > .5);
     cable(canvas, batteryWire, snapshot.batteryW < -.5 ? red : green,
@@ -469,49 +658,8 @@ abstract class _FlowPainter extends CustomPainter {
 
     canvas.restore();
     text(canvas, 'BATERIE', const Offset(264, 83), size: 9, color: muted);
-    canvas.save();
-    canvas.translate(232, 95);
-    canvas.scale(64 / 78, 64 / 90);
-    canvas.translate(-215, -140);
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(
-            const Rect.fromLTWH(229, 132, 12, 8), const Radius.circular(2)),
-        Paint()..color = red);
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(
-            const Rect.fromLTWH(267, 132, 12, 8), const Radius.circular(2)),
-        Paint()..color = muted);
-    final batteryBox = RRect.fromRectAndRadius(
-        const Rect.fromLTWH(215, 140, 78, 90), const Radius.circular(12));
-    canvas.drawRRect(batteryBox.shift(const Offset(0, 4)),
-        Paint()..color = Colors.black.withOpacity(.12));
-    canvas.drawRRect(
-        batteryBox,
-        Paint()
-          ..color = dark ? const Color(0xff243327) : const Color(0xffe4eedc));
-    canvas.drawRRect(
-        batteryBox,
-        Paint()
-          ..color = palette.accentGreen.withOpacity(.45)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2);
-    canvas.save();
-    canvas.clipRRect(batteryBox);
-    final filled = 84 * soc.clamp(0, 100) / 100;
-    canvas.drawRect(
-        Rect.fromLTWH(219, 226 - filled, 70, filled),
-        Paint()
-          ..shader = LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [green.withOpacity(.2), green.withOpacity(.04)])
-              .createShader(const Rect.fromLTWH(219, 143, 70, 83)));
-    canvas.restore();
-    text(canvas, '$soc%', const Offset(254, 182),
-        size: 23, color: palette.accentGreen, weight: FontWeight.w600);
-    text(canvas, 'RONIC', const Offset(254, 213), size: 8, color: muted);
-
-    canvas.restore();
+    batteryCase(canvas, batteryBox, soc,
+        fresh: true, charging: snapshot.batteryW > .5);
     text(canvas, '${snapshot.solarW.toStringAsFixed(1)} W',
         const Offset(70, 198),
         size: 13, color: palette.accentGreen);
@@ -583,43 +731,22 @@ class _BatteryFlowPainter extends _FlowPainter {
           ..shader = RadialGradient(
                   colors: [color.withOpacity(.10), color.withOpacity(0)])
               .createShader(const Rect.fromLTWH(10, 7, 170, 170)));
+    const box = Rect.fromLTWH(31, 27, 120, 120);
+    final positive = positiveTerminal(box), negative = negativeTerminal(box);
     final wire = Path()
-      ..moveTo(125, 115)
-      ..cubicTo(125, 167, 245, 167, 245, 140);
-    // The branch represents battery net flow. Its other end deliberately has
-    // no device: the battery alone cannot identify a charger or measure loads.
+      ..moveTo(positive.dx, positive.dy)
+      ..cubicTo(13, 30, 7, 67, 13, 121)
+      ..cubicTo(20, 167, 174, 157, 243, 151);
+    final returnWire = Path()
+      ..moveTo(negative.dx, negative.dy)
+      ..cubicTo(154, 31, 163, 45, 163, 66)
+      ..cubicTo(163, 99, 145, 127, 241, 143);
+    // Both open-ended leads are decorative battery connections. Without a
+    // paired controller we cannot identify the external source or the loads.
+    cable(c, returnWire, muted.withOpacity(.4));
     cable(c, wire, color,
         flowing: fresh && sample.power.abs() > .5, reverse: sample.power > 0);
-    text(c, 'BATERIE', const Offset(94, 19), size: 10, color: muted);
-    for (final (x, terminalColor) in [(66.0, red), (110.0, muted)]) {
-      c.drawRRect(
-          RRect.fromRectAndRadius(
-              Rect.fromLTWH(x, 32, 13, 9), const Radius.circular(2)),
-          Paint()..color = terminalColor);
-    }
-    final body = RRect.fromRectAndRadius(
-        const Rect.fromLTWH(47, 41, 96, 95), const Radius.circular(14));
-    c.drawRRect(body.shift(const Offset(0, 4)),
-        Paint()..color = Colors.black.withOpacity(.12));
-    c.drawRRect(
-        body,
-        Paint()
-          ..color = dark ? const Color(0xff243327) : const Color(0xffe4eedc));
-    c.save();
-    c.clipRRect(body);
-    final fill = 87 * sample.soc.clamp(0, 100) / 100;
-    c.drawRect(Rect.fromLTWH(51, 132 - fill, 88, fill),
-        Paint()..color = color.withOpacity(.12));
-    c.restore();
-    c.drawRRect(
-        body,
-        Paint()
-          ..color = color.withOpacity(.45)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2);
-    text(c, '${sample.soc}%', const Offset(95, 83),
-        size: 28, color: color, weight: FontWeight.w600);
-    text(c, 'RONIC', const Offset(95, 118), size: 9, color: muted);
+    batteryCase(c, box, sample.soc, fresh: fresh, charging: sample.power > .5);
     text(c, fresh ? _batteryDirection(sample.power) : 'Ultima citire',
         const Offset(236, 48),
         size: 12, color: muted, width: 140);
