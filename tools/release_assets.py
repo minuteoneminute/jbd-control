@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'Ronic Smart Manager: panou energie comun, baterii și controlere solare Bluetooth, istoric MPPT separat, asociere explicită cu BMS și diagnostic. Compatibilitatea MPPT depinde de model și firmware; vezi notele versiunii.'}
+    'notes': 'Panou simplificat pentru baterie și energia solară. Informații comune când dispozitivele sunt asociate, energie livrată și încărcare acumulată, texte mai mici și spațiu corect pentru bara telefonului.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'

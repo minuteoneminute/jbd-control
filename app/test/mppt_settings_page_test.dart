@@ -50,21 +50,22 @@ void main() {
     await session.start();
     await tester.pumpWidget(JbdApp(controller: battery, mpptController: mppt));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Parametri'));
-    await tester.tap(find.text('Parametri'));
+    await tester.ensureVisible(find.text('Setări'));
+    await tester.tap(find.text('Setări'));
     await tester.pumpAndSettle();
     expect(find.byType(MpptSettingsPage), findsOneWidget);
     expect(link.settingsReads, 0);
     expect(find.text('Tensiune nominală sistem'), findsNothing);
-    await tester.tap(find.text('Citește parametrii'));
+    await tester.tap(find.text('Citește setările'));
     await tester.pumpAndSettle();
     expect(link.settingsReads, 1);
     expect(find.text('Tensiune nominală sistem'), findsOneWidget);
     expect(find.text('12 V'), findsOneWidget);
     link.settingsFailure = const MpptRequestRejected(2);
-    await tester.tap(find.text('Citește parametrii'));
+    await tester.tap(find.text('Citește setările'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('cod 2'), findsOneWidget);
+    expect(find.text('Setările nu pot fi citite acum. Reîncearcă.'),
+        findsOneWidget);
     expect(find.text('12 V'), findsOneWidget);
     expect(session.fresh, true);
     expect(tester.takeException(), isNull);
@@ -97,11 +98,9 @@ void main() {
             child: child!),
         home: MpptSettingsPage(session: session)));
     await tester.pumpAndSettle();
-    expect(
-        find.text(
-            'Citirea parametrilor nu este încă disponibilă pentru acest profil.'),
+    expect(find.text('Setările nu sunt disponibile pentru acest dispozitiv.'),
         findsOneWidget);
-    expect(find.text('Citește parametrii'), findsNothing);
+    expect(find.text('Citește setările'), findsNothing);
     expect(find.textContaining('Ultima citire validă:'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());

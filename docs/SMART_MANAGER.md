@@ -1,3 +1,11 @@
+## Panoul clientului — 1.1.7
+
+Ecranul principal folosește etichete simple pentru baterie și controler solar. Familiile Bluetooth, producătorii și modelul intern nu sunt afișate în fluxul uzual. Identificarea rămâne automată și detaliile tehnice sunt păstrate în diagnosticul exportabil. Modelele instalate anterior rămân salvate, inclusiv restricțiile ieșirii pentru consumatori.
+
+Un sistem comun cere asocierea explicită cu bateria cablată fizic. Toate sursele asociate trebuie să fie reale, proaspete și la maximum 15 secunde de citirea bateriei, cu tensiuni compatibile. Pentru ieșirile duale este obligatoriu portul confirmat. Se însumează doar ieșirile selectate ale controlerelor distincte, iar curentul net al bateriei este afișat o singură dată. Lipsa unei surse valide dezactivează agregarea, fără totaluri parțiale prezentate ca întregul sistem.
+
+Energia sesiunii este estimată prin integrarea puterii și curentului, separând partea pozitivă la trecerea din încărcare în descărcare. Bilanțul bateriei nu este atribuit exclusiv solarului. Duplicatele, deconectările și intervalele mai mari decât fereastra de citire plus toleranța programată nu produc energie suplimentară. La schimbarea bateriei/asocierii sau redeschiderea aplicației începe o estimare nouă; istoricul brut al fiecărui dispozitiv rămâne separat și persistent. Citirile indisponibile sunt afișate cu liniuță. SafeArea protejează panoul și paginile solare de bara de navigare Android.
+
 # Ronic Smart Manager
 
 Proiectul activ este `D:/Projects/Ronic Smart Control`. Baza este istoricul Git al aplicației din `xiaoxiang`; pachetul Android, semnarea, baza de date BMS și preferințele existente se păstrează pentru actualizare. Resursele RONIC sunt refolosite. APK-urile producătorilor și analiza lor rămân locale, excluse din Git.

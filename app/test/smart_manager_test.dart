@@ -66,13 +66,13 @@ void main() {
             mppt: mppt,
             batteryPage: (_, __) => const SizedBox())));
     await tester.pumpAndSettle();
-    expect(find.text('Curent · port secundar'), findsOneWidget);
-    expect(find.text('Consumatori DC'), findsNothing);
-    expect(find.textContaining('Confirmă portul cablat fizic'), findsOneWidget);
+    expect(find.text('Curent a doua ieșire'), findsOneWidget);
+    expect(find.text('Consumatori'), findsNothing);
+    expect(find.textContaining('Alege ieșirea conectată'), findsOneWidget);
     expect(find.textContaining('Bilanț orientativ al acestei surse:'),
         findsNothing);
-    await tester.ensureVisible(find.byTooltip('Opțiuni MPPT'));
-    await tester.tap(find.byTooltip('Opțiuni MPPT'));
+    await tester.ensureVisible(find.byTooltip('Opțiuni controler'));
+    await tester.tap(find.byTooltip('Opțiuni controler'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Asociază cu bateria'));
     await tester.pumpAndSettle();
@@ -80,9 +80,17 @@ void main() {
     await tester.tap(find.text('Bateria test · Port secundar'));
     await tester.pumpAndSettle();
     expect(session.device.batteryPort, MpptBatteryPort.auxiliary);
-    expect(find.textContaining('Port baterie MPPT: 19.2 W'), findsOneWidget);
-    expect(find.textContaining('Bilanț orientativ al acestei surse: 6.4 W'),
-        findsOneWidget);
+    expect(find.text('Sistemul tău'), findsOneWidget);
+    expect(find.text('19.2 W'), findsOneWidget);
+    expect(find.text('12.8 W'), findsOneWidget);
+    expect(find.text('Livrat de solar'), findsOneWidget);
+    expect(find.text('Intrat în baterie'), findsOneWidget);
+    await session.stop();
+    await tester.pumpAndSettle();
+    expect(find.text('Sistemul tău'), findsNothing);
+    expect(find.text('Intrat în baterie'), findsNothing);
+    expect(find.text('Nivel baterie'), findsOneWidget);
+
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     battery.dispose();
@@ -106,19 +114,12 @@ void main() {
     await session.start();
     await tester.pumpWidget(JbdApp(controller: battery, mpptController: mppt));
     await tester.pumpAndSettle();
-    expect(find.text('Pornește consumatorii DC'), findsOneWidget);
-    await tester.tap(find.byTooltip('Opțiuni MPPT'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Modelul de pe etichetă'));
-    await tester.pumpAndSettle();
-    expect(find.text(MpptModel.ms2420N.label), findsNothing);
-    await tester.tap(find.text(MpptModel.win60100K.label));
+    expect(find.text('Pornește consumatorii'), findsOneWidget);
+    await mppt.update(session, session.device.copy(model: MpptModel.win60100K));
     await tester.pumpAndSettle();
     expect(session.device.model, MpptModel.win60100K);
-    expect(find.text('Fără ieșire LOAD pe acest model.'), findsOneWidget);
-    expect(find.text('Pornește consumatorii DC'), findsNothing);
-    expect(find.text('Consumatori DC'), findsNothing);
-    expect(find.textContaining('Ieșire consumatori DC:'), findsNothing);
+    expect(find.text('Pornește consumatorii'), findsNothing);
+    expect(find.text('Consumatori'), findsNothing);
     expect(session.fresh, true);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
@@ -126,8 +127,7 @@ void main() {
     mppt.dispose();
     await tester.pump();
   });
-  testWidgets(
-      'MPPT picker defaults to automatic identification and keeps explicit profiles available',
+  testWidgets('Customer discovery hides manufacturers and protocol choices',
       (tester) async {
     final c = MpptController(store: MemoryMpptStore());
     await c.initialize();
@@ -136,26 +136,11 @@ void main() {
         home: Scaffold(
             body: MpptDevicePicker(controller: c, batteryIds: const {}))));
     await tester.pumpAndSettle();
-    expect(
-        tester
-            .widget<DropdownButtonFormField<String>>(
-                find.byType(DropdownButtonFormField<String>))
-            .initialValue,
-        'auto');
-    await tester.tap(find.text('Automat · după serviciile Bluetooth'));
-    await tester.pumpAndSettle();
-    for (final family in MpptFamily.values) {
-      expect(find.text(family.label).hitTestable(), findsOneWidget);
+    expect(find.byType(DropdownButtonFormField<String>), findsNothing);
+    for (final word in ['OLYS', 'Lumiax', 'ChargePro', 'SolarLife']) {
+      expect(find.textContaining(word), findsNothing);
     }
-    await tester.tap(find.text(MpptFamily.chargePro.label).hitTestable());
-    await tester.pumpAndSettle();
-    expect(
-        tester
-            .widget<DropdownButtonFormField<String>>(
-                find.byType(DropdownButtonFormField<String>))
-            .initialValue,
-        'chargePro');
-    expect(tester.takeException(), isNull);
+    expect(find.text('Caută prin Bluetooth'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     c.dispose();
     await tester.pump();
@@ -199,7 +184,7 @@ void main() {
         3);
     await tester.tap(find.byTooltip('Panou energie'));
     await tester.pumpAndSettle();
-    expect(find.text('Adaugă MPPT'), findsOneWidget);
+    expect(find.text('Adaugă controler solar'), findsOneWidget);
     await tester.tap(find.byTooltip('Deschide toate funcțiile bateriei'));
     await tester.pumpAndSettle();
     expect(
@@ -223,6 +208,10 @@ void main() {
     await mppt.initialize();
     await tester.pumpWidget(MaterialApp(
         theme: ronicTheme(),
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(padding: const EdgeInsets.only(bottom: 28)),
+            child: child!),
         home: SmartManagerHome(
             battery: battery,
             mppt: mppt,
@@ -231,14 +220,20 @@ void main() {
                     onPressed: back, child: const Text('Retour panou'))))));
     await tester.pumpAndSettle();
     expect(find.text('Conectează bateria'), findsOneWidget);
-    expect(find.text('Adaugă MPPT'), findsOneWidget);
+    expect(find.text('Adaugă controler solar'), findsOneWidget);
+    expect(find.textContaining('OLYS'), findsNothing);
+    final solarText =
+        find.text('Adaugă un controler pentru a vedea producția.');
+    await tester.ensureVisible(solarText);
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(solarText).dy, lessThanOrEqualTo(568 - 28));
     expect(tester.takeException(), isNull);
     await tester.tap(find.byTooltip('Deschide toate funcțiile bateriei'));
     await tester.pumpAndSettle();
     expect(find.text('Retour panou'), findsOneWidget);
     await tester.tap(find.text('Retour panou'));
     await tester.pumpAndSettle();
-    expect(find.text('Adaugă MPPT'), findsOneWidget);
+    expect(find.text('Adaugă controler solar'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     battery.dispose();
     mppt.dispose();
@@ -262,6 +257,7 @@ void main() {
             batteryPage: (_, __) => const SizedBox())));
     await tester.pumpAndSettle();
     expect(find.text('Acoperiș'), findsOneWidget);
+    expect(find.text('Sistemul tău'), findsNothing);
     expect(find.text('28.0 W'), findsOneWidget);
     expect(find.textContaining('Nivel estimat de MPPT:'), findsNothing);
     expect(find.textContaining('Bilanț orientativ al acestei surse:'),

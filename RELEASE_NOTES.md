@@ -1,3 +1,11 @@
+# Ronic Smart Manager 1.1.7
+
+- Panou comun pentru bateria și controlerele solare asociate explicit, numai cu citiri valide și apropiate în timp. Adună ieșirile solare distincte și arată separat curentul și puterea netă ale bateriei.
+- Estimări de energie livrată de solar și încărcare netă a bateriei în perioada conectată (Wh și Ah). Nu integrează golurile dintre conexiuni și nu atribuie automat solarului toată încărcarea bateriei. Estimarea sesiunii se resetează la schimbarea asocierii sau redeschiderea aplicației.
+- Revenire la informații separate când dispozitivele nu sunt asociate sau citirile nu pot fi corelate. O ieșire secundară cere confirmarea portului.
+- Ecrane uzuale simplificate: fără numele producătorilor sau profiluri de protocol, texte mai mici, informații esențiale și detalii la cerere.
+- Spațiu rezervat pentru bara de navigare a telefonului în panou, setări și istoric solar.
+
 # Ronic Smart Manager 1.1.6
 
 - Butoane principale egale, cu același stil și aceeași lățime.
