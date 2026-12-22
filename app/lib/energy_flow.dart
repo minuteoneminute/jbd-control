@@ -1,7 +1,99 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'palette.dart';
+import 'protocol.dart';
 import 'system_summary.dart';
+
+/// A battery is a complete system on its own. No solar equipment or guessed
+/// external source is drawn until a compatible controller is explicitly linked.
+class BatteryFlowDiagram extends StatefulWidget {
+  final BatterySample sample;
+  final bool fresh;
+  final VoidCallback onBatteryTap;
+  const BatteryFlowDiagram(
+      {super.key,
+      required this.sample,
+      required this.fresh,
+      required this.onBatteryTap});
+
+  @override
+  State<BatteryFlowDiagram> createState() => _BatteryFlowDiagramState();
+}
+
+class _BatteryFlowDiagramState extends State<BatteryFlowDiagram>
+    with SingleTickerProviderStateMixin {
+  late final motion = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 2600));
+
+  void _updateMotion() {
+    if (widget.fresh &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        TickerMode.of(context)) {
+      if (!motion.isAnimating) motion.repeat();
+    } else {
+      motion.stop();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _updateMotion();
+  }
+
+  @override
+  void didUpdateWidget(covariant BatteryFlowDiagram oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _updateMotion();
+  }
+
+  @override
+  void dispose() {
+    motion.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+      key: const Key('battery-energy-flow'),
+      container: true,
+      explicitChildNodes: true,
+      label: widget.fresh
+          ? 'Baterie: ${widget.sample.soc} la sută, '
+              '${widget.sample.power.abs().toStringAsFixed(1)} wați, '
+              '${_batteryDirection(widget.sample.power)}.'
+          : 'Baterie: ultima citire, date neactuale.',
+      child: AspectRatio(
+          aspectRatio: 320 / 190,
+          child: Stack(children: [
+            Positioned.fill(
+                child: ExcludeSemantics(
+                    child: AnimatedBuilder(
+                        animation: motion,
+                        builder: (context, _) => CustomPaint(
+                            painter: _BatteryFlowPainter(
+                                widget.sample,
+                                widget.fresh,
+                                motion.value,
+                                context.tones,
+                                Theme.of(context).brightness ==
+                                    Brightness.dark))))),
+            Positioned.fill(
+                child: Semantics(
+                    button: true,
+                    label: 'Deschide bateria',
+                    child: InkWell(
+                        key: const Key('battery-only-target'),
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: widget.onBatteryTap))),
+          ])));
+}
+
+String _batteryDirection(double power) => power > .5
+    ? 'Se încarcă'
+    : power < -.5
+        ? 'Alimentează'
+        : 'În repaus';
 
 /// Live wiring illustration. The unmetered consumer branch stays neutral:
 /// solar output minus battery net flow is not labelled as measured consumption.
@@ -9,12 +101,15 @@ class EnergyFlowDiagram extends StatefulWidget {
   final SystemSnapshot snapshot;
   final int soc;
   final double? panelWatts;
+  final double? batteryTemperature, controllerTemperature;
   final VoidCallback? onBatteryTap, onSolarTap;
   const EnergyFlowDiagram(
       {super.key,
       required this.snapshot,
       required this.soc,
       this.panelWatts,
+      this.batteryTemperature,
+      this.controllerTemperature,
       this.onBatteryTap,
       this.onSolarTap});
   @override
@@ -73,6 +168,8 @@ class _EnergyFlowDiagramState extends State<EnergyFlowDiagram>
                                           s,
                                           widget.soc,
                                           widget.panelWatts,
+                                          widget.batteryTemperature,
+                                          widget.controllerTemperature,
                                           motion.value,
                                           context.tones,
                                           Theme.of(context).brightness ==
@@ -109,15 +206,45 @@ class _EnergyFlowDiagramState extends State<EnergyFlowDiagram>
   }
 }
 
-class _EnergyFlowPainter extends CustomPainter {
+class _EnergyFlowPainter extends _FlowPainter {
   final SystemSnapshot snapshot;
   final int soc;
   final double? panelWatts;
+  final double? batteryTemperature, controllerTemperature;
+  _EnergyFlowPainter(
+      this.snapshot,
+      this.soc,
+      this.panelWatts,
+      this.batteryTemperature,
+      this.controllerTemperature,
+      super.phase,
+      super.palette,
+      super.dark);
+
+  @override
+  void paint(Canvas canvas, Size size) => paintSystem(canvas, size);
+
+  @override
+  bool shouldRepaint(covariant _EnergyFlowPainter old) =>
+      old.phase != phase ||
+      old.snapshot != snapshot ||
+      old.soc != soc ||
+      old.panelWatts != panelWatts ||
+      old.batteryTemperature != batteryTemperature ||
+      old.controllerTemperature != controllerTemperature ||
+      old.palette != palette;
+
+  void paintSystem(Canvas canvas, Size size) {
+    paintConnectedSystem(canvas, size, snapshot, soc, panelWatts,
+        batteryTemperature, controllerTemperature);
+  }
+}
+
+abstract class _FlowPainter extends CustomPainter {
   final double phase;
   final RonicPalette palette;
   final bool dark;
-  _EnergyFlowPainter(this.snapshot, this.soc, this.panelWatts, this.phase,
-      this.palette, this.dark);
+  _FlowPainter(this.phase, this.palette, this.dark);
   Color get ink => palette.text;
   Color get muted => palette.muted;
   final amber = const Color(0xffffb35c);
@@ -198,8 +325,14 @@ class _EnergyFlowPainter extends CustomPainter {
     }
   }
 
-  @override
-  void paint(Canvas canvas, Size size) {
+  void paintConnectedSystem(
+      Canvas canvas,
+      Size size,
+      SystemSnapshot snapshot,
+      int soc,
+      double? panelWatts,
+      double? batteryTemperature,
+      double? controllerTemperature) {
     canvas.save();
     canvas.scale(size.width / 320);
     // Quiet background, with no arbitrary gauges or fabricated consumption.
@@ -278,7 +411,7 @@ class _EnergyFlowPainter extends CustomPainter {
         Paint()..color = palette.surface.withOpacity(.97));
     text(
         canvas,
-        panelWatts == null ? '— W' : '${panelWatts!.toStringAsFixed(1)} W',
+        panelWatts == null ? '— W' : '${panelWatts.toStringAsFixed(1)} W',
         const Offset(160, 93),
         size: 13,
         color: palette.accentOrange);
@@ -338,6 +471,22 @@ class _EnergyFlowPainter extends CustomPainter {
         const Offset(75, 291),
         size: 10, color: muted);
 
+    text(
+        canvas,
+        controllerTemperature == null
+            ? '— °C'
+            : '${controllerTemperature.toStringAsFixed(1)} °C',
+        const Offset(75, 309),
+        size: 10,
+        color: muted);
+    text(
+        canvas,
+        batteryTemperature == null
+            ? '— °C'
+            : '${batteryTemperature.toStringAsFixed(1)} °C',
+        const Offset(254, 309),
+        size: 10,
+        color: muted);
     text(canvas, 'BATERIE', const Offset(254, 119), size: 10, color: muted);
     canvas.drawRRect(
         RRect.fromRectAndRadius(
@@ -416,12 +565,94 @@ class _EnergyFlowPainter extends CustomPainter {
     text(canvas, 'Consumatori', const Offset(170, 341), size: 10, color: muted);
     canvas.restore();
   }
+}
+
+class _BatteryFlowPainter extends _FlowPainter {
+  final BatterySample sample;
+  final bool fresh;
+  _BatteryFlowPainter(
+      this.sample, this.fresh, super.phase, super.palette, super.dark);
 
   @override
-  bool shouldRepaint(covariant _EnergyFlowPainter old) =>
+  void paint(Canvas c, Size size) {
+    c.save();
+    c.scale(size.width / 320);
+    final color = !fresh
+        ? muted
+        : sample.power < -.5
+            ? palette.accentRed
+            : palette.accentGreen;
+    c.drawCircle(
+        const Offset(95, 92),
+        85,
+        Paint()
+          ..shader = RadialGradient(
+                  colors: [color.withOpacity(.10), color.withOpacity(0)])
+              .createShader(const Rect.fromLTWH(10, 7, 170, 170)));
+    final wire = Path()
+      ..moveTo(125, 115)
+      ..cubicTo(125, 167, 245, 167, 245, 140);
+    // The branch represents battery net flow. Its other end deliberately has
+    // no device: the battery alone cannot identify a charger or measure loads.
+    cable(c, wire, color,
+        flowing: fresh && sample.power.abs() > .5, reverse: sample.power > 0);
+    text(c, 'BATERIE', const Offset(94, 19), size: 10, color: muted);
+    for (final (x, terminalColor) in [(66.0, red), (110.0, muted)]) {
+      c.drawRRect(
+          RRect.fromRectAndRadius(
+              Rect.fromLTWH(x, 32, 13, 9), const Radius.circular(2)),
+          Paint()..color = terminalColor);
+    }
+    final body = RRect.fromRectAndRadius(
+        const Rect.fromLTWH(47, 41, 96, 95), const Radius.circular(14));
+    c.drawRRect(body.shift(const Offset(0, 4)),
+        Paint()..color = Colors.black.withOpacity(.12));
+    c.drawRRect(
+        body,
+        Paint()
+          ..color = dark ? const Color(0xff243327) : const Color(0xffe4eedc));
+    c.save();
+    c.clipRRect(body);
+    final fill = 87 * sample.soc.clamp(0, 100) / 100;
+    c.drawRect(Rect.fromLTWH(51, 132 - fill, 88, fill),
+        Paint()..color = color.withOpacity(.12));
+    c.restore();
+    c.drawRRect(
+        body,
+        Paint()
+          ..color = color.withOpacity(.45)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2);
+    text(c, '${sample.soc}%', const Offset(95, 83),
+        size: 28, color: color, weight: FontWeight.w600);
+    text(c, 'RONIC', const Offset(95, 118), size: 9, color: muted);
+    text(c, fresh ? _batteryDirection(sample.power) : 'Ultima citire',
+        const Offset(236, 48),
+        size: 12, color: muted, width: 140);
+    text(c, '${sample.power.abs().toStringAsFixed(1)} W', const Offset(236, 76),
+        size: 23, color: color, width: 140, weight: FontWeight.w600);
+    text(c, '${sample.current.abs().toStringAsFixed(2)} A',
+        const Offset(236, 101),
+        size: 12, color: muted);
+    final temperatures = sample.temperatures.where((v) => v.isFinite).toList()
+      ..sort();
+    text(
+        c,
+        temperatures.isEmpty
+            ? '— °C'
+            : '${temperatures.last.toStringAsFixed(1)} °C',
+        const Offset(236, 121),
+        size: 11,
+        color: muted);
+    text(c, 'Atinge bateria pentru detalii', const Offset(160, 177),
+        size: 10, color: muted, width: 260);
+    c.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _BatteryFlowPainter old) =>
       old.phase != phase ||
-      old.snapshot != snapshot ||
-      old.soc != soc ||
-      old.panelWatts != panelWatts ||
+      old.sample != sample ||
+      old.fresh != fresh ||
       old.palette != palette;
 }

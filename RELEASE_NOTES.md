@@ -1,3 +1,11 @@
+# Ronic Smart Manager 1.2.1
+
+- Pornire directă cu scanarea și conectarea bateriei. Bateria are propriul grafic, fără elemente solare, și poate fi folosită fără pași suplimentari.
+- Adăugarea MPPT-ului este opțională. Graficul se extinde după conectare, asocierea fizică și validarea citirilor; pierderea unei surse readuce informațiile separate.
+- Carduri compacte, apăsabile, sub grafic pentru baterie și fiecare controler. Temperatura maximă a bateriei și temperatura controlerului apar când sunt raportate; valorile necunoscute rămân „—”.
+- Detaliile controlerului includ tensiuni, curenți, temperaturi, etapă de încărcare și energiile/canalele disponibile. Ieșirea aleasă pentru baterie rămâne distinctă de celelalte ieșiri.
+- Desenele și cardurile deschid detaliile dispozitivelor. Graficul bateriei oprește animația pentru citiri vechi și respectă mișcarea redusă.
+
 # Ronic Smart Manager 1.2.0
 
 - Navigare unitară: Sistem, Dispozitive, Istoric și Setări. Informațiile, celulele, configurarea și comenzile bateriei se deschid în aceeași structură, fără un al doilea antet sau o a doua bară de navigare.

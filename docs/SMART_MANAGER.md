@@ -1,3 +1,11 @@
+## Bateria întâi, solarul opțional — 1.2.1
+
+Ecranul de pornire deschide direct selectorul Bluetooth al bateriei. O baterie cu date are propriul `BatteryFlowDiagram`, fără panouri sau controlere fictive. Pagina este utilizabilă fără completarea vreunui pas solar; butonul „Adaugă MPPT” rămâne opțional. Meniul Dispozitive permite în continuare controlere independente. O simplă conexiune Bluetooth nu dovedește legătura fizică: desenul comun păstrează regulile existente de asociere, alegere a portului și validare a citirilor.
+
+Sub grafic se află carduri distincte, apăsabile, pentru baterie și fiecare controler. Bateria afișează nivelul, tensiunea, puterea/curentul net, temperatura maximă a senzorilor disponibili și alertele; pagina sa păstrează toți senzorii și funcțiile existente. Controlerul afișează puterea din panouri, ieșirea selectată, curentul și temperatura raportată; pagina de detalii include tensiunile/curenții, temperaturile controlerului și bateriei, etapa de încărcare și energiile/canalele disponibile. Câmpurile neraportate rămân „—”. Un controler independent rămâne vizibil chiar dacă există și un sistem comun valid.
+
+Graficul bateriei arată numai fluxul net, fără a atribui încărcarea unei surse necunoscute. Citirile vechi sunt marcate explicit și opresc animația; deconectarea unei surse invalidează graficul comun și readuce prezentarea separată. Temperatura din desen folosește maximul senzorilor bateriei, respectiv maximul temperaturilor controlerelor numai când toate îl raportează. Desenele au lățime limitată pe ecrane mari și respectă mișcarea redusă. Previzualizările `readability_battery_only_*`, `readability_unified_system_*` și `readability_system_details_*` sunt interfață Flutter reală cu date sintetice.
+
 ## Interfața unitară — 1.2.0
 
 Produsul folosește un singur Scaffold principal și o singură navigare persistentă: Sistem, Dispozitive, Istoric, Setări. Modulul bateriei furnizează conținutul integrat în structură, fără propria bară de navigare sau propriul antet. Paginile de dispozitiv și acțiunile avansate păstrează controalele, verificările, serviciile, istoricul și exporturile existente. Modul de găzduire independent al modulului bateriei este folosit doar pentru verificări ale funcțiilor existente.

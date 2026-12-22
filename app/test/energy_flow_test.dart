@@ -26,6 +26,37 @@ SystemSnapshot flow(double current) {
 
 void main() {
   testWidgets(
+      'Battery-only flow opens battery details and stops on stale readings',
+      (t) async {
+    final semantics = t.ensureSemantics();
+    final sample = reading(DateTime.now(), current: -2);
+    var taps = 0;
+    Widget page(bool fresh) => MaterialApp(
+        theme: ronicTheme(),
+        home: Scaffold(
+            body: BatteryFlowDiagram(
+                sample: sample, fresh: fresh, onBatteryTap: () => taps++)));
+    await t.pumpWidget(page(true));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(t.hasRunningAnimations, true);
+    expect(find.bySemanticsLabel(RegExp('Baterie:.*Alimentează.*')),
+        findsOneWidget);
+    expect(find.byKey(const Key('flow-solar-target')), findsNothing);
+    await t.tap(find.byKey(const Key('battery-only-target')));
+    expect(taps, 1);
+    await t.pumpWidget(page(false));
+    await t.pumpAndSettle();
+    expect(t.hasRunningAnimations, false);
+    expect(find.bySemanticsLabel('Baterie: ultima citire, date neactuale.'),
+        findsOneWidget);
+    await t.pumpWidget(page(true));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(t.hasRunningAnimations, true);
+    await t.pumpWidget(const SizedBox());
+    expect(t.takeException(), isNull);
+    semantics.dispose();
+  });
+  testWidgets(
       'Graphic exposes charge direction and device targets without fabricating consumption',
       (t) async {
     final semantics = t.ensureSemantics();
