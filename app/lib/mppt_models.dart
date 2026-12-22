@@ -3,6 +3,22 @@ import 'protocol.dart';
 
 enum MpptFamily { solarLife, chargerConnect, chargePro }
 
+/// Selected from the physical label, independently of BLE family identification.
+enum MpptModel {
+  win2075K('RONIC WIN2075-K', MpptFamily.solarLife),
+  win40100K('RONIC WIN40100-K', MpptFamily.solarLife, hasLoadOutput: false),
+  win60100K('RONIC WIN60100-K', MpptFamily.solarLife, hasLoadOutput: false),
+  ms2420N('RONIC MS2420N', MpptFamily.chargePro),
+  mppt5025Duo('RONIC MPPT5025A-DUO-BT', MpptFamily.chargerConnect),
+  mppt5030Duo('RONIC MPPT5030-DUO', MpptFamily.chargerConnect);
+
+  final String label;
+  final MpptFamily family;
+  // Null means the product evidence does not establish this capability.
+  final bool? hasLoadOutput;
+  const MpptModel(this.label, this.family, {this.hasLoadOutput});
+}
+
 MpptFamily? advertisedMpptFamily(String name, Iterable<String> services) {
   final lower = name.toLowerCase();
   final uuids =
@@ -50,8 +66,11 @@ class SavedMppt {
   final MpptFamily family;
   final bool autoDetect;
   final String? batteryId;
+  final MpptModel? model;
   const SavedMppt(this.id, this.name, this.family,
-      {this.batteryId, this.autoDetect = false});
+      {this.batteryId, this.autoDetect = false, this.model});
+  bool get loadOutputAbsent =>
+      !autoDetect && model?.family == family && model?.hasLoadOutput == false;
   String get profileLabel =>
       autoDetect ? 'Identificare automată' : family.label;
   SavedMppt copy(
@@ -59,22 +78,32 @@ class SavedMppt {
           String? batteryId,
           bool unlink = false,
           MpptFamily? family,
-          bool? autoDetect}) =>
+          bool? autoDetect,
+          MpptModel? model,
+          bool clearModel = false}) =>
       SavedMppt(id, name ?? this.name, family ?? this.family,
           batteryId: unlink ? null : batteryId ?? this.batteryId,
-          autoDetect: autoDetect ?? this.autoDetect);
+          autoDetect: autoDetect ?? this.autoDetect,
+          model: clearModel ||
+                  (model ?? this.model)?.family != (family ?? this.family)
+              ? null
+              : model ?? this.model);
   Map<String, Object?> toJson() => {
         'id': id,
         'name': name,
         'family': family.name,
         'autoDetect': autoDetect,
         'batteryId': batteryId,
+        'model': model?.name,
       };
   factory SavedMppt.fromJson(Map<String, dynamic> j) => SavedMppt(
       j['id'] as String,
       j['name'] as String,
       MpptFamily.values.byName(j['family'] as String),
       batteryId: j['batteryId'] as String?,
+      model: MpptModel.values
+          .where((m) => m.name == j['model'] && m.family.name == j['family'])
+          .firstOrNull,
       autoDetect: j['autoDetect'] == true);
 }
 

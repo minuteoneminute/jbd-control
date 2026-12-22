@@ -269,27 +269,35 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                     onSelected: (value) {
                       if (value == 'link') unawaited(_link(session));
                       if (value == 'name') unawaited(_rename(session));
+                      if (value == 'model') unawaited(_chooseModel(session));
                       if (value == 'report') {
                         unawaited(_run(() => _report(session)));
                       }
                       if (value == 'remove') unawaited(_remove(session));
                     },
-                    itemBuilder: (_) => const [
+                    itemBuilder: (_) => [
                           PopupMenuItem(
+                              value: 'model',
+                              enabled: !saved.autoDetect && !session.busy,
+                              child: const Text('Modelul de pe etichetă')),
+                          const PopupMenuItem(
                               value: 'link',
                               child: Text('Asociază cu bateria')),
-                          PopupMenuItem(
+                          const PopupMenuItem(
                               value: 'name', child: Text('Redenumește')),
-                          PopupMenuItem(
+                          const PopupMenuItem(
                               value: 'report',
                               child: Text('Exportă diagnostic')),
-                          PopupMenuItem(
+                          const PopupMenuItem(
                               value: 'remove',
                               child: Text('Elimină dispozitivul')),
                         ]),
               ]),
               Text(saved.profileLabel,
                   style: TextStyle(color: context.tones.muted)),
+              Text(saved.model?.label ?? 'Model nespecificat'),
+              if (saved.loadOutputAbsent)
+                const Text('Fără ieșire LOAD pe acest model.'),
               const SizedBox(height: 6),
               Text(
                   session.busy
@@ -312,13 +320,14 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                       mpptValue(sample.chargeCurrent, 'A', decimals: 2)),
                   _metric('Tensiune la MPPT',
                       mpptValue(sample.batteryVoltage, 'V', decimals: 2)),
-                  _metric('Consumatori DC', mpptValue(sample.loadPower, 'W')),
+                  if (!saved.loadOutputAbsent)
+                    _metric('Consumatori DC', mpptValue(sample.loadPower, 'W')),
                   _metric('Producție astăzi',
                       mpptValue(sample.solarTodayWh, 'Wh', decimals: 0)),
                 ]),
                 const SizedBox(height: 12),
                 Text('Etapă: ${sample.stage}'),
-                if (sample.loadEnabled != null)
+                if (!saved.loadOutputAbsent && sample.loadEnabled != null)
                   Text(
                       'Ieșire consumatori DC: ${sample.loadEnabled! ? 'pornită' : 'oprită'}'),
                 Text(
@@ -393,7 +402,9 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                                 device: saved, store: mppt.store))),
                     icon: const Icon(Icons.show_chart),
                     label: const Text('Istoric')),
-                if (!saved.autoDetect && saved.family == MpptFamily.solarLife)
+                if (!saved.autoDetect &&
+                    !saved.loadOutputAbsent &&
+                    saved.family == MpptFamily.solarLife)
                   TextButton.icon(
                       onPressed: session.canSwitchLoad
                           ? () => _switchLoad(session)
@@ -404,6 +415,35 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                           : 'Pornește consumatorii DC')),
               ]),
             ])));
+  }
+
+  Future<void> _chooseModel(MpptSession session) async {
+    final family = session.device.family;
+    if (session.device.autoDetect || session.busy) return;
+    final choice = await showDialog<String>(
+        context: context,
+        builder: (context) => SimpleDialog(
+                title: const Text('Modelul de pe etichetă'),
+                children: [
+                  const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text(
+                          'Alege doar modelul scris pe aparat. Familia Bluetooth nu confirmă modelul sau toate funcțiile sale.')),
+                  SimpleDialogOption(
+                      onPressed: () => Navigator.pop(context, ''),
+                      child: const Text('Alt model / nu știu încă')),
+                  for (final model
+                      in MpptModel.values.where((m) => m.family == family))
+                    SimpleDialogOption(
+                        onPressed: () => Navigator.pop(context, model.name),
+                        child: Text(model.label)),
+                ]));
+    if (choice == null || !mounted) return;
+    await _run(() => mppt.update(
+        session,
+        session.device.copy(
+            model: choice.isEmpty ? null : MpptModel.values.byName(choice),
+            clearModel: choice.isEmpty)));
   }
 
   Future<void> _rename(MpptSession session) async {

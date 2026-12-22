@@ -16,7 +16,7 @@ Proiectul activ este `D:/Projects/Ronic Smart Control`. Baza este istoricul Git 
 | Comenzi | SolarLife: ieșire consumatori DC, confirmare, ACK valid și recitirea stării. Alte comenzi/configurări MPPT necesită dovezi suplimentare |
 | GitHub | Același depozit și același canal de actualizare; modificarea este pregătită pentru revizuire, fără schimbarea identității Android |
 
-Compatibilitatea fizică a dispozitivelor utilizatorului nu este încă verificată. Numele aplicațiilor nu dovedesc că toate modelele sau firmware-urile folosesc exact același profil. Sunt necesare modelele controlerelor și un test real pentru fiecare familie.
+Compatibilitatea fizică a dispozitivelor utilizatorului nu este încă verificată. Numele aplicațiilor nu dovedesc că toate modelele sau firmware-urile folosesc exact același profil. Familiile și modelele cunoscute sunt documentate mai jos; este necesar un test real pentru fiecare familie.
 
 ## Analiza aplicațiilor și surselor
 
@@ -70,7 +70,9 @@ Verificare în catalogul Ronic Energy, 22 decembrie 2026:
 
 Linkul OLYS furnizat deschide în indexul de căutare categoria de controlere, cu mai multe modele, nu identifică un singur aparat. [Pagina BT-10](https://www.ronicenergy.com/cumpara/modul-conectare-bluetooth-bt-10-448) enumeră și B2B121230, B2B1260 și hibridul BS126030: aplicația ChargerConnect și adaptorul comun nu fac din toate dispozitivele MPPT-uri. Aceste tipuri necesită tratare separată; driverul actual validează tipul raportat și nu acceptă arbitrar orice încărcător OLYS ca MPPT.
 
-Aceste asocieri confirmă aplicația de referință, nu încă interoperabilitatea pe hardware cu Ronic. În special, un registru LOAD prezent în protocol nu dovedește existența bornelor fizice. Comanda LOAD existentă pentru familia SolarLife necesită verificarea capabilităților pe model înainte de utilizare pe seria WIN; configurările specifice nu sunt considerate finalizate.
+Aceste asocieri confirmă aplicația de referință, nu încă interoperabilitatea pe hardware cu Ronic. În special, un registru LOAD prezent în protocol nu dovedește existența bornelor fizice. În meniul MPPT, „Modelul de pe etichetă” permite alegerea manuală a variantei exacte din familia curentă; aceasta se păstrează la repornire, redenumire și asocierea bateriei. Nu se deduce modelul din simpla existență a unui profil Bluetooth. Modelele nespecificate rămân necunoscute, iar schimbarea familiei elimină un model incompatibil.
+
+Pentru WIN40100-K și WIN60100-K, alegerea modelului ascunde măsurătorile și comenzile LOAD. Sesiunea refuză comenzile LOAD și în afara interfeței, chiar dacă telemetria include registrul comun. Datele brute rămân disponibile pentru diagnostic. Pentru celelalte modele nu se declară o capabilitate LOAD fără dovadă; confirmarea existentă cere verificarea bornelor fizice. Configurările specifice nu sunt considerate finalizate.
 
 Selectorul MPPT pornește în modul automat. După conectare, identificarea cere un singur profil GATT cunoscut complet, cu serviciu și caracteristici de notificare/scriere în același serviciu. Numele anunțat rămâne un indiciu. Familia este salvată numai după o citire validă; profilurile necunoscute sau ambigue cer alegere manuală. Profilurile explicite salvate în versiunile precedente se păstrează. Eșecul salvării profilului este afișat separat și reîncercat, fără a pierde măsurătoarea curentă.
 
@@ -86,5 +88,18 @@ Diferența ieșire MPPT minus putere netă BMS este etichetată bilanț orientat
 - Suita existentă de baterii este păstrată. Identitatea și schema bazei BMS nu sunt modificate.
 - Verificat în emulator: instalare peste aplicația existentă, panou orizontal și vertical, pagina bateriei, revenire la panou și selector MPPT. Verificarea GitHub Actions pentru prima versiune a trecut. În curs: completarea comenzilor/configurării MPPT din dovezi și testele fizice. Monitorizarea MPPT este în prezent destinată aplicației active; modul de fundal existent pentru baterii rămâne disponibil.
 - Pentru verificarea fizică rămân identificarea fiecărui aparat în scanare și comparația valorilor cu aplicația producătorului. Familiile WIN și MS2420N sunt documentate mai sus; varianta exactă OLYS trebuie confirmată. Confirmarea compatibilității nu poate fi dedusă numai din teste de protocol sau din emulator.
+
+### Proba pe dispozitivele reale
+
+La 22 decembrie 2026, utilizatorul a confirmat că nu are momentan niciun controler alimentat în raza telefonului. Starea probelor fizice rămâne **neefectuat**, pentru toate cele trei familii.
+
+1. Notează modelul exact de pe etichetă și aplicația originală. În aplicația originală, notează ora și valorile PV, tensiune baterie, curent de încărcare, temperatură și alarme disponibile. Închide apoi conexiunea acelei aplicații, pentru a elibera Bluetooth.
+2. Instalează APK-ul Ronic ca actualizare, fără dezinstalarea aplicației existente. În panoul Energie, adaugă numai MPPT-ul, folosind identificarea automată. Notează numele din scanare, familia identificată și eventualul mesaj de eroare. Alege modelul de pe etichetă din meniul MPPT dacă este în listă.
+3. Compară unitățile, sensurile curenților și ordinul de mărime cu aplicația originală. Citirile succesive nu sunt simultane: curentul și puterea pot varia odată cu soarele și consumatorii. Notează timpul fiecărei citiri; o diferență între două momente nu dovedește singură o eroare de protocol. O informație neraportată trebuie să rămână „—”.
+4. Verifică separat bateria fără MPPT și MPPT-ul fără sesiune BMS. Apoi conectează ambele surse și asociază numai bateria cablată fizic la acel controler. Bilanțul trebuie să apară numai cu citiri recente, la maximum 15 s distanță, și tensiuni compatibile. Pentru WIN40100-K / WIN60100-K alese explicit, nu trebuie să apară comandă sau măsurătoare LOAD.
+5. Deconectează și reconectează din interfață, apoi verifică revenirea citirilor și istoricul. Opțional, oprirea Bluetooth din setările telefonului permite verificarea stării neactuale și a reconectării; nu este necesară modificarea cablurilor instalației.
+6. Exportă diagnosticul MPPT din meniul său și istoricul CSV. Notează versiunea Ronic, modelul, firmware-ul dacă este raportat, aplicația originală, rezultatele și orele observațiilor. Nu se declară familia verificată fizic doar pentru că dispozitivul apare în scanare sau acceptă conexiunea.
+
+Comenzile și configurările necesită probe distincte de citire. Un răspuns ACK nu confirmă schimbarea fizică; sunt necesare recitirea și observarea stării efective, pe un model care are funcția respectivă.
 
 Nu se ocolește autentificarea dispozitivelor, nu se introduc credențiale ascunse și nu se folosesc comenzi ghicite. Implementarea Ronic este proprie; codul și grafica producătorilor nu sunt redistribuite.

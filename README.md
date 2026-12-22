@@ -4,6 +4,8 @@ Aplicație Android în română pentru baterii JBD/BMS Monitoring și controlere
 
 Panoul **Energie** permite folosirea bateriei, a unuia sau mai multor MPPT-uri ori a ambelor. Pagina **Baterie** păstrează funcțiile existente. Dispozitivele sunt asociate explicit după cablarea fizică; sursele și citirile vechi sunt etichetate separat. Compatibilitatea cu MPPT-urile fizice ale utilizatorului este încă în verificare.
 
+În meniul **Opțiuni MPPT → Modelul de pe etichetă**, alegi varianta scrisă pe controler. Modelul se salvează separat de familia Bluetooth. WIN40100-K și WIN60100-K sunt fără ieșire LOAD: alegerea lor elimină din panou măsurătorile și comenzile pentru consumatorii DC. Dacă modelul nu este în listă, păstrează **Alt model / nu știu încă**; identificarea Bluetooth nu confirmă toate dotările fizice.
+
 Arhitectura, analiza aplicațiilor, sursele și lucrările rămase sunt în [documentația Ronic Smart Manager](docs/SMART_MANAGER.md).
 
 Numele aplicației și cel de pe telefon este **Ronic Smart Manager**. Sigla RONIC este afișată în antetul tuturor paginilor și al meniurilor de baterii și copii de siguranță. Pictograma Android folosește fișierul [`favicon.png`](favicon.png) furnizat, inclusiv în format adaptiv pentru telefoanele moderne. Sigla din antet provine de pe [ronicenergy.com](https://www.ronicenergy.com/).

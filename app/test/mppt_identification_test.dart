@@ -12,6 +12,36 @@ MpptGattService profile(MpptFamily family,
     ]);
 
 void main() {
+  test(
+      'Physical model survives restart, rename and association; old records remain unknown',
+      () {
+    const saved = SavedMppt('M', 'Roof', MpptFamily.solarLife,
+        model: MpptModel.win40100K, batteryId: 'B');
+    final restored = SavedMppt.fromJson(saved.toJson());
+    expect(restored.model, MpptModel.win40100K);
+    expect(restored.loadOutputAbsent, true);
+    final renamed = restored.copy(name: 'Rear', batteryId: 'B2');
+    expect(renamed.model, MpptModel.win40100K);
+    expect(renamed.batteryId, 'B2');
+    expect(renamed.copy(clearModel: true).model, isNull);
+    expect(renamed.copy(family: MpptFamily.chargePro).model, isNull);
+    expect(
+        SavedMppt.fromJson({'id': 'M', 'name': 'Roof', 'family': 'solarLife'})
+            .model,
+        isNull);
+  });
+  test(
+      'Foreign and future model metadata cannot be mistaken for a supported model',
+      () {
+    final original =
+        const SavedMppt('M', 'Roof', MpptFamily.chargePro).toJson();
+    expect(
+        SavedMppt.fromJson({...original, 'model': 'win40100K'}).model, isNull);
+    expect(SavedMppt.fromJson({...original, 'model': 'futureModel'}).model,
+        isNull);
+    expect(MpptModel.win2075K.hasLoadOutput, isNull);
+    expect(MpptModel.ms2420N.hasLoadOutput, isNull);
+  });
   for (final family in MpptFamily.values) {
     test(
         'GATT identifies a $family candidate without using the advertised name',

@@ -10,7 +10,8 @@ import 'package:jbd_companion/main.dart';
 import 'package:jbd_companion/screens.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'controller_test.dart' show MemoryStore;
-import 'mppt_controller_test.dart' show MemoryMpptStore, FakeMpptTransport;
+import 'mppt_controller_test.dart'
+    show MemoryMpptStore, FakeMpptTransport, ControlledMpptTransport;
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -31,6 +32,43 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
             const MethodChannel('flutter_blue_plus/methods'), null);
+  });
+  testWidgets(
+      'Selecting the physical WIN model hides nonexistent LOAD values and commands',
+      (tester) async {
+    tester.view.physicalSize = const Size(1000, 1300);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final battery = BmsController(store: MemoryStore())..ready = true;
+    final mppt = MpptController(
+        store: MemoryMpptStore(),
+        factory: (_) async => ControlledMpptTransport());
+    await mppt.initialize();
+    final session =
+        await mppt.add(const SavedMppt('M', 'Roof', MpptFamily.solarLife));
+    await session.start();
+    await tester.pumpWidget(JbdApp(controller: battery, mpptController: mppt));
+    await tester.pumpAndSettle();
+    expect(find.text('Pornește consumatorii DC'), findsOneWidget);
+    await tester.tap(find.byTooltip('Opțiuni MPPT'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Modelul de pe etichetă'));
+    await tester.pumpAndSettle();
+    expect(find.text(MpptModel.ms2420N.label), findsNothing);
+    await tester.tap(find.text(MpptModel.win60100K.label));
+    await tester.pumpAndSettle();
+    expect(session.device.model, MpptModel.win60100K);
+    expect(find.text('Fără ieșire LOAD pe acest model.'), findsOneWidget);
+    expect(find.text('Pornește consumatorii DC'), findsNothing);
+    expect(find.text('Consumatori DC'), findsNothing);
+    expect(find.textContaining('Ieșire consumatori DC:'), findsNothing);
+    expect(session.fresh, true);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    battery.dispose();
+    mppt.dispose();
+    await tester.pump();
   });
   testWidgets(
       'MPPT picker defaults to automatic identification and keeps explicit profiles available',

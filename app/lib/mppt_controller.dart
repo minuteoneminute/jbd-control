@@ -76,6 +76,8 @@ class MpptSession extends ChangeNotifier {
       !_now().difference(sample!.time).isNegative &&
       _now().difference(sample!.time) <= ReadingSchedule.freshness(interval());
   bool get canSwitchLoad =>
+      !device.autoDetect &&
+      !device.loadOutputAbsent &&
       fresh &&
       !busy &&
       sample?.loadEnabled != null &&

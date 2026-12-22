@@ -124,6 +124,32 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
   test(
+      'A shared SolarLife LOAD register never enables commands on WIN models without terminals',
+      () async {
+    for (final model in [MpptModel.win40100K, MpptModel.win60100K]) {
+      SharedPreferences.setMockInitialValues({});
+      final transport = ControlledMpptTransport();
+      final c = MpptController(
+          store: MemoryMpptStore(), factory: (_) async => transport);
+      await c.initialize();
+      final s = await c
+          .add(SavedMppt('M', 'Roof', MpptFamily.solarLife, model: model));
+      await s.start();
+      expect(s.fresh, true);
+      expect(s.sample!.loadEnabled, false);
+      expect(s.canSwitchLoad, false);
+      expect(() => s.switchLoad(true), throwsStateError);
+      expect(transport.load, false);
+      c.dispose();
+      final restored = MpptController(store: MemoryMpptStore());
+      await restored.initialize();
+      expect(restored.sessions.single.device.model, model);
+      expect(restored.sessions.single.device.loadOutputAbsent, true);
+      restored.dispose();
+      await Future<void>.delayed(Duration.zero);
+    }
+  });
+  test(
       'Automatic family is saved only after valid telemetry, then reused on restart',
       () async {
     var fail = true;
