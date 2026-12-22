@@ -23,3 +23,16 @@ Capturi în `app/build/verification`: `readability_unified_system_*`, `readabili
 ## Rafinare grafică — 1.3.1
 
 Bateria folosește un singur desen vectorial în ambele moduri: carcasă în perspectivă, borne roșie/neagră și marcaje de polaritate, mâner, afișaj cu contrast propriu și bară segmentată de încărcare. Ultimul segment este proporțional, astfel încât 99% nu este desenat drept 100%. Cablu și retur ajung la bornele desenate; segmentele animate urmăresc sensul fluxului net. În modul baterie, capetele externe nu sunt etichetate ca încărcător sau consumator identificat. Desenul este o ilustrație a datelor, nu o identificare a carcasei/modelului fizic. Dimensiunile panoului rămân 320 × 190 și 320 × 248.
+
+
+## Grafică și demo complet — 1.4.0
+
+Panourile au celule individuale, cadru metalic și reflexie discretă. Controlerul are radiator, afișaj cu puterea livrată, indicator și borne. Desenul bateriei și cablurile păstrează proporțiile compacte și sensul fluxului. Nu este identificată carcasa fizică a dispozitivului și nu este inventat un consum total măsurat.
+
+Demo-ul se deschide din ecranul de pornire, selectorul de baterie sau **Setări → Demo**. Folosește aceeași navigare și aceleași pagini ca aplicația normală, cu o bandă vizibilă pe toate paginile. Butonul cu reglaje deschide combinațiile baterie + solar / doar baterie / doar solar și scenariile Soare, Nori, Noapte, Consum ridicat și Alertă. Istoricul conține un interval simulat de 24 de ore, cu putere, curent, tensiune, celule, nivel și temperaturi; energia simulată a intervalului este disponibilă imediat. Citirile curente se actualizează la două secunde. Atingerea fiecărui dispozitiv deschide detaliile, configurarea, comenzile și istoricul existent.
+
+`SystemDemo` deține controlere proprii, transporturi simulate și stocări exclusiv în memorie, inclusiv copii de configurație, intervenții și acreditări Service. Parola demonstrativă inițială este `000000`. Comenzile MOS, parametrii bateriei și comutarea consumatorilor au confirmare prin recitirea transportului simulat; se păstrează verificările funcționale normale. Setările MPPT se citesc în demo, ca în aplicația normală; această versiune nu adaugă scriere de parametri MPPT reali. Monitorizarea la distanță este o previzualizare locală, iar actualizările și testele radio explică revenirea în modul real. Exporturile pot fi generate din datele demo.
+
+Demo-ul nu deschide BLE, nu citește dispozitive salvate, nu modifică preferințe/istoric/acreditări reale și nu pornește sau oprește serviciile native de monitorizare. La ieșire se distrug controlerele demo, iar aplicația reală rămâne montată cu datele și conexiunile ei. Agregatorul pentru dispozitive reale continuă să refuze bateriile demo; capturile simulate folosesc un constructor distinct, marcat `simulated`.
+
+`demo_system_test.dart` verifică datele, scenariile, comenzile cu recitire, copiile/intervențiile și izolarea preferințelor/serviciilor native. `demo_ui_test.dart` verifică intrarea/ieșirea, revenirea cu Back, paginile bateriei, graficele populate, teme și dispozitive independente la 320 px cu text 200%. Capturile `readability_demo_*` sunt randări Flutter cu date simulate. Compatibilitatea radio a controlerelor fizice rămâne de verificat cu aparatele alimentate.

@@ -432,6 +432,8 @@ class BleTransport implements BatteryTelemetryTransport {
 // The simulator uses the same payload formats, parser and command confirmation
 // paths. Binary framing is verified separately against published JBD vectors.
 class DemoTransport implements BmsTransport {
+  final Duration latency;
+  DemoTransport({this.latency = const Duration(milliseconds: 60)});
   int _fet = 3, _tick = 0;
   final Map<int, int> _parameters = {
     for (var i = 0; i < 32; i++) i: 0,
@@ -463,7 +465,7 @@ class DemoTransport implements BmsTransport {
   };
   @override
   Future<JbdFrame> exchange(List<int> request) async {
-    await Future<void>.delayed(const Duration(milliseconds: 60));
+    if (latency > Duration.zero) await Future<void>.delayed(latency);
     final reg = request[2];
     if (reg == 0xe1) {
       _fet = (~request[5]) & 3;

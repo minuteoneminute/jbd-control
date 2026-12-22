@@ -203,6 +203,7 @@ class FleetController extends ChangeNotifier {
     }
   }
   Future<BmsTransport> _open(String id, bool alternate) async {
+    if (primary.isolated) return DemoTransport();
     final options = primary.batteries
         .where((b) => b.id == id)
         .firstOrNull
@@ -276,8 +277,10 @@ class FleetController extends ChangeNotifier {
             connected: false, monitoring: false);
       }
     }
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList('fleet_devices', wanted.toList());
+    if (!primary.isolated) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('fleet_devices', wanted.toList());
+    }
     await reconcile();
     _changed();
   }
@@ -299,8 +302,9 @@ class FleetController extends ChangeNotifier {
     try {
       if (!primary.ready) return;
       if (!_loaded) {
-        final prefs = await SharedPreferences.getInstance();
-        wanted.addAll((prefs.getStringList('fleet_devices') ?? [])
+        final prefs =
+            primary.isolated ? null : await SharedPreferences.getInstance();
+        wanted.addAll((prefs?.getStringList('fleet_devices') ?? [])
             .where((id) => primary.batteries.any((b) => b.id == id))
             .take(maxConnections));
         _loaded = true;
@@ -352,7 +356,7 @@ class FleetController extends ChangeNotifier {
     if (enabled && wanted.isEmpty) {
       throw StateError('Alege bateriile de monitorizat.');
     }
-    if (Platform.isAndroid) {
+    if (Platform.isAndroid && !primary.isolated) {
       if (enabled &&
           await _platform.invokeMethod<bool>('requestAlertPermission') !=
               true) {
@@ -378,7 +382,7 @@ class FleetController extends ChangeNotifier {
       s.dispose();
     }
     sessions.clear();
-    if (Platform.isAndroid) {
+    if (Platform.isAndroid && !primary.isolated) {
       unawaited(_platform
           .invokeMethod('stop', {'owner': 'fleet'}).catchError((_) {}));
     }

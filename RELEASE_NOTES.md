@@ -1,3 +1,12 @@
+# Ronic Smart Manager 1.4.0
+
+- Grafică rafinată pentru sistemul solar: panouri cu celule și reflexii, controler cu radiator, borne și afișaj al puterii, cabluri și sensuri ale fluxului.
+- Mod demo complet din pornire, selectorul bateriei sau Setări → Demo. Aceleași pagini și meniuri, cu date și comenzi simulate.
+- Scenarii Soare, Nori, Noapte, Consum ridicat și Alertă; moduri baterie + solar, doar baterie sau doar solar. Butonul cu reglaje schimbă scenariul; X închide demo-ul.
+- Istoric simulat de 24 de ore pentru grafice, statistici și energie; celule, temperaturi, parametri, comenzi, alerte, monitorizare locală demonstrativă și rapoarte accesibile.
+- Simularea are controlere, transporturi și stocări proprii în memorie. Nu modifică dispozitivele, istoricul, preferințele sau conexiunile reale. Parola Service demo inițială: 000000.
+- Același pachet Android și aceeași semnătură pentru actualizarea aplicației existente. MPPT-urile fizice necesită în continuare verificarea cu aparatele alimentate.
+
 # Ronic Smart Manager 1.3.1
 
 - Baterie redesenată, cu carcasă în perspectivă, mâner, borne marcate și afișaj lizibil în ambele teme.

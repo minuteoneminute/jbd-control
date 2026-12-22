@@ -299,6 +299,8 @@ class MpptSession extends ChangeNotifier {
 }
 
 class MpptController extends ChangeNotifier {
+  final bool isolated;
+  final bool automaticPolling;
   final MpptStore store;
   final MpptFactory factory;
   final List<MpptSession> sessions = [];
@@ -307,9 +309,15 @@ class MpptController extends ChangeNotifier {
   bool ready = false, _disposed = false;
   String error = '';
   int interval = 10;
-  MpptController({MpptStore? store, MpptFactory? factory})
+  MpptController(
+      {MpptStore? store,
+      MpptFactory? factory,
+      this.isolated = false,
+      this.automaticPolling = true})
       : store = store ?? MpptStore(),
-        factory = factory ?? _bleFactory;
+        factory = factory ?? (isolated ? _noDemoRadio : _bleFactory);
+  static Future<MpptTransport> _noDemoRadio(SavedMppt device) async =>
+      throw StateError('Modul demo cere un transport simulat.');
   static Future<MpptTransport> _bleFactory(SavedMppt saved) async {
     final link = saved.autoDetect
         ? BleMpptTransport.automatic(BluetoothDevice.fromId(saved.id))
@@ -320,7 +328,7 @@ class MpptController extends ChangeNotifier {
 
   Future<void> initialize() async {
     try {
-      _prefs = await SharedPreferences.getInstance();
+      if (!isolated) _prefs = await SharedPreferences.getInstance();
       if (_disposed) return;
       try {
         await store.open();
@@ -332,7 +340,7 @@ class MpptController extends ChangeNotifier {
         return;
       }
       for (final text
-          in _prefs!.getStringList('ronicMpptDevices') ?? <String>[]) {
+          in _prefs?.getStringList('ronicMpptDevices') ?? <String>[]) {
         try {
           final saved =
               SavedMppt.fromJson(jsonDecode(text) as Map<String, dynamic>);
@@ -352,12 +360,14 @@ class MpptController extends ChangeNotifier {
         await store.close();
         return;
       }
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        for (final session in sessions) {
-          unawaited(session.tick());
-        }
-        if (!_disposed) notifyListeners();
-      });
+      if (automaticPolling) {
+        _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+          for (final session in sessions) {
+            unawaited(session.tick());
+          }
+          if (!_disposed) notifyListeners();
+        });
+      }
     } catch (e) {
       error = 'Stocarea MPPT nu este disponibilă: $e';
     }
@@ -378,6 +388,7 @@ class MpptController extends ChangeNotifier {
   }
 
   Future<void> _save() async {
+    if (isolated) return;
     final prefs = _prefs;
     if (prefs == null ||
         !await prefs.setStringList('ronicMpptDevices',

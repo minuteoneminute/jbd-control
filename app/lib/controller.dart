@@ -51,9 +51,13 @@ class DischargeStopBlocked implements Exception {
 
 class BmsController extends ChangeNotifier {
   final HistoryStore store;
+
+  /// An in-memory demonstration must never claim radios or native services.
+  final bool isolated;
   BmsController(
       {HistoryStore? store,
       ServiceAccess? service,
+      this.isolated = false,
       bool automaticPolling = true,
       BmsTransport Function()? demoTransportFactory})
       : store = store ?? HistoryStore(),
@@ -150,8 +154,8 @@ class BmsController extends ChangeNotifier {
   Future<void> initialize() async {
     service.addListener(_update);
     try {
-      _prefs = await SharedPreferences.getInstance();
-      final saved = jsonDecode(_prefs!.getString('batteries') ?? '[]') as List;
+      if (!isolated) _prefs = await SharedPreferences.getInstance();
+      final saved = jsonDecode(_prefs?.getString('batteries') ?? '[]') as List;
       for (final item in saved) {
         batteries.add(SavedBattery(item['id'], item['name'],
             chemistry: Chemistry.values[
@@ -161,16 +165,16 @@ class BmsController extends ChangeNotifier {
             connectionOptions:
                 BatteryConnectionOptions.fromJson(item['connectionOptions'])));
       }
-      autoReconnect = _prefs!.getBool('reconnect') ?? true;
-      final savedInterval = _prefs!.getInt('interval');
+      autoReconnect = _prefs?.getBool('reconnect') ?? true;
+      final savedInterval = _prefs?.getInt('interval');
       interval = ReadingSchedule.migrate(savedInterval);
-      if (savedInterval != interval) await _prefs!.setInt('interval', interval);
-      final alerts = jsonDecode(_prefs!.getString('alerts') ?? '{}') as Map;
+      if (savedInterval != interval) await _prefs?.setInt('interval', interval);
+      final alerts = jsonDecode(_prefs?.getString('alerts') ?? '{}') as Map;
       for (final entry in alerts.entries) {
         _alertSettings[entry.key as String] =
             AlertSettings.fromJson(Map<String, dynamic>.from(entry.value));
       }
-      final last = _prefs!.getString('last');
+      final last = _prefs?.getString('last');
       selected = batteries.where((b) => b.id == last).firstOrNull;
       await store.open();
       if (selected != null) await loadHistory();
@@ -243,6 +247,9 @@ class BmsController extends ChangeNotifier {
       {bool simulated = false,
       bool retry = false,
       BatteryConnectionOptions? connectionOptions}) async {
+    if (isolated && !simulated) {
+      throw StateError('Modul demo folosește doar dispozitive simulate.');
+    }
     if (!simulated && reservedMpptIds.contains(id)) {
       throw StateError(
           'Dispozitivul este salvat ca MPPT. Folosește panoul MPPT.');
@@ -812,7 +819,7 @@ class BmsController extends ChangeNotifier {
   Future<void> setAlertSettings(AlertSettings value) async {
     final id = selected?.id;
     if (id == null) throw StateError('Alege bateria.');
-    if (value.enabled && Platform.isAndroid) {
+    if (value.enabled && Platform.isAndroid && !isolated) {
       final allowed =
           await _platform.invokeMethod<bool>('requestAlertPermission') ?? false;
       if (!allowed) {
@@ -822,7 +829,7 @@ class BmsController extends ChangeNotifier {
     final settings = {..._alertSettings, id: value};
     final saved = await _prefs?.setString(
         'alerts', jsonEncode(settings.map((k, v) => MapEntry(k, v.toJson()))));
-    if (saved != true) {
+    if (!isolated && saved != true) {
       throw StateError('Alertele nu au putut fi salvate pe telefon.');
     }
     _alertSettings[id] = value;
@@ -856,7 +863,7 @@ class BmsController extends ChangeNotifier {
     for (final a in transitions) {
       try {
         await store.event(battery.id, 'Alertă aplicație: ${a.message}');
-        if (Platform.isAndroid) {
+        if (Platform.isAndroid && !isolated) {
           await _platform.invokeMethod(a.active ? 'showAlert' : 'cancelAlert', {
             'device': battery.id,
             'kind': a.kind,
@@ -962,6 +969,7 @@ class BmsController extends ChangeNotifier {
   }
 
   Future<bool> _background(bool enable) async {
+    if (isolated) return true;
     if (!Platform.isAndroid) return true;
     try {
       await _platform.invokeMethod(

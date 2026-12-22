@@ -13,11 +13,23 @@ class SystemSolarSource {
 }
 
 class SystemSnapshot {
+  final bool simulated;
   final DateTime time;
   final double solarW, solarA, batteryW, batteryA;
   final int sourceCount;
   const SystemSnapshot._(this.time, this.solarW, this.solarA, this.batteryW,
-      this.batteryA, this.sourceCount);
+      this.batteryA, this.sourceCount)
+      : simulated = false;
+
+  /// Only the isolated demo creates this; real combining still rejects demo BMS.
+  const SystemSnapshot.simulated(
+      {required this.time,
+      required this.solarW,
+      required this.solarA,
+      required this.batteryW,
+      required this.batteryA})
+      : sourceCount = 1,
+        simulated = true;
 
   static SystemSnapshot? combine(
       {required BatterySample? battery,

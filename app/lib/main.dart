@@ -35,6 +35,7 @@ import 'connection_test_page.dart';
 import 'smart_manager.dart';
 import 'manager_navigation.dart';
 import 'mppt_controller.dart';
+import 'demo_system.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -53,12 +54,16 @@ class JbdApp extends StatefulWidget {
   final AppearanceSettings? appearance;
   final bool initialBatteryPage;
   final MpptController? mpptController;
+  final SystemDemo? demonstration;
+  final VoidCallback? onExitDemo;
   const JbdApp(
       {super.key,
       this.controller,
       this.appearance,
       this.initialBatteryPage = false,
-      this.mpptController});
+      this.mpptController,
+      this.demonstration,
+      this.onExitDemo});
   @override
   State<JbdApp> createState() => _JbdAppState();
 }
@@ -88,33 +93,122 @@ class _JbdAppState extends State<JbdApp> {
           theme: ronicTheme(brightness: Brightness.light),
           darkTheme: ronicTheme(),
           themeMode: appearance.mode,
+          builder: widget.demonstration == null
+              ? null
+              : (context, child) => ColoredBox(
+                  color: context.tones.backgroundColor,
+                  child: SafeArea(
+                      bottom: false,
+                      child: Column(children: [
+                        Container(
+                            width: double.infinity,
+                            color: context.tones.accentOrange.withOpacity(.10),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            child: Text('MOD DEMO · Date și comenzi simulate',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                    fontFamily: 'Lato',
+                                    fontSize: 10,
+                                    color: context.tones.accentOrange,
+                                    decoration: TextDecoration.none))),
+                        Expanded(child: child!),
+                      ]))),
           home: widget.initialBatteryPage
               ? HomePage(controller: widget.controller, appearance: appearance)
-              : SmartManagerHome(
-                  battery: widget.controller,
-                  mppt: widget.mpptController,
-                  onAlerts: () =>
-                      _batteryWorkspaceKey.currentState?.openAlerts(),
-                  onBatterySection: (section) =>
-                      _batteryWorkspaceKey.currentState?.showSection(section),
-                  batteryPage: (battery, onManager) => HomePage(
-                      key: _batteryWorkspaceKey,
-                      embedded: true,
-                      controller: battery,
-                      appearance: appearance,
-                      onManager: onManager))));
+              : Builder(
+                  builder: (managerContext) => SmartManagerHome(
+                      battery: widget.controller,
+                      mppt: widget.mpptController,
+                      demonstration: widget.demonstration,
+                      onExitDemo: widget.onExitDemo,
+                      onExploreDemo: () => Navigator.push(
+                          managerContext,
+                          MaterialPageRoute<void>(
+                              builder: (_) => const DemoManagerPage())),
+                      onAlerts: () =>
+                          _batteryWorkspaceKey.currentState?.openAlerts(),
+                      onBatterySection: (section) => _batteryWorkspaceKey
+                          .currentState
+                          ?.showSection(section),
+                      batteryPage: (battery, onManager) => HomePage(
+                          key: _batteryWorkspaceKey,
+                          embedded: true,
+                          controller: battery,
+                          onExploreDemo: () => Navigator.push(
+                              managerContext,
+                              MaterialPageRoute<void>(
+                                  builder: (_) => const DemoManagerPage())),
+                          appearance: appearance,
+                          onManager: onManager)))));
+}
+
+class DemoManagerPage extends StatefulWidget {
+  const DemoManagerPage({super.key});
+  @override
+  State<DemoManagerPage> createState() => _DemoManagerPageState();
+}
+
+class _DemoManagerPageState extends State<DemoManagerPage> {
+  final demo = SystemDemo();
+  final appearance = AppearanceSettings(persistent: false);
+  bool ready = false;
+  String? error;
+  @override
+  void initState() {
+    super.initState();
+    demo.initialize().then((_) {
+      if (mounted) setState(() => ready = true);
+    }).catchError((Object e) {
+      if (mounted) setState(() => error = '$e');
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!ready) {
+      appearance.mode = Theme.of(context).brightness == Brightness.dark
+          ? ThemeMode.dark
+          : ThemeMode.light;
+    }
+  }
+
+  @override
+  void dispose() {
+    demo.dispose();
+    appearance.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ready
+      ? JbdApp(
+          controller: demo.battery,
+          mpptController: demo.solar,
+          appearance: appearance,
+          demonstration: demo,
+          onExitDemo: () => Navigator.of(context).pop())
+      : Scaffold(
+          appBar: AppBar(title: const Text('Mod demo')),
+          body: Center(
+              child: error == null
+                  ? const CircularProgressIndicator()
+                  : Text('Demo-ul nu a pornit: $error')));
 }
 
 class HomePage extends StatefulWidget {
   final BmsController? controller;
   final AppearanceSettings appearance;
   final VoidCallback? onManager;
+  final VoidCallback? onExploreDemo;
   final bool embedded;
   const HomePage(
       {super.key,
       this.controller,
       required this.appearance,
       this.onManager,
+      this.onExploreDemo,
       this.embedded = false});
   @override
   State<HomePage> createState() => _HomePageState();
@@ -200,7 +294,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       )),
               ]);
             })),
-      if (c.demo)
+      if (c.demo && !c.isolated)
         const Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
             child:
@@ -264,9 +358,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     c = widget.controller ?? BmsController();
     fleet = FleetController(c);
-    remote = RemoteMonitor(fleet);
+    remote = c.isolated ? DemoRemoteMonitor(fleet) : RemoteMonitor(fleet);
     unawaited(remote.initialize());
-    updater = AppUpdater();
+    updater = c.isolated ? DemoAppUpdater() : AppUpdater();
     updater.addListener(_versionChanged);
     unawaited(updater.initialize());
     if (!c.ready) unawaited(c.initialize());
@@ -408,7 +502,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       context: context,
       isScrollControlled: true,
       backgroundColor: context.tones.surface,
-      builder: (_) => DeviceSheet(c: c));
+      builder: (sheetContext) => DeviceSheet(
+          c: c,
+          onExploreDemo: widget.onExploreDemo == null
+              ? null
+              : () {
+                  Navigator.pop(sheetContext);
+                  widget.onExploreDemo!();
+                }));
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -588,9 +689,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   TextButton(
                       onPressed: c.connecting || c.busy
                           ? null
-                          : () => run(() => c.connect(
-                              'demo', 'Baterie demonstrativă',
-                              simulated: true)),
+                          : widget.onExploreDemo ??
+                              () => run(() => c.connect(
+                                  'demo', 'Baterie demonstrativă',
+                                  simulated: true)),
                       child: const Text('Explorează modul demo')),
                   SizedBox(height: compact ? 6 : 14),
                   Text('Local · Fără cont · Date pe telefon',
@@ -798,6 +900,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               onTap: () => unawaited(openControlSection(title, body))));
 
   Future<void> openConnectionTest() async {
+    if (c.isolated) {
+      await showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+                  title: const Text('Conexiune demonstrativă'),
+                  content: const Text(
+                      'Bateria și controlerul sunt simulate local. '
+                      'Scanarea și testele Bluetooth se folosesc după ieșirea din demo.'),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('Închide'))
+                  ]));
+      return;
+    }
     final connected = await Navigator.push<bool>(
         context,
         MaterialPageRoute(

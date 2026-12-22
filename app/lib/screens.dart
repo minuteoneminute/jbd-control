@@ -21,7 +21,12 @@ import 'package:share_plus/share_plus.dart';
 class DeviceSheet extends StatefulWidget {
   final BmsController c;
   final bool selectionOnly;
-  const DeviceSheet({super.key, required this.c, this.selectionOnly = false});
+  final VoidCallback? onExploreDemo;
+  const DeviceSheet(
+      {super.key,
+      required this.c,
+      this.selectionOnly = false,
+      this.onExploreDemo});
   @override
   State<DeviceSheet> createState() => _DeviceSheetState();
 }
@@ -42,6 +47,7 @@ class _DeviceSheetState extends State<DeviceSheet> {
   @override
   void initState() {
     super.initState();
+    if (c.isolated) return;
     subscription = FlutterBluePlus.onScanResults.listen((r) {
       if (mounted) setState(() => results = r);
       tryQrMatch();
@@ -75,7 +81,7 @@ class _DeviceSheetState extends State<DeviceSheet> {
   void dispose() {
     unawaited(subscription?.cancel());
     unawaited(scanState?.cancel());
-    unawaited(FlutterBluePlus.stopScan());
+    if (!c.isolated) unawaited(FlutterBluePlus.stopScan());
     super.dispose();
   }
 
@@ -109,6 +115,7 @@ class _DeviceSheetState extends State<DeviceSheet> {
   }
 
   Future<void> scan({bool preparingQr = false}) async {
+    if (c.isolated) return;
     setState(() {
       error = '';
       results = [];
@@ -229,8 +236,29 @@ class _DeviceSheetState extends State<DeviceSheet> {
     await scan();
   }
 
+  Widget _demoPicker(BuildContext context) => SafeArea(
+      child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Dispozitive demonstrative',
+                style: TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 12),
+            const Text(
+                'Datele și comenzile sunt simulate. Nu se scanează dispozitive reale.'),
+            const SizedBox(height: 12),
+            FilledButton(
+                onPressed: () async {
+                  await c.connect('demo', 'Bateria mea', simulated: true);
+                  if (context.mounted) Navigator.pop(context);
+                },
+                child: const Text('Conectează bateria demo')),
+          ])));
+
   @override
-  Widget build(BuildContext context) => SafeArea(
+  Widget build(BuildContext context) =>
+      c.isolated ? _demoPicker(context) : _productionPicker(context);
+
+  Widget _productionPicker(BuildContext context) => SafeArea(
       child: SizedBox(
           height: MediaQuery.sizeOf(context).height * .82,
           child: AnimatedBuilder(
@@ -390,11 +418,12 @@ class _DeviceSheetState extends State<DeviceSheet> {
                                 trailing: const Icon(Icons.chevron_right),
                                 onTap: c.connecting || c.busy
                                     ? null
-                                    : () => connect(
-                                        r.device.remoteId.str,
-                                        r.advertisementData.advName.isEmpty
-                                            ? 'Baterie ${r.device.remoteId.str.substring(max(0, r.device.remoteId.str.length - 5))}'
-                                            : r.advertisementData.advName)),
+                                    : widget.onExploreDemo ??
+                                        () => connect(
+                                            r.device.remoteId.str,
+                                            r.advertisementData.advName.isEmpty
+                                                ? 'Baterie ${r.device.remoteId.str.substring(max(0, r.device.remoteId.str.length - 5))}'
+                                                : r.advertisementData.advName)),
                           if (!scanning && results.isEmpty)
                             Padding(
                                 padding: const EdgeInsets.all(18),
@@ -430,6 +459,7 @@ class _HistoryPageState extends State<HistoryPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.c.isolated) metricIndex = HistoryMetric.power.index;
     if (widget.active) scheduleLoad();
   }
 

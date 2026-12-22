@@ -504,6 +504,186 @@ abstract class _FlowPainter extends CustomPainter {
     c.restore();
   }
 
+  void solarPanel(Canvas c, Rect rect) {
+    c.save();
+    c.translate(rect.left, rect.top);
+    c.scale(rect.width / 100, rect.height / 50);
+    final face = Path()
+      ..moveTo(13, 1)
+      ..lineTo(87, 1)
+      ..lineTo(99, 45)
+      ..lineTo(1, 45)
+      ..close();
+    c.drawPath(face.shift(const Offset(0, 3)),
+        Paint()..color = const Color(0xff263a40));
+    c.drawPath(
+        face,
+        Paint()
+          ..shader = const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xffb4c8ca),
+                Color(0xff506e75),
+                Color(0xff91a9ac)
+              ]).createShader(const Rect.fromLTWH(0, 0, 100, 45)));
+    Offset point(double u, double v) =>
+        Offset(15 - v * 11 + u * (70 + v * 22), 3 + v * 39);
+    for (var row = 0; row < 3; row++) {
+      for (var col = 0; col < 5; col++) {
+        final x = col / 5, y = row / 3;
+        final p = Path()
+          ..moveTo(point(x + .012, y + .018).dx, point(x + .012, y + .018).dy);
+        for (final v in [
+          point(x + .188, y + .018),
+          point(x + .188, y + .315),
+          point(x + .012, y + .315)
+        ]) {
+          p.lineTo(v.dx, v.dy);
+        }
+        p.close();
+        c.drawPath(
+            p,
+            Paint()
+              ..shader = const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xff24506c), Color(0xff102b40)])
+                  .createShader(const Rect.fromLTWH(0, 0, 100, 45)));
+      }
+    }
+    c.save();
+    c.clipPath(face);
+    c.drawPath(
+        Path()
+          ..moveTo(19, 0)
+          ..lineTo(40, 0)
+          ..lineTo(74, 45)
+          ..lineTo(52, 45)
+          ..close(),
+        Paint()..color = const Color(0xffd0edfa).withOpacity(.10));
+    c.drawLine(
+        const Offset(5, 44),
+        const Offset(97, 44),
+        Paint()
+          ..color = const Color(0xffd4e4e6)
+          ..strokeWidth = .7);
+    c.restore();
+    c.drawLine(
+        const Offset(22, 48),
+        const Offset(78, 48),
+        Paint()
+          ..color = muted.withOpacity(.4)
+          ..strokeWidth = 2
+          ..strokeCap = StrokeCap.round);
+    c.restore();
+  }
+
+  void controllerCase(Canvas c, Rect rect, double watts) {
+    c.save();
+    c.translate(rect.left, rect.top);
+    c.scale(rect.width / 100, rect.height / 80);
+    c.drawOval(
+        const Rect.fromLTWH(3, 70, 96, 10),
+        Paint()
+          ..color = Colors.black.withOpacity(.16)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    final back = RRect.fromRectAndRadius(
+        const Rect.fromLTWH(4, 0, 92, 70), const Radius.circular(7));
+    c.drawRRect(
+        back,
+        Paint()
+          ..shader = const LinearGradient(
+                  colors: [Color(0xff64716e), Color(0xff25332e)])
+              .createShader(const Rect.fromLTWH(4, 0, 92, 70)));
+    for (var i = 0; i < 12; i++) {
+      c.drawLine(
+          Offset(10 + i * 7, 4),
+          Offset(10 + i * 7, 19),
+          Paint()
+            ..color = const Color(0xff101f1a)
+            ..strokeWidth = 2.4
+            ..strokeCap = StrokeCap.round);
+      c.drawLine(
+          Offset(11 + i * 7, 4),
+          Offset(11 + i * 7, 17),
+          Paint()
+            ..color = const Color(0xff9aaba3).withOpacity(.4)
+            ..strokeWidth = .7);
+    }
+    final front = RRect.fromRectAndRadius(
+        const Rect.fromLTWH(7, 18, 86, 51), const Radius.circular(7));
+    c.drawRRect(
+        front,
+        Paint()
+          ..shader = const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xff4a5a50),
+                Color(0xff25372c),
+                Color(0xff19291f)
+              ]).createShader(const Rect.fromLTWH(7, 18, 86, 51)));
+    c.drawRRect(
+        front,
+        Paint()
+          ..color = const Color(0xff9caf9e).withOpacity(.5)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .7);
+    text(c, 'RONIC', const Offset(49, 26),
+        size: 6, color: const Color(0xffc1cdb9), weight: FontWeight.w700);
+    c.drawRRect(
+        RRect.fromRectAndRadius(
+            const Rect.fromLTWH(20, 33, 59, 23), const Radius.circular(4)),
+        Paint()..color = const Color(0xff0a1b11));
+    c.drawRRect(
+        RRect.fromRectAndRadius(
+            const Rect.fromLTWH(20, 33, 59, 23), const Radius.circular(4)),
+        Paint()
+          ..color = const Color(0xff728668).withOpacity(.4)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .6);
+    text(c, watts < .5 ? 'VEGHE' : '${watts.toStringAsFixed(0)} W',
+        const Offset(49, 45),
+        size: watts < .5 ? 10 : 14,
+        color: const Color(0xff9cdd63),
+        weight: FontWeight.w600,
+        width: 55);
+    c.drawCircle(
+        const Offset(84, 27),
+        1.8,
+        Paint()
+          ..color =
+              watts > .5 ? const Color(0xff9cdd63) : const Color(0xff78847b));
+    for (var i = 0; i < 3; i++) {
+      c.drawCircle(Offset(39 + i * 11, 62), 2.4,
+          Paint()..color = const Color(0xff758378));
+      c.drawCircle(Offset(39 + i * 11, 61.6), 1.5,
+          Paint()..color = const Color(0xffa4b09f));
+    }
+    for (final x in [12.0, 88.0]) {
+      c.drawCircle(
+          Offset(x, 23), 1.3, Paint()..color = const Color(0xff97a697));
+      c.drawCircle(
+          Offset(x, 64), 1.3, Paint()..color = const Color(0xff97a697));
+    }
+    c.drawRRect(
+        RRect.fromRectAndRadius(
+            const Rect.fromLTWH(26, 69, 49, 8), const Radius.circular(2)),
+        Paint()..color = const Color(0xff19251f));
+    for (var i = 0; i < 6; i++) {
+      c.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromLTWH(28 + i * 7.5, 70, 5.5, 6),
+              const Radius.circular(.7)),
+          Paint()
+            ..color =
+                i.isEven ? const Color(0xffb46651) : const Color(0xff4b5c51));
+      c.drawCircle(Offset(30.7 + i * 7.5, 72.2), .9,
+          Paint()..color = const Color(0xffd2d3bb));
+    }
+    c.restore();
+  }
+
   void paintConnectedSystem(
       Canvas canvas,
       Size size,
@@ -552,47 +732,7 @@ abstract class _FlowPainter extends CustomPainter {
         muted.withOpacity(.45));
     canvas.drawCircle(const Offset(167, 180), 3, Paint()..color = green);
     text(canvas, 'PANOURI', const Offset(160, 7), size: 9, color: muted);
-    canvas.save();
-    canvas.translate(126, 16);
-    canvas.scale(68 / 103, 32 / 47);
-    canvas.translate(-108, -28);
-    // Tilted panel, frame, cells and stand.
-    final panel = Path()
-      ..moveTo(119, 28)
-      ..lineTo(200, 28)
-      ..lineTo(211, 75)
-      ..lineTo(108, 75)
-      ..close();
-    canvas.drawPath(panel.shift(const Offset(0, 4)),
-        Paint()..color = Colors.black.withOpacity(.15));
-    canvas.drawPath(
-        panel,
-        Paint()
-          ..shader = const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xff294354), Color(0xff142832)])
-              .createShader(const Rect.fromLTWH(108, 28, 103, 47)));
-    canvas.drawPath(
-        panel,
-        Paint()
-          ..color = const Color(0xff739591)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2);
-    final grid = Paint()
-      ..color = const Color(0xff8ebbb1).withOpacity(.45)
-      ..strokeWidth = .8;
-    for (var i = 1; i < 4; i++) {
-      canvas.drawLine(
-          Offset(119 + 81 * i / 4, 28), Offset(108 + 103 * i / 4, 75), grid);
-    }
-    for (var i = 1; i < 3; i++) {
-      final y = 28 + 47 * i / 3;
-      final x = 119 - 11 * i / 3;
-      canvas.drawLine(Offset(x, y), Offset(200 + 11 * i / 3, y), grid);
-    }
-
-    canvas.restore();
+    solarPanel(canvas, const Rect.fromLTWH(126, 16, 68, 32));
     canvas.drawRRect(
         RRect.fromRectAndRadius(
             const Rect.fromLTWH(124, 52, 72, 20), const Radius.circular(8)),
@@ -606,57 +746,8 @@ abstract class _FlowPainter extends CustomPainter {
     text(canvas, snapshot.sourceCount > 1 ? 'CONTROLERE' : 'CONTROLER',
         const Offset(70, 83),
         size: 9, color: muted);
-    canvas.save();
-    canvas.translate(30, 95);
-    canvas.scale(80 / 96, 64 / 92);
-    canvas.translate(-27, -137);
-    final body = RRect.fromRectAndRadius(
-        const Rect.fromLTWH(27, 137, 96, 92), const Radius.circular(12));
-    canvas.drawRRect(body.shift(const Offset(0, 4)),
-        Paint()..color = Colors.black.withOpacity(.12));
-    canvas.drawRRect(
-        body,
-        Paint()
-          ..shader = LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: dark
-                      ? [const Color(0xff37413c), const Color(0xff202c25)]
-                      : [const Color(0xffe5e9e3), const Color(0xffbbc8b7)])
-              .createShader(const Rect.fromLTWH(27, 137, 96, 92)));
-    canvas.drawRRect(
-        body,
-        Paint()
-          ..color = palette.outline.withOpacity(.55)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1);
-    for (var i = 0; i < 7; i++) {
-      canvas.drawLine(
-          Offset(37 + i * 12, 147),
-          Offset(37 + i * 12, 157),
-          Paint()
-            ..color = muted.withOpacity(.3)
-            ..strokeWidth = 2
-            ..strokeCap = StrokeCap.round);
-    }
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(
-            const Rect.fromLTWH(40, 166, 70, 30), const Radius.circular(5)),
-        Paint()..color = const Color(0xff0f1d13));
-    text(canvas, 'RONIC', const Offset(75, 178),
-        size: 11, color: green, weight: FontWeight.w700);
-    text(canvas, 'SOLAR', const Offset(75, 188),
-        size: 6, color: const Color(0xff90a58a));
-    canvas.drawCircle(const Offset(44, 211), 2.5,
-        Paint()..color = snapshot.solarW > .5 ? green : muted);
-    for (var i = 0; i < 3; i++) {
-      canvas.drawRRect(
-          RRect.fromRectAndRadius(Rect.fromLTWH(61 + i * 14, 208, 8, 7),
-              const Radius.circular(1.5)),
-          Paint()..color = muted.withOpacity(.5));
-    }
-
-    canvas.restore();
+    controllerCase(
+        canvas, const Rect.fromLTWH(30, 95, 80, 64), snapshot.solarW);
     text(canvas, 'BATERIE', const Offset(264, 83), size: 9, color: muted);
     batteryCase(canvas, batteryBox, soc,
         fresh: true, charging: snapshot.batteryW > .5);
