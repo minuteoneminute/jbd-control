@@ -4,6 +4,7 @@ import 'fleet.dart';
 import 'widgets.dart';
 import 'battery_time_panel.dart';
 import 'connection_view.dart';
+import 'dashboard_cards.dart';
 
 class FleetPage extends StatelessWidget {
   final FleetController fleet;
@@ -93,6 +94,14 @@ class FleetPage extends StatelessWidget {
                                                 ? context.tones.accentGreen
                                                 : context.tones.warning)),
                                     const SizedBox(height: 12),
+                                    if (r.battery.heating.stateFor(r.sample) !=
+                                        null) ...[
+                                      BatteryHeatingIndicator(
+                                          state: r.battery.heating
+                                              .stateFor(r.sample)!,
+                                          fresh: r.fresh),
+                                      const SizedBox(height: 8),
+                                    ],
                                     BatteryTimePanel(
                                         sample: r.sample!,
                                         fresh: r.fresh,

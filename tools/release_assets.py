@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'Butonul din Panou baterii este mai compact și se numește Deschide bateria. Pagina păstrează spațiu față de bara de navigare Android, inclusiv pe ecrane mici și cu text mărit. Zona de atingere rămâne de minimum 48 dp. Datele și setările existente se păstrează.'}
+    'notes': 'Indicator compact pentru încălzire în sumar și Panou baterii. În Config → Încălzire baterie alegi Automat, Cu încălzire sau Fără încălzire, separat pentru fiecare baterie. Fără încălzire ascunde complet indicatorul. Automat îl afișează după prima activare raportată de BMS; până la confirmarea raportării nu se presupune starea oprită. Setarea este locală și nu comandă încălzirea. Datele și setările existente se păstrează.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'

@@ -320,6 +320,8 @@ class FleetController extends ChangeNotifier {
         // Different transports may run concurrently; each owns its queue.
         unawaited(session.tick().then((_) async {
           if (!_disposed && sessions[battery.id] == session) {
+            await primary.observeHeating(battery, session.sample,
+                connected: session.connected);
             await primary.evaluateBatteryAlerts(battery, session.sample,
                 connected: session.connected, monitoring: true);
           }

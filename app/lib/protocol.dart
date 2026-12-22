@@ -181,6 +181,8 @@ class BatterySample {
   double get power => voltage * current;
   bool get chargingEnabled => fet & 1 != 0;
   bool get dischargingEnabled => fet & 2 != 0;
+  // JBD General Protocol V12, basic information: FET status bit 3.
+  bool get heatingActive => fet & 0x08 != 0;
   List<String> get alarms => [
         for (var i = 0; i < 16; i++)
           if (protections & (1 << i) != 0) protectionLabels[i]

@@ -29,6 +29,7 @@ import 'cells_view.dart';
 import 'connection_view.dart';
 import 'battery_name.dart';
 import 'reading_schedule.dart';
+import 'heating.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -467,7 +468,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     text:
                         'Ultima citire: ${dateTime(s.time)}. Valorile nu sunt în timp real.',
                     color: context.tones.warning),
-              BatteryChargeSummary(sample: s, fresh: c.fresh),
+              BatteryChargeSummary(
+                  sample: s, fresh: c.fresh, heating: c.heatingState),
               BatteryElectricalPanel(sample: s, fresh: c.fresh),
               const SizedBox(height: 10),
               BatteryTimePanel(
@@ -795,8 +797,54 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                       .toList()));
                           if (value != null) await c.setChemistry(value);
                         }),
+              ListTile(
+                  leading: Icon(Icons.local_fire_department_outlined,
+                      color: context.tones.accentOrange),
+                  title: const Text('Încălzire baterie'),
+                  subtitle: Text(
+                      c.selected?.heating.mode.label ?? 'Selectează o baterie'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: c.selected == null ? null : configureHeating),
             ])),
       ]);
+
+  Future<void> configureHeating() async {
+    final battery = c.selected;
+    if (battery == null) return;
+    final chosen = await showDialog<HeatingMode>(
+        context: context,
+        builder: (context) => AlertDialog(
+                title: const Text('Încălzire baterie'),
+                scrollable: true,
+                content: Column(mainAxisSize: MainAxisSize.min, children: [
+                  for (final mode in HeatingMode.values)
+                    RadioListTile<HeatingMode>(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(mode.label),
+                        subtitle: Text(switch (mode) {
+                          HeatingMode.automatic =>
+                            'Apare după ce BMS-ul raportează prima activare.',
+                          HeatingMode.present =>
+                            'Afișează indicatorul. Până la prima activare raportată, starea este indisponibilă.',
+                          HeatingMode.absent =>
+                            'Ascunde complet indicatorul pentru această baterie.',
+                        }),
+                        value: mode,
+                        groupValue: battery.heating.mode,
+                        onChanged: (value) => Navigator.pop(context, value)),
+                  const SizedBox(height: 8),
+                  const Text(
+                      'Alegere locală, separată pentru fiecare baterie. Controlează afișarea, fără să pornească încălzirea sau să modifice BMS-ul.'),
+                ]),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Închide')),
+                ]));
+    if (chosen != null && mounted) {
+      await run(() => c.setHeatingMode(chosen, battery: battery));
+    }
+  }
 
   Widget monitoring() => menuList([
         Card(

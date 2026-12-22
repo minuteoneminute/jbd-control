@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'protocol.dart';
 import 'widgets.dart';
+import 'heating.dart';
 
 enum BatteryFlow {
   charging,
@@ -34,8 +35,9 @@ bool dashboardNeedsSingleColumn(BuildContext context, double width) =>
 class BatteryChargeSummary extends StatelessWidget {
   final BatterySample sample;
   final bool fresh;
+  final HeatingState? heating;
   const BatteryChargeSummary(
-      {super.key, required this.sample, required this.fresh});
+      {super.key, required this.sample, required this.fresh, this.heating});
 
   @override
   Widget build(BuildContext context) {
@@ -159,7 +161,55 @@ class BatteryChargeSummary extends StatelessWidget {
                       Expanded(child: discharge),
                     ]);
               }),
+              if (heating != null) ...[
+                const SizedBox(height: 8),
+                BatteryHeatingIndicator(state: heating!, fresh: fresh),
+              ],
             ])));
+  }
+}
+
+class BatteryHeatingIndicator extends StatelessWidget {
+  final HeatingState state;
+  final bool fresh;
+  const BatteryHeatingIndicator(
+      {super.key, required this.state, required this.fresh});
+
+  @override
+  Widget build(BuildContext context) {
+    final status = switch (state) {
+      HeatingState.active => 'Activă',
+      HeatingState.inactive => 'Oprită',
+      HeatingState.unavailable => 'Stare indisponibilă',
+    };
+    final label = !fresh && state != HeatingState.unavailable
+        ? 'Încălzire · Ultima citire: ${status.toLowerCase()}'
+        : 'Încălzire · $status';
+    final color = fresh && state == HeatingState.active
+        ? context.tones.accentOrange
+        : context.tones.muted;
+    return Tooltip(
+        message: state == HeatingState.unavailable
+            ? 'Baterie marcată cu încălzire. Raportarea stării nu a fost încă observată de aplicație.'
+            : 'Stare declarată de BMS${fresh ? '' : ' la ultima citire, date neactuale'}. Nu măsoară curentul rezistenței de încălzire.',
+        child: Semantics(
+            label: label,
+            child: ExcludeSemantics(
+                child: Row(
+                    key: const Key('battery-heating'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                  Icon(Icons.local_fire_department_outlined,
+                      size: 17, color: color),
+                  const SizedBox(width: 6),
+                  Flexible(
+                      child: Text(label,
+                          style: TextStyle(
+                              color: color,
+                              fontSize: 12,
+                              height: 1.2,
+                              fontWeight: FontWeight.w600))),
+                ]))));
   }
 }
 

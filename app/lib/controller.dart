@@ -17,14 +17,22 @@ import 'alerts.dart';
 import 'service_intervention.dart';
 import 'current_average.dart';
 import 'reading_schedule.dart';
+import 'heating.dart';
 
 class SavedBattery {
   final String id;
   String name;
   Chemistry chemistry;
-  SavedBattery(this.id, this.name, {this.chemistry = Chemistry.lifepo4});
-  Map<String, Object> toJson() =>
-      {'id': id, 'name': name, 'chemistry': chemistry.index};
+  HeatingProfile heating;
+  SavedBattery(this.id, this.name,
+      {this.chemistry = Chemistry.lifepo4,
+      this.heating = const HeatingProfile()});
+  Map<String, Object> toJson() => {
+        'id': id,
+        'name': name,
+        'chemistry': chemistry.index,
+        'heating': heating.toJson()
+      };
 }
 
 class DischargeStopBlocked implements Exception {
@@ -114,6 +122,7 @@ class BmsController extends ChangeNotifier {
       sample!.current.isFinite &&
       sample!.current > .1;
   Chemistry get chemistry => selected?.chemistry ?? Chemistry.unknown;
+  HeatingState? get heatingState => selected?.heating.stateFor(sample);
   void _update() {
     if (!_disposed) notifyListeners();
   }
@@ -127,7 +136,8 @@ class BmsController extends ChangeNotifier {
         batteries.add(SavedBattery(item['id'], item['name'],
             chemistry: Chemistry.values[
                 (item['chemistry'] as int? ?? Chemistry.lifepo4.index)
-                    .clamp(0, 2)]));
+                    .clamp(0, 2)],
+            heating: HeatingProfile.fromJson(item['heating'])));
       }
       autoReconnect = _prefs!.getBool('reconnect') ?? true;
       final savedInterval = _prefs!.getInt('interval');
@@ -403,6 +413,9 @@ class BmsController extends ChangeNotifier {
         maxGap: ReadingSchedule.currentAverageGap(interval));
     final previous = sample;
     sample = value;
+    if (selected != null) {
+      await observeHeating(selected!, value, connected: connected);
+    }
     await _evaluateAlerts();
     if (previous != null && previous.protections != value.protections) {
       await _event(value.alarms.isEmpty
@@ -809,6 +822,55 @@ class BmsController extends ChangeNotifier {
     _update();
   }
 
+  Future<void> setHeatingMode(HeatingMode mode,
+      {required SavedBattery battery}) async {
+    final target = batteries.where((b) => b.id == battery.id).firstOrNull ??
+        (selected?.id == battery.id ? selected : null);
+    if (target == null) {
+      throw StateError('Bateria nu mai este în lista salvată.');
+    }
+    final before = target.heating;
+    final current = selected?.id == battery.id ? selected : null;
+    final currentBefore = current?.heating;
+    target.heating =
+        HeatingProfile(mode: mode, reportingObserved: before.reportingObserved);
+    if (current != null) current.heating = target.heating;
+    try {
+      await _persist();
+    } catch (_) {
+      target.heating = before;
+      if (current != null) current.heating = currentBefore!;
+      rethrow;
+    }
+    if (selected?.id == battery.id && fresh) {
+      await observeHeating(target, sample, connected: connected);
+    }
+    _update();
+  }
+
+  Future<void> observeHeating(SavedBattery battery, BatterySample? value,
+      {required bool connected}) async {
+    final target = batteries.where((b) => b.id == battery.id).firstOrNull ??
+        (selected?.id == battery.id ? selected : null);
+    if (target == null ||
+        target.heating.mode == HeatingMode.absent ||
+        target.heating.reportingObserved ||
+        !connected ||
+        value == null ||
+        !value.heatingActive) return;
+    final age = DateTime.now().difference(value.time);
+    if (age.isNegative || age >= ReadingSchedule.freshness(interval)) return;
+    target.heating =
+        HeatingProfile(mode: target.heating.mode, reportingObserved: true);
+    if (selected?.id == battery.id) selected!.heating = target.heating;
+    try {
+      await _persist();
+    } catch (e) {
+      log('Detectarea încălzirii nu s-a putut salva: $e');
+    }
+    _update();
+  }
+
   Future<void> preferences(
       {int? pollInterval, bool? reconnect, bool? keepBackground}) async {
     if (pollInterval != null) {
@@ -984,6 +1046,14 @@ class BmsController extends ChangeNotifier {
         'model': model,
         'connected': connected,
         'sampleFresh': fresh,
+        'heating': {
+          'configuration': selected?.heating.mode.name ?? 'automatic',
+          'reportingObserved': selected?.heating.reportingObserved ?? false,
+          'displayState': heatingState?.name ?? 'hidden',
+          'activeFlag': sample?.heatingActive,
+          'note':
+              'Stare declarată de BMS prin bitul 3 FET; nu măsoară curentul rezistenței. Un bit zero singur nu confirmă prezența sau absența încălzirii.',
+        },
         'demo': demo,
         'identity': {
           'modelReportedByBms': model.isEmpty ? null : model,
