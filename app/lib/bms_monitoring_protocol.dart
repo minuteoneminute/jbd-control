@@ -2,8 +2,8 @@ import 'dart:async';
 import 'protocol.dart';
 
 /// Read-only interoperability with the supplied bluetooth.BMS 1.0 app.
-/// These are its two telemetry requests, not JBD commands. Hardware validation
-/// is still required; no configuration, password or MOS commands are used.
+/// These are its two telemetry requests, not JBD commands. A captured 0x10 rest response has been validated; other variants/flows
+/// still require hardware verification; no configuration, password or MOS commands are used.
 class BmsMonitoringProtocol {
   static const name = 'bmsMonitoring';
   static List<int> request(int command) => switch (command) {

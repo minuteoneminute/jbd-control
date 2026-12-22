@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import 'branding.dart';
 import 'controller.dart';
 import 'connection_options.dart';
+import 'bms_identification.dart';
 import 'connection_test.dart';
 import 'connection_test_store.dart';
 import 'widgets.dart';
@@ -193,7 +194,7 @@ class _ConnectionTestPageState extends State<ConnectionTestPage>
                       padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
                       children: [
                         Text(
-                            'Alege bateria de lângă tine. Testul încearcă variantele de citire cunoscute și salvează rezultatul, inclusiv la eșec.',
+                            'Alege bateria de lângă tine. Testul caută identificatorii disponibili, verifică variantele de citire cunoscute și salvează rezultatul, inclusiv la eșec.',
                             style: TextStyle(color: context.tones.muted)),
                         const SizedBox(height: 12),
                         Card(
@@ -325,11 +326,101 @@ class _ConnectionTestPageState extends State<ConnectionTestPage>
                                       })),
                       ])))));
 
+  String identityStatus(Object? status) => switch (status) {
+        'reported' => 'Raportat',
+        'observed' => 'Confirmat prin citire',
+        'notTested' => 'Netestat',
+        'notExposed' => 'Câmp neexpus',
+        'notReadable' => 'Citire indisponibilă',
+        'received' => 'Citit',
+        'empty' => 'Răspuns fără valoare',
+        'invalid' => 'Format invalid',
+        'failed' => 'Citire eșuată',
+        'notChecked' => 'Necitit în acest raport',
+        _ => 'Neconfirmat',
+      };
+
+  Widget identification(ConnectionTestReport value) {
+    final inspection = value.inspection;
+    final details = inspection.identification;
+    final bms = details['bms'] as Map;
+    final bluetooth = details['bluetooth'] as Map;
+    final confirmed =
+        inspection.options.where((o) => o['status'] == 'observed').length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SizedBox(height: 12),
+      const Text('Identificare BMS',
+          style: TextStyle(fontWeight: FontWeight.w700)),
+      Text('Model BMS: ${bms['model']['value'] ?? 'Neraportat'}'),
+      Text('Firmware BMS: ${bms['firmware']['value'] ?? 'Neraportat'}'),
+      if (details['bmsModelReported'] != true ||
+          details['bmsFirmwareReported'] != true)
+        Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+                'Identificarea exactă rămâne neconfirmată pentru câmpurile neraportate. Vezi sursele verificate în detalii.',
+                style: TextStyle(color: context.tones.warning, fontSize: 12))),
+      ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: const Text('Detalii identificare'),
+          children: [
+            ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('Producător BMS'),
+                subtitle: Text(
+                    '${bms['manufacturer']['value'] ?? 'Neconfirmat'}\n${bms['manufacturer']['reason']}')),
+            ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('Hardware BMS'),
+                subtitle: Text(
+                    '${bms['hardware']['value'] ?? 'Neraportat'}\n${bms['hardware']['reason']}')),
+            for (final key in ['model', 'firmware'])
+              ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: Text(key == 'model'
+                      ? 'Sursă model BMS'
+                      : 'Sursă firmware BMS'),
+                  subtitle:
+                      Text('${bms[key]['source'] ?? bms[key]['reason']}')),
+            Text('${details['note']}',
+                style: TextStyle(color: context.tones.muted)),
+            for (final field in identityAttributes)
+              ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: Text(field.label),
+                  subtitle: Text(
+                      '${bluetooth[field.key]['value'] ?? identityStatus(bluetooth[field.key]['status'])}\nGATT ${field.service}/${field.uuid} · ${bluetooth[field.key]['reason']}')),
+          ]),
+      ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: const Text('Funcții și opțiuni'),
+          subtitle: Text(
+              '$confirmed confirmate prin citire · ${inspection.options.length - confirmed} neconfirmate sau netestate'),
+          children: [
+            for (final option in inspection.options)
+              ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                      option['status'] == 'observed'
+                          ? Icons.check_circle_outline
+                          : Icons.help_outline,
+                      color: option['status'] == 'observed'
+                          ? context.tones.accentGreen
+                          : context.tones.muted),
+                  title: Text('${option['label']}'),
+                  subtitle: Text(
+                      '${identityStatus(option['status'])} · ${option['reason']}${option['appSupport'] == 'notImplemented' ? '\nNeimplementat în aplicație pentru acest profil; dotarea bateriei rămâne neconfirmată.' : ''}')),
+          ]),
+    ]);
+  }
+
   Widget result(ConnectionTestReport value) {
     final sample = value.sample;
     final options = value.successfulOptions;
-    final deviceInformation =
-        value.data['discovery']['deviceInformation'] as Map?;
     final rawCount =
         (value.data['parameters']['raw'] as Map? ?? const {}).length;
     return Card(
@@ -367,9 +458,6 @@ class _ConnectionTestPageState extends State<ConnectionTestPage>
                 Text(sample.alarms.isEmpty
                     ? 'Fără protecții active raportate'
                     : sample.alarms.join('\n')),
-                if (value.data['model'] is String &&
-                    (value.data['model'] as String).isNotEmpty)
-                  Text('Model: ${value.data['model']}'),
               ],
               const SizedBox(height: 8),
               Text(rawCount > 0
@@ -383,28 +471,7 @@ class _ConnectionTestPageState extends State<ConnectionTestPage>
                         'Citirea configurației nu a fost solicitată.',
                       _ => 'Configurația nu a fost citită.',
                     }),
-              if (sample?.sourceProtocol == 'jbd')
-                Text('Firmware BMS: ${sample!.firmware}'),
-              if (deviceInformation != null && deviceInformation.isNotEmpty)
-                ExpansionTile(
-                    tilePadding: EdgeInsets.zero,
-                    title: const Text('Identificare Bluetooth'),
-                    subtitle:
-                        const Text('Datele declarate de modulul Bluetooth'),
-                    children: [
-                      for (final entry in deviceInformation.entries)
-                        ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(switch (entry.key) {
-                              'model' => 'Model',
-                              'manufacturer' => 'Producător',
-                              'firmware' => 'Firmware',
-                              'hardware' => 'Hardware',
-                              _ => '${entry.key}',
-                            }),
-                            subtitle: Text('${entry.value}'))
-                    ]),
+              identification(value),
               if (value.data['error'] != null)
                 Text('${value.data['error']}',
                     style: TextStyle(color: context.tones.warning)),

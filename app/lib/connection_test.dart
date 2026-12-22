@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'branding.dart';
+import 'bms_identification.dart';
 import 'connection_options.dart';
 import 'parameters.dart';
 import 'protocol.dart';
@@ -99,7 +100,13 @@ class ConnectionTestReport {
           .whereType<Map>()
           .map((v) => Map<String, dynamic>.from(v))
           .toList();
-  String encode() => const JsonEncoder.withIndent('  ').convert(data);
+  BmsInspection get inspection => BmsInspection.fromReport(data);
+  String encode() {
+    final result = inspection;
+    data['identification'] = result.identification;
+    data['detectedOptions'] = result.options;
+    return const JsonEncoder.withIndent('  ').convert(data);
+  }
 }
 
 typedef ConnectionTestLinkFactory = BleTransport Function(
@@ -214,6 +221,8 @@ class ConnectionTestRunner extends ChangeNotifier {
           details['ended'] = DateTime.now().toUtc().toIso8601String();
           details['services'] = List.of(link.services);
           details['trace'] = List.of(link.trace);
+          details['identityReads'] = List.of(link.identityReads);
+          discovery['identityReads'] = List.of(link.identityReads);
           discovery['services'] = List.of(link.services);
           discovery['logs'] = discoveryLogs;
           await _close();

@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'protocol.dart';
 import 'bms_monitoring_protocol.dart';
 import 'connection_options.dart';
+import 'bms_identification.dart';
 
 abstract class BmsTransport {
   Future<JbdFrame> exchange(List<int> request);
@@ -39,6 +39,7 @@ class BleTransport implements BatteryTelemetryTransport {
   final bool readOnly;
   final BatteryConnectionOptions? connectionOptions;
   final List<Map<String, Object?>> trace = [];
+  final List<Map<String, Object?>> identityReads = [];
   final _channels =
       <BleBatteryProfile, (BluetoothCharacteristic, BluetoothCharacteristic)>{};
   final List<Map<String, Object>> services = [];
@@ -216,35 +217,61 @@ class BleTransport implements BatteryTelemetryTransport {
     return description.toString();
   }
 
-  /// Only standard, readable Device Information attributes. No arbitrary GATT
-  /// reads, authentication attributes or serial-number extraction.
+  /// Fixed standard identity catalog; no vendor commands or register sweep.
   Future<Map<String, String>> readDeviceInformation() async {
     await _ensureActive();
     final info = <String, String>{};
-    final discovered = device.servicesList;
-    const fields = {
-      '2a24': 'model',
-      '2a26': 'firmware',
-      '2a27': 'hardware',
-      '2a29': 'manufacturer'
-    };
-    for (final service in discovered.where((s) => s.uuid == Guid('180a'))) {
-      for (final c in service.characteristics) {
-        final field =
-            fields.entries.where((e) => c.uuid == Guid(e.key)).firstOrNull;
-        if (field == null || !c.properties.read) continue;
+    identityReads.clear();
+    for (final field in identityAttributes) {
+      identityReads.add(<String, Object?>{
+        'field': field.key,
+        'service': field.service,
+        'characteristic': field.uuid,
+        'status': 'notChecked',
+      });
+    }
+    for (var index = 0; index < identityAttributes.length; index++) {
+      final field = identityAttributes[index], record = identityReads[index];
+      await _ensureActive();
+      final characteristic = device.servicesList
+          .where((s) => s.uuid == Guid(field.service))
+          .expand((s) => s.characteristics)
+          .where((c) => c.uuid == Guid(field.uuid))
+          .firstOrNull;
+      if (characteristic == null) {
+        record['status'] = 'notExposed';
+        continue;
+      }
+      if (!characteristic.properties.read) {
+        record['status'] = 'notReadable';
+        continue;
+      }
+      record['started'] = DateTime.now().toUtc().toIso8601String();
+      try {
+        final bytes = await characteristic.read(timeout: 4);
         await _ensureActive();
-        try {
-          final bytes = await c.read(timeout: 4);
-          _capture('deviceInformation:${field.value}', bytes);
-          final value = utf8
-              .decode(bytes.take(120).toList(), allowMalformed: true)
-              .replaceAll(RegExp(r'[\x00-\x1f\x7f]'), '')
-              .trim();
-          if (value.isNotEmpty) info[field.value] = value;
-        } catch (e) {
-          log('Device Information ${field.value}: $e');
+        _capture('deviceInformation:${field.key}', bytes);
+        record['rawHex'] = bytes
+            .take(512)
+            .map((v) => v.toRadixString(16).padLeft(2, '0'))
+            .join();
+        record['length'] = bytes.length;
+        final value = identityValue(field, bytes);
+        record['status'] = value.isEmpty ? 'empty' : 'received';
+        if (value.isNotEmpty) {
+          info[field.key] = value;
+          record['value'] = value;
         }
+      } on FormatException catch (e) {
+        record['status'] = 'invalid';
+        record['error'] = e.toString();
+      } catch (e) {
+        record['status'] = 'failed';
+        record['error'] = e.toString();
+        log('Identificare Bluetooth ${field.key}: $e');
+        if (_closed) rethrow;
+      } finally {
+        record['ended'] = DateTime.now().toUtc().toIso8601String();
       }
     }
     return info;

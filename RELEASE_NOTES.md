@@ -1,9 +1,9 @@
-# Ronic Battery Manager 1.0.36
+# Ronic Battery Manager 1.0.37
 
-- Meniu propriu **Control → Alerte**, cu setările notificărilor pentru bateria selectată. Alertele au fost mutate din Monitorizare și au o singură intrare în meniu.
-- Nou: bifa **Baterie încărcată la 100%**, oprită implicit. Când notificările bateriei sunt activate, anunță 100% raportat de BMS în încărcare sau repaus, inclusiv după ce curentul de încărcare a ajuns la zero.
-- Confirmare după 5 secunde de observații recente, o notificare pe episod și rearmare la cel mult 97%. Citirile repetate și fluctuațiile 99–100% nu repetă notificarea. Se păstrează intervalul minim de 10 minute între notificările aceluiași tip.
-- Opțiunea se salvează separat pentru fiecare baterie. Dezactivarea ei închide numai notificarea de încărcare completă. Pragurile și alegerile existente se păstrează la actualizare.
-- Setările și butonul de salvare permit derularea pe telefoane mici, inclusiv cu text mărit și tastatura deschisă. Back revine din Alerte în Control.
+- Scanare extinsă în **Control → Test conectare baterie**, cu secțiuni **Identificare BMS** și **Funcții și opțiuni**. Modelul și firmware-ul BMS apar cu sursa citirii ori starea Neraportat și explicația verificărilor.
+- Citirea identificatorilor Bluetooth standard: nume, model, firmware, hardware, software, producător și PnP ID. Raportul păstrează separat câmpurile neexpuse, erorile, răspunsurile goale și formatele invalide. Nu sunt citite serii, atribute necunoscute sau registre prin încercări exhaustive.
+- Datele modulului Bluetooth sunt separate de identitatea plăcii BMS. Numele bateriei, varianta protocolului, versiunea aplicației și revizia PnP nu sunt prezentate ca model ori firmware BMS.
+- Lista de funcții distinge citirile confirmate, funcțiile neconfirmate, comenzile netestate și suportul implementat în aplicație. Starea MOS nu confirmă posibilitatea comutării, iar un indicator de încălzire oprit nu confirmă dotarea.
+- Exportul JSON include `identification` și `detectedOptions`, cu surse și stări. Rapoartele vechi se deschid în continuare; un test nou citește câmpurile suplimentare de pe baterie.
 
-Verificat cu teste automate și citiri simulate. Notificările necesită monitorizare activă și permisiunea Android; pentru utilizare cu ecranul închis se activează monitorizarea în fundal. Noul prag nu modifică parametrii sau stările MOS ale bateriei.
+O citire reală în repaus a confirmat profilul BMS Monitoring 0x10. Pentru acel profil, mesajele de telemetrie cunoscute nu furnizează model și firmware; identificarea exactă rămâne dependentă de informațiile expuse de dispozitiv sau de documentarea unei comenzi proprii de identificare. Scanarea nu modifică parametri sau stări MOS. Verificată cu teste automate și GATT simulat.

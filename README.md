@@ -42,13 +42,23 @@ Rezultatul arată tensiunea, curentul, procentul, capacitățile, ciclurile, cel
 
 După succes, **Conectează cu setările găsite** pornește conectarea normală folosind profilul validat. Numai după confirmarea unei noi citiri normale profilul este salvat pentru acel MAC și reutilizat la conectările ulterioare și în Panoul baterii. În timpul testului, aplicația rezervă bateria astfel încât monitorizarea să nu deschidă aceeași conexiune în paralel. Suportul pentru hardware necunoscut rămâne de confirmat cu raportul obținut pe bateria reală.
 
+### Identificare BMS și funcții în scanare
+
+Testul afișează întotdeauna **Model BMS** și **Firmware BMS**, cu valoarea citită ori cu starea **Neraportat** și sursa verificată. Pentru JBD folosește modelul din `0x05` și firmware-ul din `0x03`. Nu deduce modelul plăcii din numele bateriei sau din varianta protocolului. Lista **Funcții și opțiuni** separă citirile confirmate, funcțiile neconfirmate și comenzile netestate; disponibilitatea unei funcții în aplicație este separată de dotarea reală a bateriei. Stările MOS nu confirmă posibilitatea comutării lor, iar un indicator de încălzire oprit nu confirmă existența încălzirii.
+
+Identificarea Bluetooth citește un catalog fix de câmpuri standard, dacă sunt expuse și lizibile: nume, model, firmware, hardware, software, producător și PnP ID. Este păstrat separat rezultatul fiecărei citiri: câmp neexpus, citire indisponibilă, răspuns gol, format invalid, eroare sau valoare citită. PnP păstrează identificatorii vendor/produs/revizie; software-ul și revizia PnP nu sunt reinterpretate ca firmware. Nu se citesc serii, atribute necunoscute sau registre prin încercări exhaustive. Referințe: [Device Information Service](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/DIS_v1.2/out/en/index-en.html), [UUID-uri Bluetooth SIG](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Assigned_Numbers/out/en/index-en.html).
+
+Datele GATT pot aparține modulului radio și nu sunt atribuite automat plăcii BMS. Identificarea exactă depinde de identificatorii furnizați de dispozitiv și de existența unei comenzi de citire documentate pentru acel BMS. Pentru profilul BMS Monitoring cunoscut, telemetria `0x10`/`0x12` nu are câmpuri confirmate de model și firmware. Lipsa acestor câmpuri nu dovedește că BMS-ul nu ar avea o interfață proprie de identificare. Acea interfață rămâne de documentat.
+
+JSON-ul include secțiunile `identification` și `detectedOptions`, cu surse și stări, inclusiv la eșec. Rapoartele vechi rămân lizibile și pot fi exportate cu un rezumat al dovezilor deja păstrate; câmpurile care nu au fost citite nu sunt declarate verificate. Pentru identificatorii suplimentari se rulează un test nou pe baterie.
+
 ## Baterii vechi cu BMS Monitoring
 
 Versiunea 1.0.34 adaugă un driver **experimental de monitorizare** pentru profilul BLE FFE0/FFE1 din APK-ul BMS Monitoring furnizat. Nu este necesară alegerea manuală a protocolului: aplicația descoperă profilul, negociază cererile de citire 0x12/0x10 și confirmă conectarea numai după validarea datelor. Numele Bluetooth nu dovedește modelul BMS. Protocolul este integrat în ecranul Baterie, celule, grafice, istoric, estimări, alerte, raportul JSON/PDF și Panoul baterii.
 
 Comenzile MOS și parametrii Service sunt blocate pentru această generație, inclusiv dacă modul Service este deblocat. Balansarea, încălzirea și firmware-ul nu sunt deduse din câmpuri neverificate. Temperaturile MOS sunt separate de temperaturile bateriei și nu intră în alerta de frig. Raportul de diagnostic păstrează varianta și ultimele fragmente de răspuns, inclusiv la eșecul conectării. Serverul propriu trebuie actualizat pentru noua metadată de protocol. Datele JBD vechi rămân compatibile.
 
-**Nu avem încă o validare pe baterie fizică din această generație.** Testele folosesc mesaje sintetice și un simulator GATT. Detalii și limite: [protocolul BMS Monitoring](docs/BMS_MONITORING.md).
+**O citire reală în repaus a confirmat varianta `0x10` și reasamblarea răspunsului din două fragmente BLE.** Curentul nenul, alte funcții și varianta `0x12` rămân de verificat pe hardware. Testele automate folosesc mesaje sintetice și un simulator GATT; raportul privat nu este publicat. Detalii și limite: [protocolul BMS Monitoring](docs/BMS_MONITORING.md).
 
 ## Monitorizare și rapoarte
 

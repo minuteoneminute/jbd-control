@@ -25,12 +25,25 @@ class BatteryGattSimulator {
   final List<List<int>> writes = [];
   final bool jbd, supported, deviceInformation;
   final int variant;
+  final Map<String, List<int>> identityValues;
+  final Set<String> identityFailures, unreadableIdentity;
   final demo = DemoTransport();
   BatteryGattSimulator(
       {this.jbd = false,
       this.supported = true,
       this.variant = 0x12,
-      this.deviceInformation = false});
+      this.deviceInformation = false,
+      this.identityValues = const {},
+      this.identityFailures = const {},
+      this.unreadableIdentity = const {}});
+  Map<String, List<int>> get identity => {
+        if (deviceInformation) ...{
+          '2a24': utf8.encode('RONIC modèle\x00'),
+          '2a29': utf8.encode('OEM test\x00'),
+          '2a25': utf8.encode('PRIVATE SERIAL'),
+        },
+        ...identityValues,
+      };
 
   void event(String method, Map<String, Object?> data) {
     ServicesBinding.instance.channelBuffers.push(
@@ -101,13 +114,24 @@ class BatteryGattSimulator {
                             notify: true, write: true)
                       ],
               },
-              if (deviceInformation)
+              if (identity.containsKey('2a00'))
+                {
+                  'remote_id': id,
+                  'service_uuid': '1800',
+                  'characteristics': [
+                    characteristic('1800', '2a00',
+                        read: !unreadableIdentity.contains('2a00'))
+                  ],
+                },
+              if (identity.keys.any((key) => key != '2a00'))
                 {
                   'remote_id': id,
                   'service_uuid': '180a',
                   'characteristics': [
-                    for (final uuid in ['2a24', '2a29', '2a25'])
-                      characteristic('180a', uuid, read: true)
+                    for (final key
+                        in identity.keys.where((key) => key != '2a00'))
+                      characteristic('180a', key,
+                          read: !unreadableIdentity.contains(key)),
                   ],
                 },
             ],
@@ -115,15 +139,18 @@ class BatteryGattSimulator {
           return true;
         case 'readCharacteristic':
           final args = Map<String, Object?>.from(call.arguments);
-          final name = args['characteristic_uuid'] == '2a24'
-              ? 'RONIC modèle'
-              : 'OEM test';
+          final key = args['characteristic_uuid'] as String;
+          if (identityFailures.contains(key)) {
+            throw PlatformException(
+                code: 'READ_FAILED',
+                message: 'Simulated identity read failure');
+          }
           event('OnCharacteristicReceived', {
             ...args,
             'success': 1,
             'error_code': 0,
             'error_string': '',
-            'value': hex([...utf8.encode(name), 0])
+            'value': hex(identity[key] ?? const [])
           });
           return true;
         case 'setNotifyValue':

@@ -12,7 +12,7 @@ import 'package:jbd_companion/connection_test_page.dart';
 import 'package:jbd_companion/connection_test_store.dart';
 import 'package:jbd_companion/controller.dart';
 import 'controller_test.dart' show MemoryStore;
-import 'connection_test_test.dart' show target, jbd, TestReadLink;
+import 'connection_test_test.dart' show target, jbd, legacy, TestReadLink;
 
 class MemoryConnectionReports extends ConnectionTestStore {
   final reports = <String, String>{};
@@ -109,6 +109,22 @@ void main() {
     expect(
         c.batteries, isEmpty); // A diagnostic is not yet a normal connection.
     expect(runner.report!.decodedParameters, hasLength(21));
+    final identityDetails = find.text('Detalii identificare');
+    await reveal(tester, identityDetails, 180);
+    await tester.tap(identityDetails);
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('Identificator produs Bluetooth'), 180);
+    expect(tester.takeException(), isNull);
+    await reveal(tester, identityDetails, -180);
+    await tester.tap(identityDetails);
+    await tester.pumpAndSettle();
+    final options = find.text('Funcții și opțiuni');
+    await reveal(tester, options, 180);
+    await tester.tap(options);
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('Comenzi pornire / oprire MOS'), 180);
+    expect(find.textContaining('Testul nu comută încărcarea'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     final export = find.text('Exportă raportul testului');
     await reveal(tester, export, 180);
     await tester.pumpAndSettle();
@@ -135,6 +151,8 @@ void main() {
     expect(data['type'], 'ronic.batteryConnectionTest');
     expect(data['parameters']['raw'], hasLength(32));
     expect(data['device']['id'], target.id);
+    expect(data['identification']['bms']['firmware']['source'], 'JBD 0x03');
+    expect(data['detectedOptions'], hasLength(10));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(() async {
@@ -192,7 +210,7 @@ void main() {
       (tester) async {
     final runner = ConnectionTestRunner(
         save: store.save,
-        factory: (_, options, log) => TestReadLink(options, [jbd]));
+        factory: (_, options, log) => TestReadLink(options, [legacy]));
     await tester.runAsync(() async {
       await runner.start(target, 'test');
     });
@@ -202,7 +220,7 @@ void main() {
         save: store.save,
         factory: (_, options, log) {
           opens++;
-          return TestReadLink(options, [jbd]);
+          return TestReadLink(options, [legacy]);
         });
     await tester.pumpWidget(app(restored));
     await tester.runAsync(() async {
@@ -212,6 +230,8 @@ void main() {
     await reveal(tester, find.text(target.name), 180);
     await tester.tap(find.text(target.name));
     await tester.pumpAndSettle();
+    await reveal(tester, find.text('Model BMS: Neraportat'), 180);
+    expect(find.text('Firmware BMS: Neraportat'), findsOneWidget);
     await reveal(tester, find.text('Exportă raportul testului'), 180);
     expect(find.text('Exportă raportul testului'), findsOneWidget);
     await reveal(tester, find.text('Conectează cu setările găsite'), 180);
