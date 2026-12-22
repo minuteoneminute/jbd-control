@@ -367,7 +367,7 @@ class _DeviceSheetState extends State<DeviceSheet> {
                                     color: context.tones.warning)),
                           const SizedBox(height: 12),
                           Text(
-                              'Închide conexiunea din Xiaoxiang înainte de conectare. Lista poate include și alte dispozitive Bluetooth.',
+                              'Închide conexiunea din alte aplicații înainte de conectare. Lista poate include și alte dispozitive Bluetooth.',
                               style: TextStyle(
                                   color: context.tones.muted, fontSize: 12)),
                           const SizedBox(height: 14),
