@@ -33,6 +33,40 @@ void main() {
             const MethodChannel('flutter_blue_plus/methods'), null);
   });
   testWidgets(
+      'MPPT picker defaults to automatic identification and keeps explicit profiles available',
+      (tester) async {
+    final c = MpptController(store: MemoryMpptStore());
+    await c.initialize();
+    await tester.pumpWidget(MaterialApp(
+        theme: ronicTheme(),
+        home: Scaffold(
+            body: MpptDevicePicker(controller: c, batteryIds: const {}))));
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<DropdownButtonFormField<String>>(
+                find.byType(DropdownButtonFormField<String>))
+            .initialValue,
+        'auto');
+    await tester.tap(find.text('Automat · după serviciile Bluetooth'));
+    await tester.pumpAndSettle();
+    for (final family in MpptFamily.values) {
+      expect(find.text(family.label).hitTestable(), findsOneWidget);
+    }
+    await tester.tap(find.text(MpptFamily.chargePro.label).hitTestable());
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<DropdownButtonFormField<String>>(
+                find.byType(DropdownButtonFormField<String>))
+            .initialValue,
+        'chargePro');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    c.dispose();
+    await tester.pump();
+  });
+  testWidgets(
       'Hub connects battery directly through the existing picker and cancellation stays on hub',
       (tester) async {
     final battery = BmsController(store: MemoryStore())..ready = true;

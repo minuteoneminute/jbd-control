@@ -230,14 +230,14 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                     ? 'Pornești consumatorii DC?'
                     : 'Oprești consumatorii DC?'),
                 content: Text(
-                    'Controler: ${session.device.name}. Comanda se aplică ieșirii de consumatori a MPPT-ului. Starea va fi recitită după comandă.'),
+                    'Controler: ${session.device.name}. Confirmă că modelul are borne fizice LOAD pentru consumatori DC. WIN40100-K și WIN60100-K nu au această ieșire. Un registru raportat prin Bluetooth nu confirmă existența bornelor. Starea va fi recitită după comandă.'),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(context, false),
                       child: const Text('Anulează')),
                   FilledButton(
                       onPressed: () => Navigator.pop(context, true),
-                      child: const Text('Confirmă'))
+                      child: const Text('Are ieșire LOAD · execută'))
                 ]));
     if (yes == true) await _run(() => session.switchLoad(enabled));
   }
@@ -288,7 +288,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                               child: Text('Elimină dispozitivul')),
                         ]),
               ]),
-              Text(saved.family.label,
+              Text(saved.profileLabel,
                   style: TextStyle(color: context.tones.muted)),
               const SizedBox(height: 6),
               Text(
@@ -366,6 +366,9 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
               if (session.storageError.isNotEmpty)
                 Text(session.storageError,
                     style: TextStyle(color: context.tones.warning)),
+              if (session.identityStorageError.isNotEmpty)
+                Text(session.identityStorageError,
+                    style: TextStyle(color: context.tones.warning)),
               const SizedBox(height: 12),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 FilledButton.tonal(
@@ -390,7 +393,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                                 device: saved, store: mppt.store))),
                     icon: const Icon(Icons.show_chart),
                     label: const Text('Istoric')),
-                if (saved.family == MpptFamily.solarLife)
+                if (!saved.autoDetect && saved.family == MpptFamily.solarLife)
                   TextButton.icon(
                       onPressed: session.canSwitchLoad
                           ? () => _switchLoad(session)
@@ -486,6 +489,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
       'sample': session.sample?.toJson(),
       'fresh': session.fresh,
       'error': session.error,
+      'identityStorageError': session.identityStorageError,
       'diagnostic': session.diagnostic,
     }));
     await Share.shareXFiles([XFile(file.path)],
@@ -503,7 +507,7 @@ class MpptDevicePicker extends StatefulWidget {
 }
 
 class _MpptDevicePickerState extends State<MpptDevicePicker> {
-  MpptFamily family = MpptFamily.solarLife;
+  String profile = 'auto';
   List<ScanResult> results = [];
   StreamSubscription<List<ScanResult>>? subscription;
   String error = '';
@@ -562,10 +566,13 @@ class _MpptDevicePickerState extends State<MpptDevicePicker> {
           : result.advertisementData.advName;
       final inferred = advertisedMpptFamily(
           name, result.advertisementData.serviceUuids.map((u) => u.toString()));
+      final manual =
+          profile == 'auto' ? null : MpptFamily.values.byName(profile);
       final session = await widget.controller.add(SavedMppt(
           result.device.remoteId.str,
           name.isEmpty ? 'Controler MPPT' : name,
-          inferred ?? family));
+          manual ?? inferred ?? MpptFamily.solarLife,
+          autoDetect: manual == null));
       await session.start();
       if (mounted) Navigator.pop(context);
     } catch (e) {
@@ -573,6 +580,17 @@ class _MpptDevicePickerState extends State<MpptDevicePicker> {
     } finally {
       if (mounted) setState(() => joining = false);
     }
+  }
+
+  String _profileDescription(ScanResult result) {
+    if (profile != 'auto') {
+      return 'Profil ales: ${MpptFamily.values.byName(profile).label}';
+    }
+    final hint = advertisedMpptFamily(result.advertisementData.advName,
+        result.advertisementData.serviceUuids.map((u) => u.toString()));
+    return hint == null
+        ? 'Automat · verificare la conectare'
+        : 'Indiciu: ${hint.label} · verificare la conectare';
   }
 
   @override
@@ -588,20 +606,23 @@ class _MpptDevicePickerState extends State<MpptDevicePicker> {
               const Text(
                   'Închide conexiunea din aplicația producătorului. Controlerele acceptă de obicei un singur telefon simultan.'),
               const SizedBox(height: 12),
-              DropdownButtonFormField<MpptFamily>(
-                  value: family,
+              DropdownButtonFormField<String>(
+                  value: profile,
                   isExpanded: true,
-                  decoration: const InputDecoration(
-                      labelText: 'Profil pentru dispozitive nerecunoscute'),
+                  decoration:
+                      const InputDecoration(labelText: 'Identificare MPPT'),
                   items: [
+                    const DropdownMenuItem(
+                        value: 'auto',
+                        child: Text('Automat · după serviciile Bluetooth')),
                     for (final f in MpptFamily.values)
                       DropdownMenuItem(
-                          value: f,
+                          value: f.name,
                           child: Text(f.label, overflow: TextOverflow.ellipsis))
                   ],
                   onChanged: joining
                       ? null
-                      : (value) => setState(() => family = value!)),
+                      : (value) => setState(() => profile = value!)),
               const SizedBox(height: 12),
               FilledButton.icon(
                   onPressed: joining || scanning ? null : scan,
@@ -627,7 +648,7 @@ class _MpptDevicePickerState extends State<MpptDevicePicker> {
                                     ? 'Dispozitiv fără nume'
                                     : r.advertisementData.advName),
                                 subtitle: Text(
-                                    '${r.device.remoteId.str} · ${r.rssi} dBm\n${widget.batteryIds.contains(r.device.remoteId.str) ? 'Salvat ca baterie' : advertisedMpptFamily(r.advertisementData.advName, r.advertisementData.serviceUuids.map((u) => u.toString()))?.label ?? 'Profil ales: ${family.label}'}'),
+                                    '${r.device.remoteId.str} · ${r.rssi} dBm\n${widget.batteryIds.contains(r.device.remoteId.str) ? 'Salvat ca baterie' : _profileDescription(r)}'),
                                 enabled: !joining &&
                                     !widget.batteryIds
                                         .contains(r.device.remoteId.str),

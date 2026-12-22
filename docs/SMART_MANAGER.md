@@ -56,6 +56,24 @@ Butonul de conectare a bateriei din panoul comun deschide direct selectorul exis
 
 Dispariția unei legături BLE MPPT marchează imediat sursa ca deconectată și dezactivează comenzile/corelarea, fără a aștepta următoarea citire programată. Ultima măsurătoare se păstrează ca neactuală. Reconectarea așteaptă închiderea transportului vechi și respectă temporizarea de reluare; un interval de citire de 180 s nu amână o reluare deja programată.
 
+## Modelele utilizatorului și identificarea automată
+
+Verificare în catalogul Ronic Energy, 22 decembrie 2026:
+
+| Model | Aplicație indicată | Dovadă și limită |
+| --- | --- | --- |
+| RONIC WIN2075-K | SolarLife BT | [Pagina produsului](https://www.ronicenergy.com/cumpara/controler-regulator-incarcare-solara-ronic-win2075-k-bluetooth-inclus-464) confirmă aplicația și Bluetooth integrat. |
+| RONIC WIN40100-K | SolarLife BT | [Pagina produsului](https://www.ronicenergy.com/cumpara/controler-regulator-incarcare-solara-ronic-win40100-k-bluetooth-inclus-595) precizează că nu există ieșire LOAD. |
+| RONIC WIN60100-K | SolarLife BT | [Pagina produsului](https://www.ronicenergy.com/cumpara/controler-regulator-incarcare-solara-ronic-win60100-k-bluetooth-inclus-596) precizează că nu există ieșire LOAD. |
+| RONIC MS2420N | ChargePro 2.0 | [Pagina produsului](https://www.ronicenergy.com/cumpara/controler-incarcare-solara-mppt-ms2420n-bluetooth-inclus-100v-20a-12-411) confirmă aplicația; subtitlul specificațiilor menționează MS2440N, deși titlul și curentul sunt MS2420N/20 A. Nu se deduc limite de configurare din acel subtitlu. |
+| RONIC MPPT5025A-DUO-BT și MPPT5030-DUO | ChargerConnect | [Pagina modulului BT-10](https://www.ronicenergy.com/cumpara/modul-conectare-bluetooth-bt-10-448) enumeră aceste regulatoare. Modelul exact deținut nu este încă confirmat. |
+
+Linkul OLYS furnizat deschide în indexul de căutare categoria de controlere, cu mai multe modele, nu identifică un singur aparat. [Pagina BT-10](https://www.ronicenergy.com/cumpara/modul-conectare-bluetooth-bt-10-448) enumeră și B2B121230, B2B1260 și hibridul BS126030: aplicația ChargerConnect și adaptorul comun nu fac din toate dispozitivele MPPT-uri. Aceste tipuri necesită tratare separată; driverul actual validează tipul raportat și nu acceptă arbitrar orice încărcător OLYS ca MPPT.
+
+Aceste asocieri confirmă aplicația de referință, nu încă interoperabilitatea pe hardware cu Ronic. În special, un registru LOAD prezent în protocol nu dovedește existența bornelor fizice. Comanda LOAD existentă pentru familia SolarLife necesită verificarea capabilităților pe model înainte de utilizare pe seria WIN; configurările specifice nu sunt considerate finalizate.
+
+Selectorul MPPT pornește în modul automat. După conectare, identificarea cere un singur profil GATT cunoscut complet, cu serviciu și caracteristici de notificare/scriere în același serviciu. Numele anunțat rămâne un indiciu. Familia este salvată numai după o citire validă; profilurile necunoscute sau ambigue cer alegere manuală. Profilurile explicite salvate în versiunile precedente se păstrează. Eșecul salvării profilului este afișat separat și reîncercat, fără a pierde măsurătoarea curentă.
+
 ## Reguli de corelare
 
 BMS raportează curentul net la baterie. MPPT raportează curentul de la controler la magistrala bateriei. Puterea PV este la intrarea controlerului și nu este adunată încă o dată cu ieșirea spre baterie. Procentul BMS are sursă distinctă de procentul estimat de MPPT. Nu se calculează SoC din tensiune.
@@ -67,6 +85,6 @@ Diferența ieșire MPPT minus putere netă BMS este etichetată bilanț orientat
 - Teste pentru cadre de referință, fiecare punct de fragmentare, CRC/sumă de control, date corupte, semn/scalare, sesiuni independente, stocare, asociere și interfață pe telefon mic.
 - Suita existentă de baterii este păstrată. Identitatea și schema bazei BMS nu sunt modificate.
 - Verificat în emulator: instalare peste aplicația existentă, panou orizontal și vertical, pagina bateriei, revenire la panou și selector MPPT. Verificarea GitHub Actions pentru prima versiune a trecut. În curs: completarea comenzilor/configurării MPPT din dovezi și testele fizice. Monitorizarea MPPT este în prezent destinată aplicației active; modul de fundal existent pentru baterii rămâne disponibil.
-- Pentru verificarea fizică sunt necesare modelele MPPT-urilor, identificarea fiecăruia în scanare și comparația valorilor cu aplicația producătorului. Confirmarea nu poate fi dedusă numai din teste de protocol sau din emulator.
+- Pentru verificarea fizică rămân identificarea fiecărui aparat în scanare și comparația valorilor cu aplicația producătorului. Familiile WIN și MS2420N sunt documentate mai sus; varianta exactă OLYS trebuie confirmată. Confirmarea compatibilității nu poate fi dedusă numai din teste de protocol sau din emulator.
 
 Nu se ocolește autentificarea dispozitivelor, nu se introduc credențiale ascunse și nu se folosesc comenzi ghicite. Implementarea Ronic este proprie; codul și grafica producătorilor nu sunt redistribuite.

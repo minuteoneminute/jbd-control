@@ -48,22 +48,34 @@ extension MpptFamilyInfo on MpptFamily {
 class SavedMppt {
   final String id, name;
   final MpptFamily family;
+  final bool autoDetect;
   final String? batteryId;
-  const SavedMppt(this.id, this.name, this.family, {this.batteryId});
-  SavedMppt copy({String? name, String? batteryId, bool unlink = false}) =>
-      SavedMppt(id, name ?? this.name, family,
-          batteryId: unlink ? null : batteryId ?? this.batteryId);
+  const SavedMppt(this.id, this.name, this.family,
+      {this.batteryId, this.autoDetect = false});
+  String get profileLabel =>
+      autoDetect ? 'Identificare automată' : family.label;
+  SavedMppt copy(
+          {String? name,
+          String? batteryId,
+          bool unlink = false,
+          MpptFamily? family,
+          bool? autoDetect}) =>
+      SavedMppt(id, name ?? this.name, family ?? this.family,
+          batteryId: unlink ? null : batteryId ?? this.batteryId,
+          autoDetect: autoDetect ?? this.autoDetect);
   Map<String, Object?> toJson() => {
         'id': id,
         'name': name,
         'family': family.name,
+        'autoDetect': autoDetect,
         'batteryId': batteryId,
       };
   factory SavedMppt.fromJson(Map<String, dynamic> j) => SavedMppt(
       j['id'] as String,
       j['name'] as String,
       MpptFamily.values.byName(j['family'] as String),
-      batteryId: j['batteryId'] as String?);
+      batteryId: j['batteryId'] as String?,
+      autoDetect: j['autoDetect'] == true);
 }
 
 /// Null means unreported. MPPT current is controller output, never BMS net current.

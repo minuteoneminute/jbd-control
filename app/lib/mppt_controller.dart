@@ -16,11 +16,12 @@ class MpptSession extends ChangeNotifier {
   final MpptFactory factory;
   final MpptStore store;
   final int Function() interval;
+  final Future<void> Function()? onIdentified;
   MpptSample? sample;
   MpptTransport? _transport;
   StreamSubscription<void>? _disconnects;
   bool enabled = false, busy = false, connected = false, _disposed = false;
-  String error = '', storageError = '';
+  String error = '', storageError = '', identityStorageError = '';
   Map<String, Object?> diagnostic = {};
   DateTime? _lastAttempt, _retryAt, _lastSaved;
   int _failures = 0;
@@ -28,8 +29,29 @@ class MpptSession extends ChangeNotifier {
   Future<void> _closing = Future.value();
   final DateTime Function() _now;
   MpptSession(this.device, this.factory, this.store, this.interval,
-      {DateTime Function()? clock})
+      {DateTime Function()? clock, this.onIdentified})
       : _now = clock ?? DateTime.now;
+
+  Future<void> _confirmIdentity(MpptTransport transport) async {
+    if (device.autoDetect) {
+      if (transport is! IdentifiedMpptTransport) {
+        throw StateError(
+            'Transportul nu a confirmat familia MPPT. Alege manual profilul.');
+      }
+      device = device.copy(family: transport.family, autoDetect: false);
+      identityStorageError = 'Profilul identificat nu a fost încă salvat.';
+    }
+    if (identityStorageError.isNotEmpty) {
+      try {
+        await onIdentified?.call();
+        identityStorageError = '';
+      } catch (e) {
+        identityStorageError =
+            'Profil identificat, dar nesalvat pentru repornire: $e';
+      }
+    }
+  }
+
   Future<void> _detachConnectionEvents() async {
     final subscription = _disconnects;
     _disconnects = null;
@@ -145,10 +167,13 @@ class MpptSession extends ChangeNotifier {
           }
         }
       }
-      final reading = await _transport!.read();
+      final transport = _transport!;
+      final reading = await transport.read();
       reading.validate();
-      if (!enabled || _disposed) return;
-      diagnostic = _transport!.diagnostic;
+      if (!enabled || _disposed || !identical(_transport, transport)) return;
+      await _confirmIdentity(transport);
+      if (!enabled || _disposed || !identical(_transport, transport)) return;
+      diagnostic = transport.diagnostic;
       sample = reading;
       connected = true;
       error = '';
@@ -224,8 +249,9 @@ class MpptController extends ChangeNotifier {
       : store = store ?? MpptStore(),
         factory = factory ?? _bleFactory;
   static Future<MpptTransport> _bleFactory(SavedMppt saved) async {
-    final link =
-        BleMpptTransport(BluetoothDevice.fromId(saved.id), saved.family);
+    final link = saved.autoDetect
+        ? BleMpptTransport.automatic(BluetoothDevice.fromId(saved.id))
+        : BleMpptTransport(BluetoothDevice.fromId(saved.id), saved.family);
     await link.open();
     return link;
   }
@@ -278,7 +304,8 @@ class MpptController extends ChangeNotifier {
   }
 
   MpptSession _add(SavedMppt device) {
-    final session = MpptSession(device, factory, store, () => interval);
+    final session = MpptSession(device, factory, store, () => interval,
+        onIdentified: _save);
     session.addListener(_changed);
     sessions.add(session);
     return session;
@@ -301,6 +328,26 @@ class MpptController extends ChangeNotifier {
     final existing =
         sessions.where((s) => s.device.id == device.id).firstOrNull;
     if (existing != null) {
+      if (device.autoDetect) {
+        return existing; // Keep a previously confirmed profile.
+      }
+      if (existing.device.autoDetect) {
+        await existing.stop();
+        final previousSample = existing.sample;
+        existing.sample = null;
+        try {
+          await update(existing,
+              existing.device.copy(family: device.family, autoDetect: false));
+        } catch (_) {
+          existing.sample = previousSample;
+          notifyListeners();
+          rethrow;
+        }
+        existing.error = '';
+        existing.identityStorageError = '';
+        notifyListeners();
+        return existing;
+      }
       if (existing.device.family != device.family) {
         throw StateError(
             'Acest dispozitiv este deja salvat cu alt profil. Elimină-l înainte de schimbare.');

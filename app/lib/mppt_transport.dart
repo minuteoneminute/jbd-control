@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'mppt_models.dart';
 import 'mppt_protocol.dart';
+import 'mppt_identification.dart';
 
 abstract class MpptTransport {
   Future<MpptSample> read();
@@ -20,6 +21,10 @@ abstract class MpptConnectionEvents implements MpptTransport {
   Stream<void> get disconnected;
 }
 
+abstract class IdentifiedMpptTransport implements MpptTransport {
+  MpptFamily get family;
+}
+
 class MpptConnectionFailure implements Exception {
   final String message;
   final Map<String, Object?> diagnostic;
@@ -28,10 +33,20 @@ class MpptConnectionFailure implements Exception {
   String toString() => message;
 }
 
-class BleMpptTransport implements MpptControlTransport, MpptConnectionEvents {
+class BleMpptTransport
+    implements
+        MpptControlTransport,
+        MpptConnectionEvents,
+        IdentifiedMpptTransport {
   final BluetoothDevice device;
-  final MpptFamily family;
-  late final MpptFrameDecoder _decoder = MpptFrameDecoder(family);
+  final MpptFamily? _requestedFamily;
+  MpptFamily? _selectedFamily;
+  @override
+  MpptFamily get family =>
+      _selectedFamily ??
+      _requestedFamily ??
+      (throw StateError('Profilul MPPT nu a fost identificat.'));
+  MpptFrameDecoder? _decoder;
   BluetoothCharacteristic? _write;
   StreamSubscription<List<int>>? _rx;
   StreamSubscription<BluetoothConnectionState>? _connection;
@@ -45,7 +60,8 @@ class BleMpptTransport implements MpptControlTransport, MpptConnectionEvents {
   int? deviceType;
   final List<Map<String, Object?>> _trace = [];
   final List<Map<String, Object?>> _services = [];
-  BleMpptTransport(this.device, this.family);
+  BleMpptTransport(this.device, MpptFamily family) : _requestedFamily = family;
+  BleMpptTransport.automatic(this.device) : _requestedFamily = null;
   @override
   bool get isConnected =>
       !_closed && !_reportedDisconnect && device.isConnected;
@@ -83,6 +99,20 @@ class BleMpptTransport implements MpptControlTransport, MpptConnectionEvents {
               }
           ]
         });
+      }
+      _selectedFamily = _requestedFamily ??
+          selectMpptGattProfile([
+            for (final s in services)
+              MpptGattService(s.uuid.toString(), [
+                for (final c in s.characteristics)
+                  MpptGattCharacteristic(c.uuid.toString(),
+                      canNotify: c.properties.notify || c.properties.indicate,
+                      canWrite: c.properties.write ||
+                          c.properties.writeWithoutResponse),
+              ]),
+          ]);
+      _decoder = MpptFrameDecoder(family);
+      for (final service in services) {
         if (service.uuid != Guid(family.service)) continue;
         for (final c in service.characteristics) {
           if (c.uuid == Guid(family.notify) &&
@@ -137,7 +167,7 @@ class BleMpptTransport implements MpptControlTransport, MpptConnectionEvents {
     final pending = _pending;
     if (_closed || pending == null || pending.isCompleted) return;
     _capture('rx', bytes);
-    for (final frame in _decoder.add(bytes,
+    for (final frame in _decoder!.add(bytes,
         command: _command,
         function: _function,
         echo: _echo,
@@ -164,7 +194,7 @@ class BleMpptTransport implements MpptControlTransport, MpptConnectionEvents {
     _command = command;
     _function = request[1];
     _echo = echo;
-    _decoder.buffer.clear();
+    _decoder!.buffer.clear();
     // Install the error handler before writing: disconnect can arrive during write.
     final response = pending.future.timeout(const Duration(seconds: 8));
     try {
@@ -182,7 +212,7 @@ class BleMpptTransport implements MpptControlTransport, MpptConnectionEvents {
       rethrow;
     } finally {
       _pending = null;
-      _decoder.buffer.clear();
+      _decoder!.buffer.clear();
     }
   }
 
@@ -209,10 +239,11 @@ class BleMpptTransport implements MpptControlTransport, MpptConnectionEvents {
 
   @override
   Map<String, Object?> get diagnostic => {
-        'family': family.name,
+        'family': (_selectedFamily ?? _requestedFamily)?.name,
+        'selection': _requestedFamily == null ? 'gatt' : 'manual',
         'deviceType': deviceType,
         'services': _services,
-        'rejectedFrames': _decoder.rejected,
+        'rejectedFrames': _decoder?.rejected ?? 0,
         'trace': List.of(_trace)
       };
   @override

@@ -51,6 +51,13 @@ class FakeMpptTransport implements MpptTransport {
   }
 }
 
+class IdentifiedFakeMpptTransport extends FakeMpptTransport
+    implements IdentifiedMpptTransport {
+  @override
+  final MpptFamily family;
+  IdentifiedFakeMpptTransport(this.family);
+}
+
 class ControlledMpptTransport extends FakeMpptTransport
     implements MpptControlTransport {
   bool load = false, ignoresCommand = false;
@@ -116,6 +123,93 @@ class ObservedControlledMpptTransport extends ObservedMpptTransport
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  test(
+      'Automatic family is saved only after valid telemetry, then reused on restart',
+      () async {
+    var fail = true;
+    final c = MpptController(
+        store: MemoryMpptStore(),
+        factory: (_) async =>
+            IdentifiedFakeMpptTransport(MpptFamily.chargePro)..fail = fail);
+    await c.initialize();
+    final s = await c.add(const SavedMppt('M', 'Generic', MpptFamily.solarLife,
+        autoDetect: true));
+    await s.start();
+    expect(s.device.autoDetect, true);
+    expect(s.connected, false);
+    fail = false;
+    await s.start();
+    expect(s.device.family, MpptFamily.chargePro);
+    expect(s.device.autoDetect, false);
+    expect(s.fresh, true);
+    c.dispose();
+    final restored = MpptController(store: MemoryMpptStore());
+    await restored.initialize();
+    expect(restored.sessions.single.device.family, MpptFamily.chargePro);
+    expect(restored.sessions.single.device.autoDetect, false);
+    expect(restored.sessions.single.enabled, false);
+    restored.dispose();
+    await Future<void>.delayed(Duration.zero);
+  });
+  test(
+      'A pending automatic profile can be selected manually without losing its alias or battery association',
+      () async {
+    final c = MpptController(store: MemoryMpptStore());
+    await c.initialize();
+    final pending = await c.add(const SavedMppt(
+        'M', 'My roof', MpptFamily.solarLife,
+        autoDetect: true, batteryId: 'B'));
+    final manual =
+        await c.add(const SavedMppt('M', 'Generic', MpptFamily.chargePro));
+    expect(manual, same(pending));
+    expect(manual.device.name, 'My roof');
+    expect(manual.device.batteryId, 'B');
+    expect(manual.device.family, MpptFamily.chargePro);
+    expect(manual.device.autoDetect, false);
+    final again = await c.add(const SavedMppt(
+        'M', 'Generic', MpptFamily.solarLife,
+        autoDetect: true));
+    expect(again.device.family, MpptFamily.chargePro);
+    expect(again.device.autoDetect, false);
+    c.dispose();
+    await Future<void>.delayed(Duration.zero);
+  });
+  test(
+      'Profile persistence failure preserves live data and retries saving on a later read',
+      () async {
+    var saves = 0;
+    final s = MpptSession(
+        const SavedMppt('M', 'Roof', MpptFamily.solarLife, autoDetect: true),
+        (_) async => IdentifiedFakeMpptTransport(MpptFamily.chargerConnect),
+        MemoryMpptStore(),
+        () => 10, onIdentified: () async {
+      if (++saves == 1) throw StateError('preferences unavailable');
+    });
+    await s.start();
+    expect(s.fresh, true);
+    expect(s.device.family, MpptFamily.chargerConnect);
+    expect(s.identityStorageError, contains('preferences unavailable'));
+    await s.tick(force: true);
+    expect(saves, 2);
+    expect(s.identityStorageError, isEmpty);
+    await s.stop();
+    s.dispose();
+  });
+  test('An unidentifiable automatic transport never reports a confirmed family',
+      () async {
+    final s = MpptSession(
+        const SavedMppt('M', 'Roof', MpptFamily.solarLife, autoDetect: true),
+        (_) async => FakeMpptTransport(),
+        MemoryMpptStore(),
+        () => 10);
+    await s.start();
+    expect(s.device.autoDetect, true);
+    expect(s.connected, false);
+    expect(s.sample, isNull);
+    expect(s.error, contains('nu a confirmat familia'));
+    await s.stop();
+    s.dispose();
+  });
   test(
       'Retry backoff overrides a long polling interval without reconnecting early',
       () async {
