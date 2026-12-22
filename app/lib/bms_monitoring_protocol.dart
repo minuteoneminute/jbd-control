@@ -186,9 +186,14 @@ typedef MonitoringExchange = Future<MonitoringFrame> Function(
 
 class BmsMonitoringReader {
   final MonitoringExchange exchange;
+  final int? preferredVariant;
   int? _variant;
   List<int>? _lastFrame;
-  BmsMonitoringReader(this.exchange);
+  BmsMonitoringReader(this.exchange, {this.preferredVariant}) {
+    if (preferredVariant != null && ![0x10, 0x12].contains(preferredVariant)) {
+      throw ArgumentError('Variantă de citire necunoscută.');
+    }
+  }
   Map<String, Object?> get diagnostic => {
         'protocol': BmsMonitoringProtocol.name,
         'mode': 'readOnly',
@@ -204,17 +209,20 @@ class BmsMonitoringReader {
         'heatingStatusSupported': false,
       };
   Future<BatterySample> read() async {
-    final commands = _variant == null ? [0x12, 0x10] : [_variant!];
+    final chosen = _variant ?? preferredVariant;
+    final commands = chosen == null ? [0x12, 0x10] : [chosen];
     for (final command in commands) {
       MonitoringFrame reply;
       try {
         reply = await exchange(BmsMonitoringProtocol.request(command));
       } on TimeoutException {
-        if (_variant == null && command == commands.first) continue;
+        if (commands.length > 1 && command == commands.first) continue;
         rethrow;
       }
       // The supplied app switches read variants when command 0 is returned.
-      if (reply.command == 0 && _variant == null && command == commands.first) {
+      if (reply.command == 0 &&
+          commands.length > 1 &&
+          command == commands.first) {
         continue;
       }
       if (reply.command != command) {

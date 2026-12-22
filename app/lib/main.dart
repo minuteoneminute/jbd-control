@@ -30,6 +30,8 @@ import 'connection_view.dart';
 import 'battery_name.dart';
 import 'reading_schedule.dart';
 import 'heating.dart';
+import 'connection_test.dart';
+import 'connection_test_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -643,6 +645,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => unawaited(openControlSection(title, body))));
 
+  Future<void> openConnectionTest() async {
+    final connected = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => ConnectionTestPage(
+                c: c,
+                pickBattery: (pageContext) =>
+                    showModalBottomSheet<TestBatteryTarget>(
+                        context: pageContext,
+                        isScrollControlled: true,
+                        backgroundColor: pageContext.tones.surface,
+                        builder: (_) =>
+                            DeviceSheet(c: c, selectionOnly: true)))));
+    if (connected == true && mounted) selectTab(0);
+  }
+
   Widget settings() => menuList([
         section('Controlul bateriei'),
         const SizedBox(height: 12),
@@ -661,6 +679,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             'PDF, diagnostic BMS, CSV, statistici și intervenții',
             Icons.folder_outlined,
             reportsPage),
+        Card(
+            margin: const EdgeInsets.only(top: 12),
+            child: ListTile(
+                leading: const Icon(Icons.science_outlined),
+                title: const Text('Test conectare baterie'),
+                subtitle: const Text(
+                    'Încercări de citire și rapoarte salvate pentru export'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: openConnectionTest)),
         controlEntry(
             'Setări aplicație',
             'Conexiune Bluetooth, actualizări și preferințe',

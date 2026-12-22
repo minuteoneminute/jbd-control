@@ -30,6 +30,18 @@ O confirmare pozitivă a comenzii MOS nu dovedește schimbarea stării fizice. D
 
 Aplicația păstrează identificatorul și cheia de semnare JBD Control, deci actualizarea se instalează peste versiunile existente și păstrează datele și parola Service.
 
+## Test conectare baterie
+
+Din **Control → Test conectare baterie** poți testa și o baterie care nu s-a conectat încă în aplicație. Alege bateria prin Bluetooth, QR sau MAC, apoi apasă **Pornește testul**, cu bateria în apropiere și aplicația producătorului deconectată. Testul închide conexiunea principală existentă; celelalte baterii din Panou pot continua monitorizarea.
+
+Aplicația descoperă profilurile Bluetooth cunoscute și încearcă citirile JBD și BMS Monitoring `0x10`/`0x12`, numai pe serviciile și în modurile GATT oferite de dispozitiv. Descoperirea inițială poate fi reluată o dată după eșec. Urmează cel mult 12 încercări de citire, în două runde; un buget de două minute verificat între încercări limitează reluările, iar operația Bluetooth începută are propriul timeout. Prima telemetrie validă oprește căutarea. Nu se ghicesc UUID-uri, nu se scanează registre necunoscute și nu se testează autentificarea, scrierile sau comenzile MOS.
+
+Rezultatul arată tensiunea, curentul, procentul, capacitățile, ciclurile, celulele, temperaturile și stările raportate. Pentru JBD, opțiunea **Citește și configurația, dacă este acceptată** solicită blocul V12 cunoscut de 32 de registre și afișează cele 21 de valori pe care aplicația le poate decoda. Modelul și informațiile standard ale modulului Bluetooth sunt incluse dacă sunt raportate. Identitatea modulului Bluetooth nu confirmă singură modelul plăcii BMS. Un eșec al configurației nu șterge telemetria validată și nu confirmă dacă parametrii pot fi modificați.
+
+**Exportă raportul testului** creează un JSON cu rezultatele, serviciile, proprietățile GATT, variantele încercate, erorile și fragmentele brute de răspuns, limitate ca dimensiune. Îl poți atașa în conversație, inclusiv dacă testul nu a reușit. Raportul include numele și MAC-ul bateriei; nu este trimis automat unui server. Ultimele 20 de rapoarte sunt păstrate local, separat de istoricul bateriei, și pot fi redeschise fără Bluetooth. Oprirea, Back sau trecerea în fundal păstrează raportul parțial; un test întrerupt prin oprirea procesului este recunoscut la redeschidere.
+
+După succes, **Conectează cu setările găsite** pornește conectarea normală folosind profilul validat. Numai după confirmarea unei noi citiri normale profilul este salvat pentru acel MAC și reutilizat la conectările ulterioare și în Panoul baterii. În timpul testului, aplicația rezervă bateria astfel încât monitorizarea să nu deschidă aceeași conexiune în paralel. Suportul pentru hardware necunoscut rămâne de confirmat cu raportul obținut pe bateria reală.
+
 ## Baterii vechi cu BMS Monitoring
 
 Versiunea 1.0.34 adaugă un driver **experimental de monitorizare** pentru profilul BLE FFE0/FFE1 din APK-ul BMS Monitoring furnizat. Nu este necesară alegerea manuală a protocolului: aplicația descoperă profilul, negociază cererile de citire 0x12/0x10 și confirmă conectarea numai după validarea datelor. Numele Bluetooth nu dovedește modelul BMS. Protocolul este integrat în ecranul Baterie, celule, grafice, istoric, estimări, alerte, raportul JSON/PDF și Panoul baterii.

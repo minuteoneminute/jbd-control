@@ -1,9 +1,10 @@
-# Ronic Battery Manager 1.0.34
+# Ronic Battery Manager 1.0.35
 
-- Suport experimental de monitorizare pentru generațiile care folosesc aplicația BMS Monitoring: detectare Bluetooth automată FFE0/FFE1 și negocierea celor două variante de citire. Conectarea este confirmată numai după primirea unor date valide.
-- Citire tensiune, curent, procent calculat exact din capacitățile întregi raportate, fără pierderea unui punct procentual prin rotunjire, capacitate nominală, cicluri, celule, temperaturi baterie, stări MOS și protecții raportate. Datele folosesc istoricul, graficele, estimările, alertele și Panoul baterii existente.
-- Pentru această generație, comenzile MOS, parametrii Service, starea balansării și încălzirii nu sunt disponibile. Config explică modul de monitorizare. Raportul include protocolul, varianta, serviciile Bluetooth și datele recente de diagnostic.
-- Rapoartele și serverul propriu păstrează identificarea protocolului și alarmele suplimentare. Serverul trebuie actualizat pentru publicarea acestor date noi.
-- Serviciile Bluetooth descoperite se păstrează în diagnostic și când profilul nu este acceptat. Suportul JBD și setările existente se păstrează.
+- Nou: **Control → Test conectare baterie**, pentru baterii cunoscute sau încă nesalvate. Alegerea se poate face prin Bluetooth, QR sau MAC, fără a porni conectarea normală înaintea testului.
+- Descoperă serviciile Bluetooth, reîncearcă o conectare inițială eșuată și testează variantele de citire JBD și BMS Monitoring 0x10/0x12, cu modurile de comunicare oferite de dispozitiv. Maximum 12 încercări de citire, în două runde, cu buget de timp. Prima telemetrie validată oprește căutarea; configurația se citește suplimentar numai dacă este solicitată și acceptată.
+- Afișează valorile obținute și parametrii de configurare citiți, separat de accesul la modificare. Testul nu schimbă parametri sau stări MOS și nu testează parole.
+- Păstrează local ultimele 20 de rapoarte, inclusiv încercările eșuate și testele oprite. Export JSON cu serviciile, variantele încercate, răspunsurile și valorile citite; raportul poate fi trimis ulterior pentru verificarea compatibilității.
+- **Conectează cu setările găsite** folosește profilul reușit. După o conectare normală validată, setările sunt salvate separat pentru fiecare baterie și reutilizate inclusiv în Panoul baterii.
+- Oprirea testului, revenirea cu Back sau trecerea în fundal închid conexiunea testată și păstrează datele obținute. Testul și monitorizarea existentă nu deschid simultan aceeași baterie.
 
-Verificat cu mesaje simulate și teste automate, inclusiv conexiunea GATT simulată. Nu este încă verificat pe o baterie fizică din generația BMS Monitoring; numele Bluetooth singur nu confirmă compatibilitatea.
+Verificat cu teste automate, mesaje sintetice și conexiuni GATT simulate. Compatibilitatea unei baterii fizice din generația BMS Monitoring rămâne de confirmat; un profil necunoscut nu poate fi identificat doar din numele Bluetooth. În acest caz raportul poate fi exportat și fără o citire reușită.

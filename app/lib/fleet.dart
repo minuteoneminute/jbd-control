@@ -178,7 +178,7 @@ class FleetReading {
 
 class FleetController extends ChangeNotifier {
   final BmsController primary;
-  final MonitorTransportFactory transportFactory;
+  late final MonitorTransportFactory transportFactory;
   final sessions = <String, BatteryMonitorSession>{};
   final wanted = <String>{};
   final int maxConnections;
@@ -192,8 +192,8 @@ class FleetController extends ChangeNotifier {
   FleetController(this.primary,
       {MonitorTransportFactory? transportFactory,
       this.maxConnections = 4,
-      bool automatic = true})
-      : transportFactory = transportFactory ?? _open {
+      bool automatic = true}) {
+    this.transportFactory = transportFactory ?? _open;
     primary.beforeConnect = _claim;
     primary.usesExternalMonitor = (id) => wanted.contains(id);
     primary.addListener(_changed);
@@ -202,9 +202,15 @@ class FleetController extends ChangeNotifier {
           const Duration(seconds: 1), (_) => unawaited(reconcile()));
     }
   }
-  static Future<BmsTransport> _open(String id, bool preferResponse) async {
+  Future<BmsTransport> _open(String id, bool alternate) async {
+    final options = primary.batteries
+        .where((b) => b.id == id)
+        .firstOrNull
+        ?.connectionOptions;
+    final response = options?.preferResponse ?? false;
     final transport = BleTransport(BluetoothDevice.fromId(id), (_) {},
-        preferResponse: preferResponse);
+        preferResponse: alternate ? !response : response,
+        connectionOptions: options);
     try {
       await transport.open();
       return transport;

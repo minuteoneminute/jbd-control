@@ -181,6 +181,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Setări aplicație'), 120,
         scrollable: find.byType(Scrollable).last);
+    await Scrollable.ensureVisible(
+        tester.element(find.text('Setări aplicație')),
+        alignment: 0.5);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Setări aplicație'));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(DropdownButtonFormField<ThemeMode>));

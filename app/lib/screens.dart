@@ -13,13 +13,15 @@ import 'qr_scanner.dart';
 import 'service_page.dart';
 import 'config_snapshot.dart';
 import 'branding.dart';
+import 'connection_test.dart';
 import 'history_chart.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 class DeviceSheet extends StatefulWidget {
   final BmsController c;
-  const DeviceSheet({super.key, required this.c});
+  final bool selectionOnly;
+  const DeviceSheet({super.key, required this.c, this.selectionOnly = false});
   @override
   State<DeviceSheet> createState() => _DeviceSheetState();
 }
@@ -147,8 +149,9 @@ class _DeviceSheetState extends State<DeviceSheet> {
       return;
     }
     if (!mounted) return;
-    Navigator.pop(context);
-    unawaited(c.connect(id, name, simulated: demo));
+    Navigator.pop(
+        context, widget.selectionOnly ? TestBatteryTarget(id, name) : null);
+    if (!widget.selectionOnly) unawaited(c.connect(id, name, simulated: demo));
   }
 
   Future<void> connectQrMatch(String id, String name) async {
@@ -203,7 +206,9 @@ class _DeviceSheetState extends State<DeviceSheet> {
       }
       return;
     }
-    if (c.connected && normalizeBatteryMac(c.selected?.id ?? '') == mac) {
+    if (!widget.selectionOnly &&
+        c.connected &&
+        normalizeBatteryMac(c.selected?.id ?? '') == mac) {
       Navigator.pop(context);
       return;
     }
@@ -234,11 +239,13 @@ class _DeviceSheetState extends State<DeviceSheet> {
                     Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 22),
                         child: RonicMenuHeader(
-                            title: 'Bateriile mele',
+                            title: widget.selectionOnly
+                                ? 'Alege bateria pentru test'
+                                : 'Bateriile mele',
                             trailing: IconButton(
                                 onPressed: () => Navigator.pop(context),
                                 icon: const Icon(Icons.close)))),
-                    if (c.connected || c.connecting)
+                    if (!widget.selectionOnly && (c.connected || c.connecting))
                       Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 22),
                           child: OutlinedButton.icon(
@@ -261,32 +268,34 @@ class _DeviceSheetState extends State<DeviceSheet> {
                                     onTap: c.busy || c.connecting
                                         ? null
                                         : () => connect(b.id, b.name),
-                                    trailing: PopupMenuButton<String>(
-                                        tooltip: 'Opțiuni baterie',
-                                        onSelected: (v) async {
-                                          if (v == 'history') {
-                                            await c.selectSaved(b);
-                                            if (context.mounted) {
-                                              Navigator.pop(context);
-                                            }
-                                          } else if (v == 'forget') {
-                                            await c.forget(b);
-                                          }
-                                        },
-                                        itemBuilder: (_) => [
-                                              PopupMenuItem(
-                                                  value: 'history',
-                                                  enabled:
-                                                      !c.busy && !c.connecting,
-                                                  child: const Text(
-                                                      'Vezi istoricul local')),
-                                              PopupMenuItem(
-                                                  value: 'forget',
-                                                  enabled:
-                                                      !c.busy && !c.connecting,
-                                                  child: const Text(
-                                                      'Elimină din listă'))
-                                            ]))),
+                                    trailing: widget.selectionOnly
+                                        ? const Icon(Icons.chevron_right)
+                                        : PopupMenuButton<String>(
+                                            tooltip: 'Opțiuni baterie',
+                                            onSelected: (v) async {
+                                              if (v == 'history') {
+                                                await c.selectSaved(b);
+                                                if (context.mounted) {
+                                                  Navigator.pop(context);
+                                                }
+                                              } else if (v == 'forget') {
+                                                await c.forget(b);
+                                              }
+                                            },
+                                            itemBuilder: (_) => [
+                                                  PopupMenuItem(
+                                                      value: 'history',
+                                                      enabled: !c.busy &&
+                                                          !c.connecting,
+                                                      child: const Text(
+                                                          'Vezi istoricul local')),
+                                                  PopupMenuItem(
+                                                      value: 'forget',
+                                                      enabled: !c.busy &&
+                                                          !c.connecting,
+                                                      child: const Text(
+                                                          'Elimină din listă'))
+                                                ]))),
                           const SizedBox(height: 12),
                           OutlinedButton.icon(
                               onPressed: locked || openingQr ? null : scanQr,
@@ -386,15 +395,16 @@ class _DeviceSheetState extends State<DeviceSheet> {
                                     textAlign: TextAlign.center,
                                     style:
                                         TextStyle(color: context.tones.muted))),
-                          const Divider(),
-                          TextButton.icon(
-                              onPressed: c.busy || c.connecting
-                                  ? null
-                                  : () => connect(
-                                      'demo', 'Baterie demonstrativă',
-                                      demo: true),
-                              icon: const Icon(Icons.science_outlined),
-                              label: const Text('Explorează modul demo')),
+                          if (!widget.selectionOnly) const Divider(),
+                          if (!widget.selectionOnly)
+                            TextButton.icon(
+                                onPressed: c.busy || c.connecting
+                                    ? null
+                                    : () => connect(
+                                        'demo', 'Baterie demonstrativă',
+                                        demo: true),
+                                icon: const Icon(Icons.science_outlined),
+                                label: const Text('Explorează modul demo')),
                         ])),
                   ]))));
 }

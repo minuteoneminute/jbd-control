@@ -23,11 +23,14 @@ class BatteryGattSimulator {
   static const id = 'AA:BB:CC:DD:EE:91';
   final List<MethodCall> calls = [];
   final List<List<int>> writes = [];
-  final bool jbd, supported;
+  final bool jbd, supported, deviceInformation;
   final int variant;
   final demo = DemoTransport();
   BatteryGattSimulator(
-      {this.jbd = false, this.supported = true, this.variant = 0x12});
+      {this.jbd = false,
+      this.supported = true,
+      this.variant = 0x12,
+      this.deviceInformation = false});
 
   void event(String method, Map<String, Object?> data) {
     ServicesBinding.instance.channelBuffers.push(
@@ -39,7 +42,7 @@ class BatteryGattSimulator {
   String hex(List<int> data) =>
       data.map((v) => v.toRadixString(16).padLeft(2, '0')).join();
   Map<String, Object?> characteristic(String service, String uuid,
-          {bool notify = false, bool write = false}) =>
+          {bool notify = false, bool write = false, bool read = false}) =>
       {
         'remote_id': id,
         'service_uuid': service,
@@ -47,7 +50,7 @@ class BatteryGattSimulator {
         'descriptors': <Object>[],
         'properties': {
           'broadcast': 0,
-          'read': 0,
+          'read': read ? 1 : 0,
           'write': write ? 1 : 0,
           'write_without_response': write ? 1 : 0,
           'notify': notify ? 1 : 0,
@@ -97,8 +100,30 @@ class BatteryGattSimulator {
                         characteristic(service, 'ffe1',
                             notify: true, write: true)
                       ],
-              }
+              },
+              if (deviceInformation)
+                {
+                  'remote_id': id,
+                  'service_uuid': '180a',
+                  'characteristics': [
+                    for (final uuid in ['2a24', '2a29', '2a25'])
+                      characteristic('180a', uuid, read: true)
+                  ],
+                },
             ],
+          });
+          return true;
+        case 'readCharacteristic':
+          final args = Map<String, Object?>.from(call.arguments);
+          final name = args['characteristic_uuid'] == '2a24'
+              ? 'RONIC modèle'
+              : 'OEM test';
+          event('OnCharacteristicReceived', {
+            ...args,
+            'success': 1,
+            'error_code': 0,
+            'error_string': '',
+            'value': hex([...utf8.encode(name), 0])
           });
           return true;
         case 'setNotifyValue':

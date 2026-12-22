@@ -18,20 +18,25 @@ import 'service_intervention.dart';
 import 'current_average.dart';
 import 'reading_schedule.dart';
 import 'heating.dart';
+import 'connection_options.dart';
 
 class SavedBattery {
   final String id;
   String name;
   Chemistry chemistry;
   HeatingProfile heating;
+  BatteryConnectionOptions? connectionOptions;
   SavedBattery(this.id, this.name,
       {this.chemistry = Chemistry.lifepo4,
-      this.heating = const HeatingProfile()});
+      this.heating = const HeatingProfile(),
+      this.connectionOptions});
   Map<String, Object> toJson() => {
         'id': id,
         'name': name,
         'chemistry': chemistry.index,
-        'heating': heating.toJson()
+        'heating': heating.toJson(),
+        if (connectionOptions != null)
+          'connectionOptions': connectionOptions!.toJson()
       };
 }
 
@@ -110,10 +115,13 @@ class BmsController extends ChangeNotifier {
   bool _disposed = false, _opening = false;
   Future<void> Function(String id)? beforeConnect;
   bool Function(String id)? usesExternalMonitor;
-  String? _openingTarget;
-  String? get connectionTarget => _opening
-      ? _openingTarget
-      : (connected || connecting ? selected?.id : null);
+  String? _openingTarget, _testTarget;
+  bool get testingConnection => _testTarget != null;
+  String? get connectionTarget =>
+      _testTarget ??
+      (_opening
+          ? _openingTarget
+          : (connected || connecting ? selected?.id : null));
   bool get fresh =>
       connected &&
       sample != null &&
@@ -122,6 +130,7 @@ class BmsController extends ChangeNotifier {
   bool get canControl =>
       fresh &&
       !monitoringOnly &&
+      !testingConnection &&
       !busy &&
       !connecting &&
       sample!.fet & 0x40 == 0;
@@ -147,7 +156,9 @@ class BmsController extends ChangeNotifier {
             chemistry: Chemistry.values[
                 (item['chemistry'] as int? ?? Chemistry.lifepo4.index)
                     .clamp(0, 2)],
-            heating: HeatingProfile.fromJson(item['heating'])));
+            heating: HeatingProfile.fromJson(item['heating']),
+            connectionOptions:
+                BatteryConnectionOptions.fromJson(item['connectionOptions'])));
       }
       autoReconnect = _prefs!.getBool('reconnect') ?? true;
       final savedInterval = _prefs!.getInt('interval');
@@ -171,6 +182,7 @@ class BmsController extends ChangeNotifier {
       _timer = Timer.periodic(const Duration(seconds: 1), (_) {
         unawaited(_evaluateAlerts());
         if (connected &&
+            !testingConnection &&
             !busy &&
             !connecting &&
             (_lastPollAttempt == null ||
@@ -227,7 +239,13 @@ class BmsController extends ChangeNotifier {
   }
 
   Future<void> connect(String id, String name,
-      {bool simulated = false, bool retry = false}) async {
+      {bool simulated = false,
+      bool retry = false,
+      BatteryConnectionOptions? connectionOptions}) async {
+    if (testingConnection) {
+      throw StateError(
+          'Oprește testul de conectare înainte de a conecta bateria.');
+    }
     if (_opening || connecting || busy) return;
     _opening = true;
     _openingTarget = id;
@@ -243,6 +261,7 @@ class BmsController extends ChangeNotifier {
     demo = simulated;
     selected = batteries.where((b) => b.id == id).firstOrNull ??
         SavedBattery(id, name);
+    final options = connectionOptions ?? selected!.connectionOptions;
     sample = null;
     history = [];
     events = [];
@@ -266,7 +285,7 @@ class BmsController extends ChangeNotifier {
         }
         await FlutterBluePlus.stopScan();
         final device = BluetoothDevice.fromId(id);
-        final ble = BleTransport(device, log);
+        final ble = BleTransport(device, log, connectionOptions: options);
         transport = ble;
         await ble.open();
       }
@@ -287,8 +306,9 @@ class BmsController extends ChangeNotifier {
         log('Prima citire nu a primit răspuns. Reconectare pentru modul de scriere GATT alternativ.');
         state = 'Încerc modul Bluetooth alternativ…';
         _update();
-        final fallback =
-            BleTransport(transport.device, log, preferResponse: true);
+        final fallback = BleTransport(transport.device, log,
+            preferResponse: !transport.preferResponse,
+            connectionOptions: options);
         transport = fallback;
         _transport = fallback;
         await fallback.open();
@@ -323,6 +343,10 @@ class BmsController extends ChangeNotifier {
       if (!simulated && !batteries.any((b) => b.id == id)) {
         batteries.add(selected!);
       }
+      selected!.connectionOptions = transport is BleTransport && options != null
+          ? BatteryConnectionOptions(options.protocol,
+              preferResponse: !transport.withoutResponse)
+          : options;
       await _accept(first);
       await _persist();
       await _event(
@@ -362,7 +386,32 @@ class BmsController extends ChangeNotifier {
     _update();
   }
 
+  Future<void> prepareConnectionTest(String id) async {
+    if (testingConnection || busy || connecting || _opening) {
+      throw StateError('Așteaptă finalizarea operației curente.');
+    }
+    // Reserve the MAC before yielding so Fleet cannot reopen it during a probe.
+    _testTarget = id;
+    _update();
+    try {
+      await disconnect();
+      await beforeConnect?.call(id);
+    } catch (_) {
+      _testTarget = null;
+      _update();
+      rethrow;
+    }
+  }
+
+  void finishConnectionTest(String id) {
+    if (_testTarget == id) {
+      _testTarget = null;
+      _update();
+    }
+  }
+
   Future<void> selectSaved(SavedBattery battery) async {
+    if (testingConnection) throw StateError('Oprește testul de conectare.');
     await disconnect();
     selected = battery;
     demo = false;

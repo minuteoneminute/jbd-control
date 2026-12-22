@@ -4,6 +4,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:jbd_companion/controller.dart';
+import 'package:jbd_companion/connection_test.dart';
 import 'package:jbd_companion/palette.dart';
 import 'package:jbd_companion/qr_scanner.dart';
 import 'package:jbd_companion/screens.dart';
@@ -15,7 +16,7 @@ class ConnectionRecorder extends BmsController {
   ConnectionRecorder() : super(store: MemoryStore(), automaticPolling: false);
   @override
   Future<void> connect(String id, String name,
-      {bool simulated = false, bool retry = false}) async {
+      {bool simulated = false, bool retry = false, connectionOptions}) async {
     connections.add(id);
   }
 }
@@ -118,6 +119,40 @@ void main() {
     await flush(tester);
     expect(find.byType(BatteryQrScanner), findsNothing);
   }
+
+  testWidgets(
+      'Test picker selects a saved MAC without opening a normal connection',
+      (tester) async {
+    final battery = SavedBattery('AA:BB:CC:DD:EE:12', 'Bateria pentru test');
+    c.batteries.add(battery);
+    c.selected = battery;
+    TestBatteryTarget? picked;
+    await tester.pumpWidget(MaterialApp(
+        theme: ronicTheme(),
+        home: Builder(
+            builder: (context) => Scaffold(
+                body: TextButton(
+                    onPressed: () async {
+                      picked = await showModalBottomSheet<TestBatteryTarget>(
+                          context: context,
+                          isScrollControlled: true,
+                          builder: (_) =>
+                              DeviceSheet(c: c, selectionOnly: true));
+                    },
+                    child: const Text('Alege'))))));
+    await tester.tap(find.text('Alege'));
+    await tester.pumpAndSettle();
+    expect(find.text('Explorează modul demo'), findsNothing);
+    expect(find.byTooltip('Opțiuni baterie'), findsNothing);
+    await tester.tap(find.text(battery.name));
+    await tester.pumpAndSettle();
+    expect(picked?.id, battery.id);
+    expect(picked?.name, battery.name);
+    expect(c.connections, isEmpty);
+    expect(calls.where((m) => m.method == 'connect'), isEmpty);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('Connection buttons are separated and retain large touch targets',
       (tester) async {

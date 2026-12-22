@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'protocol.dart';
 import 'bms_monitoring_protocol.dart';
+import 'connection_options.dart';
 
 abstract class BmsTransport {
   Future<JbdFrame> exchange(List<int> request);
@@ -29,12 +31,62 @@ class BleTransport implements BatteryTelemetryTransport {
   int? _monitoringExpected;
   final _monitoringRx = <String>[];
   BleBatteryProfile? _profile;
-  late final _monitoringReader = BmsMonitoringReader(_monitoringExchange);
+  late final _monitoringReader = BmsMonitoringReader(_monitoringExchange,
+      preferredVariant: connectionOptions?.monitoringVariant);
   bool _closed = false;
   final void Function(String) log;
   final bool preferResponse;
+  final bool readOnly;
+  final BatteryConnectionOptions? connectionOptions;
+  final List<Map<String, Object?>> trace = [];
+  final _channels =
+      <BleBatteryProfile, (BluetoothCharacteristic, BluetoothCharacteristic)>{};
   final List<Map<String, Object>> services = [];
-  BleTransport(this.device, this.log, {this.preferResponse = false});
+  BleTransport(this.device, this.log,
+      {bool? preferResponse, this.connectionOptions, this.readOnly = false})
+      : preferResponse =
+            preferResponse ?? connectionOptions?.preferResponse ?? false;
+  List<BatteryConnectionOptions> get readCandidates {
+    final result = <BatteryConnectionOptions>[];
+    for (final protocol in ConnectionProtocol.values) {
+      final channel = _channels[protocol == ConnectionProtocol.jbd
+          ? BleBatteryProfile.jbd
+          : BleBatteryProfile.bmsMonitoring];
+      if (channel == null) continue;
+      final properties = channel.$2.properties;
+      if (properties.writeWithoutResponse) {
+        result.add(BatteryConnectionOptions(protocol));
+      }
+      if (properties.write) {
+        result.add(BatteryConnectionOptions(protocol, preferResponse: true));
+      }
+    }
+    return result;
+  }
+
+  void _capture(String direction, List<int> bytes) {
+    if (!readOnly) return;
+    trace.add({
+      'time': DateTime.now().toUtc().toIso8601String(),
+      'direction': direction,
+      'length': bytes.length,
+      'hex': bytes
+          .take(256)
+          .map((v) => v.toRadixString(16).padLeft(2, '0'))
+          .join(),
+      if (bytes.length > 256) 'truncated': true,
+    });
+    if (trace.length > 64) trace.removeAt(0);
+  }
+
+  Future<void> _ensureActive() async {
+    if (_closed) {
+      await _values?.cancel();
+      await device.disconnect();
+      throw StateError('Conexiunea Bluetooth este închisă.');
+    }
+  }
+
   @override
   bool get monitoringOnly => _profile == BleBatteryProfile.bmsMonitoring;
   @override
@@ -61,11 +113,14 @@ class BleTransport implements BatteryTelemetryTransport {
       ? _write?.properties.write != true
       : _write?.properties.writeWithoutResponse == true;
 
-  Future<String> open() async {
+  Future<String> open({bool discoveryOnly = false}) async {
+    await _ensureActive();
     await device.connect(
         timeout: const Duration(seconds: 15), autoConnect: false, mtu: null);
+    await _ensureActive();
     log('BLE conectat; fără cerere de mărire MTU.');
     final discovered = await device.discoverServices();
+    await _ensureActive();
     final description = StringBuffer();
     BluetoothCharacteristic? notify;
     BluetoothCharacteristic? legacyNotify, legacyWrite;
@@ -106,11 +161,21 @@ class BleTransport implements BatteryTelemetryTransport {
     }
     log(description.toString());
     if (notify != null && _write != null) {
-      _profile = BleBatteryProfile.jbd;
-    } else if (legacyNotify != null && legacyWrite != null) {
-      _profile = BleBatteryProfile.bmsMonitoring;
-      notify = legacyNotify;
-      _write = legacyWrite;
+      _channels[BleBatteryProfile.jbd] = (notify, _write!);
+    }
+    if (legacyNotify != null && legacyWrite != null) {
+      _channels[BleBatteryProfile.bmsMonitoring] = (legacyNotify, legacyWrite);
+    }
+    if (discoveryOnly) return description.toString();
+    _profile = connectionOptions == null
+        ? _channels.keys.firstOrNull
+        : connectionOptions!.isJbd
+            ? BleBatteryProfile.jbd
+            : BleBatteryProfile.bmsMonitoring;
+    final channel = _channels[_profile];
+    notify = channel?.$1;
+    _write = channel?.$2;
+    if (monitoringOnly) {
       log('Profil BLE FFE0 / FFE1; verific protocolul BMS Monitoring prin citire.');
     }
     if (notify == null || _write == null) {
@@ -118,6 +183,7 @@ class BleTransport implements BatteryTelemetryTransport {
           'Dispozitivul nu oferă un profil Bluetooth compatibil (JBD sau BMS Monitoring). Vezi diagnosticul.');
     }
     _values = notify.onValueReceived.listen((bytes) {
+      _capture('rx', bytes);
       log('RX ${bytes.length} octeți; primul octet ${bytes.isEmpty ? "-" : "0x${bytes.first.toRadixString(16)}"}');
       if (monitoringOnly) {
         _monitoringRx.add(bytes
@@ -143,13 +209,53 @@ class BleTransport implements BatteryTelemetryTransport {
       }
     });
     await notify.setNotifyValue(true);
+    await _ensureActive();
     log('Notificări active; scriere ${withoutResponse ? "fără răspuns GATT" : "cu răspuns GATT"}.');
     await Future<void>.delayed(const Duration(milliseconds: 350));
+    await _ensureActive();
     return description.toString();
+  }
+
+  /// Only standard, readable Device Information attributes. No arbitrary GATT
+  /// reads, authentication attributes or serial-number extraction.
+  Future<Map<String, String>> readDeviceInformation() async {
+    await _ensureActive();
+    final info = <String, String>{};
+    final discovered = device.servicesList;
+    const fields = {
+      '2a24': 'model',
+      '2a26': 'firmware',
+      '2a27': 'hardware',
+      '2a29': 'manufacturer'
+    };
+    for (final service in discovered.where((s) => s.uuid == Guid('180a'))) {
+      for (final c in service.characteristics) {
+        final field =
+            fields.entries.where((e) => c.uuid == Guid(e.key)).firstOrNull;
+        if (field == null || !c.properties.read) continue;
+        await _ensureActive();
+        try {
+          final bytes = await c.read(timeout: 4);
+          _capture('deviceInformation:${field.value}', bytes);
+          final value = utf8
+              .decode(bytes.take(120).toList(), allowMalformed: true)
+              .replaceAll(RegExp(r'[\x00-\x1f\x7f]'), '')
+              .trim();
+          if (value.isNotEmpty) info[field.value] = value;
+        } catch (e) {
+          log('Device Information ${field.value}: $e');
+        }
+      }
+    }
+    return info;
   }
 
   @override
   Future<JbdFrame> exchange(List<int> request) async {
+    if (readOnly && !_diagnosticReadAllowed(request)) {
+      throw UnsupportedError(
+          'Testul permite numai citirile documentate, fără comenzi de configurare.');
+    }
     if (monitoringOnly) {
       throw UnsupportedError(
           'Această generație permite numai monitorizarea; comenzile JBD sunt indisponibile.');
@@ -165,6 +271,7 @@ class BleTransport implements BatteryTelemetryTransport {
     _pending = pending;
     _expected = request[2];
     log('TX registru 0x${request[2].toRadixString(16)}, ${request.length} octeți, withoutResponse=$withoutResponse');
+    _capture('tx', request);
     try {
       // Listen to both futures immediately: a disconnect/response timeout may
       // happen while Android is still completing the characteristic write.
@@ -190,6 +297,16 @@ class BleTransport implements BatteryTelemetryTransport {
     }
   }
 
+  static bool _diagnosticReadAllowed(List<int> request) => [
+        JbdProtocol.request(3),
+        JbdProtocol.request(4),
+        JbdProtocol.request(5),
+        JbdProtocol.parameterRead(0, 32),
+      ].any((allowed) =>
+          allowed.length == request.length &&
+          List.generate(allowed.length, (i) => i)
+              .every((i) => allowed[i] == request[i]));
+
   Future<MonitoringFrame> _monitoringExchange(List<int> request) async {
     if (_closed || _write == null) {
       throw StateError('Conexiunea Bluetooth este închisă.');
@@ -202,6 +319,7 @@ class BleTransport implements BatteryTelemetryTransport {
     _monitoringPending = pending;
     _monitoringExpected = request[4];
     log('TX citire BMS Monitoring 0x${request[4].toRadixString(16)}');
+    _capture('tx', request);
     try {
       final result = await Future.wait<Object?>([
         _write!.write(request, withoutResponse: withoutResponse, timeout: 8),
