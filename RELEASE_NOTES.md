@@ -1,3 +1,9 @@
+# Ronic Smart Manager 1.1.6
+
+- Butoane principale egale, cu același stil și aceeași lățime.
+- Numele bateriei mai discret și limitat la două rânduri.
+- Valorile BMS afișate compact pe două coloane, cu texte mai mici.
+
 # Ronic Smart Manager 1.1.5
 
 Panou de energie pentru baterii și controlere solare Bluetooth. Funcțiile existente ale bateriilor sunt păstrate, inclusiv istoricul, celulele, configurarea, comenzile, monitorizarea și actualizările.

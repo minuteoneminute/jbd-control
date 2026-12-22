@@ -83,14 +83,20 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                       icon: const Icon(Icons.tune))
                 ]),
             body: ListView(padding: const EdgeInsets.all(20), children: [
-              Text('Energia ta, într-un singur loc.',
-                  style: Theme.of(context).textTheme.headlineSmall),
+              const Text('Energia ta, într-un singur loc.',
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w500)),
               const SizedBox(height: 8),
-              const Text(
-                  'Conectează bateria, un controler solar sau ambele. Fiecare sursă funcționează independent.'),
+              Text(
+                  'Conectează bateria, un controler solar sau ambele. Fiecare sursă funcționează independent.',
+                  style: TextStyle(
+                      fontSize: 13, height: 1.4, color: context.tones.muted)),
               const SizedBox(height: 20),
-              Wrap(spacing: 12, runSpacing: 12, children: [
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                        textStyle: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w600)),
                     onPressed: !battery.ready
                         ? null
                         : battery.connected
@@ -106,7 +112,12 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                         : battery.connected
                             ? 'Deschide bateria'
                             : 'Conectează bateria')),
-                FilledButton.tonalIcon(
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                        textStyle: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w600)),
                     onPressed: mppt.ready ? _addMppt : null,
                     icon: const Icon(Icons.solar_power),
                     label: const Text('Adaugă MPPT')),
@@ -143,7 +154,12 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
               const SizedBox(width: 10),
               Expanded(
                   child: Text(battery.selected?.name ?? 'Baterie',
-                      style: Theme.of(context).textTheme.titleLarge)),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 16,
+                          height: 1.2,
+                          fontWeight: FontWeight.w600))),
               IconButton(
                   onPressed: _batteryPage,
                   tooltip: 'Deschide toate funcțiile bateriei',
@@ -160,6 +176,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                                 ? 'Neconectată'
                                 : 'Ultima citire · BMS deconectat sau date neactuale',
                 style: TextStyle(
+                    fontSize: 12,
                     color: battery.fresh && !battery.demo
                         ? context.tones.accentGreen
                         : context.tones.muted)),
@@ -170,21 +187,35 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                       style: TextStyle(color: context.tones.error))),
             if (battery.sample != null) ...[
               const SizedBox(height: 12),
-              Wrap(spacing: 22, runSpacing: 12, children: [
-                _metric('Nivel BMS', '${battery.sample!.soc}%'),
-                _metric('Tensiune BMS',
-                    mpptValue(battery.sample!.voltage, 'V', decimals: 2)),
-                _metric('Curent net BMS',
-                    mpptValue(battery.sample!.current, 'A', decimals: 2)),
-                _metric(
-                    'Putere netă BMS',
-                    mpptValue(battery.sample!.voltage * battery.sample!.current,
-                        'W')),
-              ]),
+              LayoutBuilder(
+                  builder: (context, constraints) =>
+                      Wrap(spacing: 12, runSpacing: 12, children: [
+                        _metric('Nivel BMS', '${battery.sample!.soc}%',
+                            width: (constraints.maxWidth - 12) / 2),
+                        _metric(
+                            'Tensiune BMS',
+                            mpptValue(battery.sample!.voltage, 'V',
+                                decimals: 2),
+                            width: (constraints.maxWidth - 12) / 2),
+                        _metric(
+                            'Curent net BMS',
+                            mpptValue(battery.sample!.current, 'A',
+                                decimals: 2),
+                            width: (constraints.maxWidth - 12) / 2),
+                        _metric(
+                            'Putere netă BMS',
+                            mpptValue(
+                                battery.sample!.voltage *
+                                    battery.sample!.current,
+                                'W'),
+                            width: (constraints.maxWidth - 12) / 2),
+                      ])),
             ],
             const SizedBox(height: 8),
-            const Text(
-                'Celule, protecții, configurare, control, istoric și monitorizare disponibile în pagina bateriei.'),
+            Text(
+                'Celule, protecții, configurare, control, istoric și monitorizare disponibile în pagina bateriei.',
+                style: TextStyle(
+                    fontSize: 12, height: 1.4, color: context.tones.muted)),
           ])));
   Widget _emptyMppt() => Card(
       child: Padding(
@@ -203,13 +234,13 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
             const Text(
                 'Compatibilitatea se verifică prin citirea datelor. Nu este necesară o baterie conectată la aplicație.'),
           ])));
-  Widget _metric(String title, String value) => SizedBox(
-      width: 140,
+  Widget _metric(String title, String value, {double width = 140}) => SizedBox(
+      width: width,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title, style: TextStyle(color: context.tones.muted, fontSize: 12)),
         const SizedBox(height: 3),
         Text(value,
-            style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600)),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
       ]));
   Future<void> _run(Future<void> Function() task) async {
     try {
