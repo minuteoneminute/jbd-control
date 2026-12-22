@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'Nou în Control: Test conectare baterie. Încearcă variantele cunoscute de citire, păstrează local rapoarte inclusiv la eșec și permite exportul JSON. Afișează telemetria și configurația acceptată fără să modifice bateria. Conectarea normală poate reutiliza profilul găsit. Verificat cu date simulate și teste automate; compatibilitatea pe bateria fizică rămâne de confirmat.'}
+    'notes': 'Meniu propriu Control → Alerte și opțiune Baterie încărcată la 100%. Notificarea folosește procentul raportat de BMS, în încărcare sau repaus, cu confirmare, protecție împotriva repetării și rearmare la 97%. Alegerea se păstrează separat pentru fiecare baterie. Pragurile existente se păstrează.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'

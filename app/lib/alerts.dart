@@ -2,11 +2,12 @@ import 'dart:math';
 import 'protocol.dart';
 
 class AlertSettings {
-  final bool enabled;
+  final bool enabled, fullCharge;
   final int lowSoc, lostSeconds;
   final double lowTemperature, highTemperature, cellDeltaMv;
   const AlertSettings(
       {this.enabled = false,
+      this.fullCharge = false,
       this.lowSoc = 20,
       this.lowTemperature = 5,
       this.highTemperature = 55,
@@ -15,6 +16,7 @@ class AlertSettings {
 
   Map<String, Object> toJson() => {
         'enabled': enabled,
+        'fullCharge': fullCharge,
         'lowSoc': lowSoc,
         'lowTemperature': lowTemperature,
         'highTemperature': highTemperature,
@@ -23,6 +25,7 @@ class AlertSettings {
       };
   factory AlertSettings.fromJson(Map<String, dynamic> j) => AlertSettings(
       enabled: j['enabled'] == true,
+      fullCharge: j['fullCharge'] == true,
       lowSoc: (j['lowSoc'] as int? ?? 20).clamp(1, 99),
       lowTemperature:
           (j['lowTemperature'] as num? ?? 5).toDouble().clamp(-40, 50),
@@ -89,6 +92,15 @@ class AlertEngine {
       result.add(BatteryAlert(kind, text));
     }
 
+    if (!settings.fullCharge) {
+      _since.remove('fullCharge');
+      if (_active.remove('fullCharge')) {
+        result.add(const BatteryAlert('fullCharge',
+            'Notificarea de încărcare completă a fost dezactivată.',
+            active: false));
+      }
+    }
+
     // Stale observations must not repeatedly satisfy a threshold.
     final fresh = connected &&
         sample != null &&
@@ -97,6 +109,15 @@ class AlertEngine {
     if (fresh) {
       _armed = true;
       _lastConnected = sample.time;
+      if (settings.fullCharge) {
+        check(
+            'fullCharge',
+            sample.soc == 100 && sample.current >= -.1,
+            sample.soc <= 97,
+            'Bateria a ajuns la 100%, conform nivelului raportat de BMS.',
+            recoveryText:
+                'Nivelul bateriei a scăzut la ${sample.soc}%; notificarea de încărcare completă s-a rearmat.');
+      }
       check(
           'soc',
           sample.current < -.1 && sample.soc <= settings.lowSoc,

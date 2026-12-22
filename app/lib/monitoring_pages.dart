@@ -21,7 +21,7 @@ class AlertSettingsPage extends StatefulWidget {
 
 class _AlertSettingsPageState extends State<AlertSettingsPage> {
   late final String device;
-  late bool enabled;
+  late bool enabled, fullCharge;
   late final TextEditingController soc,
       lowTemperature,
       temperature,
@@ -35,6 +35,7 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
     device = widget.c.selected!.id;
     final s = widget.c.alertSettings;
     enabled = s.enabled;
+    fullCharge = s.fullCharge;
     soc = TextEditingController(text: '${s.lowSoc}');
     lowTemperature = TextEditingController(text: '${s.lowTemperature}');
     temperature = TextEditingController(text: '${s.highTemperature}');
@@ -69,6 +70,7 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
 
       await widget.c.setAlertSettings(AlertSettings(
           enabled: enabled,
+          fullCharge: fullCharge,
           lowSoc: number(soc, 1, 99).round(),
           lowTemperature: number(lowTemperature, -40, 50),
           highTemperature: number(temperature, 0, 100),
@@ -85,8 +87,7 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
       appBar: RonicAppBar(
-          textScaler: MediaQuery.textScalerOf(context),
-          title: 'Alerte aplicație'),
+          textScaler: MediaQuery.textScalerOf(context), title: 'Alerte'),
       bottomNavigationBar: Padding(
           padding:
               EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -107,6 +108,16 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
             onChanged: saving ? null : (v) => setState(() => enabled = v)),
         const Text(
             'Primești notificări cât timp monitorizezi bateria. Cu ecranul închis, activează „Monitorizare în fundal” din Setări aplicație.'),
+        const SizedBox(height: 20),
+        CheckboxListTile(
+            key: const Key('alert-full-charge'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Baterie încărcată la 100%'),
+            subtitle: const Text(
+                'Când BMS-ul raportează 100%, în încărcare sau repaus. O notificare până când nivelul scade la 97%.'),
+            value: fullCharge,
+            onChanged:
+                saving ? null : (v) => setState(() => fullCharge = v ?? false)),
         const SizedBox(height: 20),
         TextField(
             key: const Key('alert-low-soc'),
@@ -149,7 +160,7 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
                       const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(labelText: f.$2))),
         Text(
-            'Pragul trebuie să fie depășit 5 secunde. Se trimite o notificare pe episod, cu minimum 10 minute între episoade. Temperatura scăzută se rearmează la 2 °C peste prag. Procentul se rearmează la 3 puncte peste prag; începerea încărcării închide alerta de procent. Pentru lipsa citirilor se așteaptă și intervalul de citire plus o marjă. Deconectarea manuală oprește alertele de conexiune.',
+            'Condițiile de procent, temperatură și diferență între celule trebuie să persiste 5 secunde. Se trimite o notificare pe episod, cu minimum 10 minute între episoade. Temperatura scăzută se rearmează la 2 °C peste prag. Procentul se rearmează la 3 puncte peste prag; începerea încărcării închide alerta de procent. Pentru lipsa citirilor se așteaptă și intervalul de citire plus o marjă. Deconectarea manuală oprește alertele de conexiune.',
             style: TextStyle(color: context.tones.muted)),
         if (error.isNotEmpty)
           Padding(

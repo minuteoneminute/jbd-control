@@ -10,7 +10,8 @@ import 'package:jbd_companion/palette.dart';
 import 'controller_test.dart' show MemoryStore;
 
 void main() {
-  testWidgets('Cold and SOC thresholds save per battery with keyboard visible',
+  testWidgets(
+      'Alert thresholds and full-charge option save per battery with keyboard visible',
       (tester) async {
     SharedPreferences.setMockInitialValues({
       'batteries': jsonEncode([
@@ -50,6 +51,14 @@ void main() {
     await tester.tap(find.text('Alerte'));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(SwitchListTile));
+    final fullCharge = find.byKey(const Key('alert-full-charge'));
+    await tester.ensureVisible(fullCharge);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(fullCharge).value, false);
+    expect(tester.getSize(fullCharge).height, greaterThanOrEqualTo(48));
+    await tester.tap(fullCharge);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(fullCharge).value, true);
     final soc = find.byKey(const Key('alert-low-soc'));
     final cold = find.byKey(const Key('alert-low-temperature'));
     await tester.ensureVisible(soc);
@@ -66,10 +75,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AlertSettingsPage), findsNothing);
     expect(c.alertSettings.enabled, true);
+    expect(c.alertSettings.fullCharge, true);
     expect(c.alertSettings.lowSoc, 25);
     expect(c.alertSettings.lowTemperature, 3.5);
     c.selected = c.batteries.last;
     expect(c.alertSettings.enabled, false);
+    expect(c.alertSettings.fullCharge, false);
     expect(c.alertSettings.lowSoc, 20);
     expect(c.alertSettings.lowTemperature, 5);
     final restored =
@@ -77,6 +88,7 @@ void main() {
     await restored.initialize();
     expect(restored.selected!.name, 'Garaj');
     expect(restored.alertSettings.enabled, true);
+    expect(restored.alertSettings.fullCharge, true);
     expect(restored.alertSettings.lowSoc, 25);
     expect(restored.alertSettings.lowTemperature, 3.5);
     expect(tester.takeException(), isNull);

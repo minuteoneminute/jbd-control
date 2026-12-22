@@ -669,11 +669,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             'Permite sau oprește încărcarea și descărcarea',
             Icons.power_settings_new,
             commandsPage),
-        controlEntry(
-            'Monitorizare',
-            'Alerte, mai multe baterii și acces la distanță',
-            Icons.monitor_heart_outlined,
-            monitoring),
+        Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            child: ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                leading: Icon(Icons.notifications_active_outlined,
+                    color: context.tones.accentGreen),
+                title: const Text('Alerte'),
+                subtitle: Text(c.selected == null
+                    ? 'Selectează o baterie pentru configurare'
+                    : 'Procent, încărcare la 100%, temperaturi și conexiune'),
+                trailing: const Icon(Icons.chevron_right),
+                enabled: c.selected != null,
+                onTap: c.selected == null
+                    ? null
+                    : () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => AlertSettingsPage(c: c))))),
+        controlEntry('Monitorizare', 'Mai multe baterii și acces la distanță',
+            Icons.monitor_heart_outlined, monitoring),
         controlEntry(
             'Rapoarte și date',
             'PDF, diagnostic BMS, CSV, statistici și intervenții',
@@ -903,14 +919,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   context,
                   MaterialPageRoute<void>(
                       builder: (_) => FleetPage(fleet: fleet)))),
-          ListTile(
-              leading: const Icon(Icons.notifications_active_outlined),
-              title: const Text('Alerte aplicație'),
-              enabled: c.selected != null,
-              onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                      builder: (_) => AlertSettingsPage(c: c)))),
           ListTile(
               leading: const Icon(Icons.cloud_outlined),
               title: const Text('Monitorizare la distanță'),

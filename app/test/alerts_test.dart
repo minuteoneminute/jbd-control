@@ -16,17 +16,199 @@ void main() {
       'lostSeconds': 45
     });
     expect(old.lowTemperature, 5);
+    expect(old.fullCharge, false);
     expect(old.lowSoc, 35);
     expect(old.highTemperature, 60);
     expect(old.cellDeltaMv, 80);
     expect(old.lostSeconds, 45);
     expect(old.enabled, true);
-    final saved = AlertSettings.fromJson(
-        const AlertSettings(enabled: true, lowSoc: 25, lowTemperature: -2.5)
-            .toJson());
+    final saved = AlertSettings.fromJson(const AlertSettings(
+            enabled: true, fullCharge: true, lowSoc: 25, lowTemperature: -2.5)
+        .toJson());
     expect(saved.lowTemperature, -2.5);
+    expect(saved.fullCharge, true);
+    expect(const AlertSettings().fullCharge, false);
     expect(saved.lowSoc, 25);
     expect(const AlertSettings().enabled, false);
+  });
+
+  test('Full-charge notification needs opt-in and 100% in charging or rest',
+      () {
+    for (final current in [-10.0, -.1, 0.0, .1, 10.0]) {
+      final engine = AlertEngine();
+      List<BatteryAlert> at(int seconds, int soc) {
+        final now = start.add(Duration(seconds: seconds));
+        return engine.evaluate(
+            const AlertSettings(enabled: true, fullCharge: true), now,
+            connected: true, sample: reading(now, current: current, soc: soc));
+      }
+
+      expect(at(0, 99), isEmpty);
+      expect(at(6, 99), isEmpty);
+      expect(at(7, 100), isEmpty);
+      expect(at(11, 100), isEmpty);
+      final result = at(12, 100);
+      if (current < -.1) {
+        expect(result, isEmpty);
+      } else {
+        expect(result.single.kind, 'fullCharge');
+        expect(result.single.active, true);
+        expect(result.single.message, contains('100%'));
+      }
+      expect(at(13, 100), isEmpty);
+      expect(at(1000, 100), isEmpty);
+    }
+  });
+
+  test('Full charge rearms only at 97%; 99/100 jitter does not repeat it', () {
+    final engine = AlertEngine();
+    List<BatteryAlert> at(int seconds, int soc) {
+      final now = start.add(Duration(seconds: seconds));
+      return engine.evaluate(
+          const AlertSettings(enabled: true, fullCharge: true), now,
+          connected: true, sample: reading(now, current: 0, soc: soc));
+    }
+
+    expect(at(0, 100), isEmpty);
+    expect(at(5, 100).single.active, true);
+    expect(at(6, 99), isEmpty);
+    expect(at(700, 100), isEmpty);
+    expect(at(701, 98), isEmpty);
+    expect(at(702, 97).single.active, false);
+    expect(at(703, 100), isEmpty);
+    expect(at(708, 100).single.active, true);
+    expect(at(709, 97).single.active, false);
+    expect(at(710, 100), isEmpty);
+    expect(at(715, 100), isEmpty);
+    expect(at(1308, 100).single.active, true);
+  });
+
+  test('Full charge ignores stale, future and disconnected observations', () {
+    final engine = AlertEngine();
+    List<BatteryAlert> at(int seconds,
+        {bool connected = true, DateTime? measured}) {
+      final now = start.add(Duration(seconds: seconds));
+      return engine.evaluate(
+          const AlertSettings(enabled: true, fullCharge: true), now,
+          connected: connected,
+          maxSampleAge: const Duration(seconds: 5),
+          sample: reading(measured ?? now, current: 0, soc: 100));
+    }
+
+    expect(at(0), isEmpty);
+    expect(at(5, connected: false), isEmpty);
+    expect(at(6, measured: start.add(const Duration(seconds: 7))), isEmpty);
+    expect(at(7), isEmpty);
+    expect(at(11, measured: start), isEmpty);
+    expect(at(12), isEmpty);
+    expect(at(16), isEmpty);
+    expect(at(17).single.kind, 'fullCharge');
+  });
+
+  test(
+      'Disabling the full-charge option cancels only its notification without a fresh reading',
+      () {
+    final engine = AlertEngine();
+    for (final seconds in [0, 5]) {
+      final now = start.add(Duration(seconds: seconds));
+      final result = engine.evaluate(
+          const AlertSettings(enabled: true, fullCharge: true), now,
+          connected: true,
+          sample: reading(now, current: 0, soc: 100, temperatures: [4]));
+      expect(result.map((a) => a.kind),
+          seconds == 0 ? isEmpty : {'fullCharge', 'lowTemperature'});
+    }
+    final disabled = engine.evaluate(
+        enabled, start.add(const Duration(seconds: 6)),
+        connected: false);
+    expect(disabled.single.kind, 'fullCharge');
+    expect(disabled.single.active, false);
+    final recovered = engine.evaluate(
+        enabled, start.add(const Duration(seconds: 7)),
+        connected: true,
+        sample: reading(start.add(const Duration(seconds: 7)),
+            current: 0, soc: 100, temperatures: [7]));
+    expect(recovered.single.kind, 'lowTemperature');
+    expect(recovered.single.active, false);
+  });
+
+  test('Disabling the option resets an unconfirmed full-charge observation',
+      () {
+    final engine = AlertEngine();
+    List<BatteryAlert> at(int seconds, bool option) {
+      final now = start.add(Duration(seconds: seconds));
+      return engine.evaluate(
+          AlertSettings(enabled: true, fullCharge: option), now,
+          connected: true, sample: reading(now, current: 0, soc: 100));
+    }
+
+    expect(at(0, true), isEmpty);
+    expect(at(4, false), isEmpty);
+    expect(at(5, true), isEmpty);
+    expect(at(9, true), isEmpty);
+    expect(at(10, true).single.kind, 'fullCharge');
+  });
+
+  test('Full-charge opt-in respects the master switch and monitoring state',
+      () {
+    for (final scenario in [
+      (const AlertSettings(fullCharge: true), true),
+      (const AlertSettings(enabled: true), true),
+      (const AlertSettings(enabled: true, fullCharge: true), false),
+    ]) {
+      final engine = AlertEngine();
+      for (final seconds in [0, 5, 20]) {
+        final now = start.add(Duration(seconds: seconds));
+        expect(
+            engine.evaluate(scenario.$1, now,
+                connected: true,
+                monitoring: scenario.$2,
+                sample: reading(now, soc: 100)),
+            isEmpty);
+      }
+    }
+    final engine = AlertEngine();
+    for (final seconds in [0, 5]) {
+      final now = start.add(Duration(seconds: seconds));
+      engine.evaluate(const AlertSettings(enabled: true, fullCharge: true), now,
+          connected: true, sample: reading(now, soc: 100));
+    }
+    final stopped = engine.evaluate(
+        const AlertSettings(enabled: true, fullCharge: true),
+        start.add(const Duration(seconds: 6)),
+        connected: true,
+        monitoring: false);
+    expect(stopped.single.kind, 'fullCharge');
+    expect(stopped.single.active, false);
+  });
+
+  test('Full-charge episodes and cooldowns are independent for each battery',
+      () {
+    final a = AlertEngine(), b = AlertEngine();
+    const settings = AlertSettings(enabled: true, fullCharge: true);
+    for (final seconds in [0, 5]) {
+      final now = start.add(Duration(seconds: seconds));
+      final result = a.evaluate(settings, now,
+          connected: true, sample: reading(now, soc: 100));
+      expect(result.length, seconds == 0 ? 0 : 1);
+      expect(
+          b.evaluate(settings, now,
+              connected: true, sample: reading(now, soc: 99)),
+          isEmpty);
+    }
+    final pending = start.add(const Duration(seconds: 6));
+    expect(
+        b.evaluate(settings, pending,
+            connected: true, sample: reading(pending, soc: 100)),
+        isEmpty);
+    final complete = start.add(const Duration(seconds: 11));
+    expect(
+        b
+            .evaluate(settings, complete,
+                connected: true, sample: reading(complete, soc: 100))
+            .single
+            .kind,
+        'fullCharge');
   });
 
   test('Cold alert uses the coldest sensor strictly below 5 C in every flow',

@@ -8,6 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jbd_companion/controller.dart';
 import 'package:jbd_companion/main.dart';
+import 'package:jbd_companion/monitoring_pages.dart';
 import 'package:jbd_companion/parameters.dart';
 import 'package:jbd_companion/screens.dart';
 import 'package:jbd_companion/service_access.dart';
@@ -83,6 +84,11 @@ void main() {
     await tester.tap(find.text('Control').last);
     await tester.pumpAndSettle();
     expect(find.text('Comenzi baterie'), findsOneWidget);
+    expect(
+        tester
+            .widget<ListTile>(find.widgetWithText(ListTile, 'Alerte'))
+            .enabled,
+        false);
     expect(find.text('Parametri și protecții V12'), findsNothing);
     expect(tester.takeException(), isNull);
     await capture(tester, key, 'control');
@@ -104,7 +110,11 @@ void main() {
       'Rapoarte și date': 'Raport PDF RONIC',
       'Setări aplicație': 'Verifică acum',
     }.entries) {
-      await tester.ensureVisible(find.text(section.key));
+      await tester.scrollUntilVisible(find.text(section.key), 150,
+          scrollable: find.byType(Scrollable).last);
+      await Scrollable.ensureVisible(tester.element(find.text(section.key)),
+          alignment: 0.5);
+      await tester.pumpAndSettle();
       await tester.tap(find.text(section.key));
       await tester.pumpAndSettle();
       expect(find.text(section.value), findsOneWidget);
@@ -117,6 +127,47 @@ void main() {
               .selectedIndex,
           3);
     }
+    await tester.pumpWidget(const SizedBox());
+    c.dispose();
+  });
+
+  testWidgets(
+      'Alerts have their own Control menu and Android back returns to Control',
+      (tester) async {
+    final c = BmsController(store: MemoryStore(), automaticPolling: false);
+    await c.initialize();
+    c.selected = SavedBattery('AA:BB:CC:DD:EE:91', 'Bateria Garaj');
+    await tester.pumpWidget(JbdApp(controller: c));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Control').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Alerte'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alerte'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertSettingsPage), findsOneWidget);
+    expect(find.text('Bateria Garaj'), findsOneWidget);
+    final full = find.byKey(const Key('alert-full-charge'));
+    await tester.scrollUntilVisible(full, 150,
+        scrollable: find
+            .descendant(
+                of: find.byType(AlertSettingsPage),
+                matching: find.byType(Scrollable))
+            .first);
+    expect(tester.widget<CheckboxListTile>(full).value, false);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        3);
+    await tester.ensureVisible(find.text('Monitorizare'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Monitorizare'));
+    await tester.pumpAndSettle();
+    expect(find.text('Panou cu mai multe baterii'), findsOneWidget);
+    expect(find.text('Alerte aplicație'), findsNothing);
+    expect(find.byType(CheckboxListTile), findsNothing);
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     c.dispose();
   });
