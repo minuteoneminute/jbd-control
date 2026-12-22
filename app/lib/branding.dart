@@ -3,6 +3,14 @@ import 'dart:math';
 import 'palette.dart';
 
 const appName = 'Ronic Smart Manager';
+const appTagline = 'Energia ta, sub control.';
+const appDescription =
+    'Descoperă o experiență simplă de monitorizare a energiei. '
+    'Conectează bateria și controlerul solar, urmărește fluxurile de energie '
+    'și vezi starea sistemului tău dintr-o privire. '
+    'Accesează detaliile bateriei, temperaturile și istoricul atunci când ai nevoie. '
+    'Acasă, în autorulotă sau în sistemul tău independent, Ronic Smart Manager '
+    'aduce informațiile esențiale într-un singur loc.';
 const ronicLogoAsset = 'assets/ronic-logo.png';
 
 class RonicLogo extends StatelessWidget {

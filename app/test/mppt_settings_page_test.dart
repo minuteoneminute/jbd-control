@@ -16,7 +16,8 @@ import 'mppt_settings_test.dart' show SettingsFakeMpptTransport;
 
 void main() {
   setUp(() {
-    SharedPreferences.setMockInitialValues({'automaticUpdates': false});
+    SharedPreferences.setMockInitialValues(
+        {'automaticUpdates': false, 'ronicGuideSeenVersion': 1});
     FlutterSecureStorage.setMockInitialValues({});
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(

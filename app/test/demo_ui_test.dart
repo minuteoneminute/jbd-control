@@ -25,7 +25,8 @@ void main() {
         .load();
   });
   setUp(() {
-    SharedPreferences.setMockInitialValues({'automaticUpdates': false});
+    SharedPreferences.setMockInitialValues(
+        {'automaticUpdates': false, 'ronicGuideSeenVersion': 1});
     FlutterSecureStorage.setMockInitialValues({});
     binding.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);

@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'Grafică rafinată pentru sistemul solar și baterie. Mod demo complet, izolat de dispozitivele reale: scenarii de zi/noapte, istoric de 24 de ore, celule, temperaturi, configurare, comenzi, alerte și rapoarte. Acces din ecranul de pornire sau Setări > Demo.'}
+    'notes': 'Tutorial de pornire în 6 pași, cu Înainte, revenire și Sari peste, reluabil din Setări. Prezentare comercială nouă: Energia ta, sub control. Acces direct la demo din ghid; informațiile legale sunt într-un meniu discret.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'

@@ -27,13 +27,14 @@ class _RonicLicensesPageState extends State<RonicLicensesPage> {
   Widget build(BuildContext context) => Scaffold(
       appBar: RonicAppBar(
           textScaler: MediaQuery.textScalerOf(context),
-          title: 'Licențe componente'),
+          title: 'Informații legale'),
       body: SafeArea(
           child: FutureBuilder<Map<String, List<LicenseEntry>>>(
               future: licenses,
               builder: (context, state) {
                 if (state.hasError) {
-                  return const Center(child: Text('Nu pot încărca licențele.'));
+                  return const Center(
+                      child: Text('Informațiile legale nu pot fi încărcate.'));
                 }
                 if (!state.hasData) {
                   return const Center(child: CircularProgressIndicator());

@@ -36,6 +36,7 @@ import 'smart_manager.dart';
 import 'manager_navigation.dart';
 import 'mppt_controller.dart';
 import 'demo_system.dart';
+import 'tutorial.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -56,6 +57,7 @@ class JbdApp extends StatefulWidget {
   final MpptController? mpptController;
   final SystemDemo? demonstration;
   final VoidCallback? onExitDemo;
+  final bool autoTutorial;
   const JbdApp(
       {super.key,
       this.controller,
@@ -63,7 +65,8 @@ class JbdApp extends StatefulWidget {
       this.initialBatteryPage = false,
       this.mpptController,
       this.demonstration,
-      this.onExitDemo});
+      this.onExitDemo,
+      this.autoTutorial = true});
   @override
   State<JbdApp> createState() => _JbdAppState();
 }
@@ -116,31 +119,37 @@ class _JbdAppState extends State<JbdApp> {
                       ]))),
           home: widget.initialBatteryPage
               ? HomePage(controller: widget.controller, appearance: appearance)
-              : Builder(
-                  builder: (managerContext) => SmartManagerHome(
-                      battery: widget.controller,
-                      mppt: widget.mpptController,
-                      demonstration: widget.demonstration,
-                      onExitDemo: widget.onExitDemo,
-                      onExploreDemo: () => Navigator.push(
-                          managerContext,
-                          MaterialPageRoute<void>(
-                              builder: (_) => const DemoManagerPage())),
-                      onAlerts: () =>
-                          _batteryWorkspaceKey.currentState?.openAlerts(),
-                      onBatterySection: (section) => _batteryWorkspaceKey
-                          .currentState
-                          ?.showSection(section),
-                      batteryPage: (battery, onManager) => HomePage(
-                          key: _batteryWorkspaceKey,
-                          embedded: true,
-                          controller: battery,
-                          onExploreDemo: () => Navigator.push(
-                              managerContext,
-                              MaterialPageRoute<void>(
-                                  builder: (_) => const DemoManagerPage())),
-                          appearance: appearance,
-                          onManager: onManager)))));
+              : Builder(builder: _manager)));
+
+  void _exploreDemo(BuildContext context) => Navigator.push<void>(context,
+      MaterialPageRoute<void>(builder: (_) => const DemoManagerPage()));
+
+  void _tutorial(BuildContext context) => unawaited(openRonicTutorial(context,
+      remember: widget.demonstration == null,
+      onDemo:
+          widget.demonstration == null ? () => _exploreDemo(context) : null));
+
+  Widget _manager(BuildContext managerContext) => TutorialGate(
+      enabled: widget.autoTutorial && widget.demonstration == null,
+      onDemo: () => _exploreDemo(managerContext),
+      child: SmartManagerHome(
+          battery: widget.controller,
+          mppt: widget.mpptController,
+          demonstration: widget.demonstration,
+          onExitDemo: widget.onExitDemo,
+          onExploreDemo: () => _exploreDemo(managerContext),
+          onTutorial: () => _tutorial(managerContext),
+          onAlerts: () => _batteryWorkspaceKey.currentState?.openAlerts(),
+          onBatterySection: (section) =>
+              _batteryWorkspaceKey.currentState?.showSection(section),
+          batteryPage: (battery, onManager) => HomePage(
+              key: _batteryWorkspaceKey,
+              embedded: true,
+              controller: battery,
+              onExploreDemo: () => _exploreDemo(managerContext),
+              onTutorial: () => _tutorial(managerContext),
+              appearance: appearance,
+              onManager: onManager)));
 }
 
 class DemoManagerPage extends StatefulWidget {
@@ -202,6 +211,7 @@ class HomePage extends StatefulWidget {
   final AppearanceSettings appearance;
   final VoidCallback? onManager;
   final VoidCallback? onExploreDemo;
+  final VoidCallback? onTutorial;
   final bool embedded;
   const HomePage(
       {super.key,
@@ -209,6 +219,7 @@ class HomePage extends StatefulWidget {
       required this.appearance,
       this.onManager,
       this.onExploreDemo,
+      this.onTutorial,
       this.embedded = false});
   @override
   State<HomePage> createState() => _HomePageState();
@@ -954,16 +965,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 onTap: openConnectionTest)),
         controlEntry('Diagnostic și date', 'Exportă un raport pentru asistență',
             Icons.description_outlined, reportsPage),
-        Card(
-            child: ListTile(
-                leading: const Icon(Icons.info_outline),
-                title: const Text('Licențe și componente'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                        builder: (_) => RonicLicensesPage(
-                            version: updater.installedName))))),
       ]);
 
   Widget settings() => menuList([
@@ -1325,7 +1326,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             'Bluetooth și monitorizare în fundal',
             Icons.bluetooth_outlined,
             connectionPreferences),
-        controlEntry('Despre aplicație', 'Date, versiune și licențe',
+        controlEntry('Despre aplicație', 'Prezentare și versiune',
             Icons.info_outline, aboutPage),
       ]);
 
@@ -1365,19 +1366,59 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ]);
 
   Widget aboutPage() => menuList([
-        const SizedBox(height: 18),
-        const Center(child: RonicLogo(width: 180, height: 68)),
         const SizedBox(height: 12),
-        Text(
-            '$appName ${updater.installedName}\nDate locale implicit. Internet pentru actualizări GitHub și, numai după configurare și activare, pentru monitorizare pe serverul tău. Istoricul local este păstrat până la 30 de zile, în limita a 100.000 de citiri pentru toate bateriile. Compatibilitatea depinde de BMS și firmware. Generațiile BMS Monitoring au suport de monitorizare în testare.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: context.tones.muted, fontSize: 11)),
-        TextButton(
-            onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                    builder: (_) =>
-                        RonicLicensesPage(version: updater.installedName))),
-            child: const Text('Licențe componente')),
+        const Center(child: RonicLogo(width: 160, height: 60)),
+        const SizedBox(height: 16),
+        Row(children: [
+          const Expanded(
+              child: Text(appName,
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600))),
+          PopupMenuButton<String>(
+              key: const Key('about-options'),
+              tooltip: 'Mai multe informații',
+              icon: const Icon(Icons.more_horiz),
+              itemBuilder: (_) => const [
+                    PopupMenuItem(
+                        value: 'legal', child: Text('Informații legale'))
+                  ],
+              onSelected: (_) => Navigator.push<void>(
+                  context,
+                  MaterialPageRoute<void>(
+                      builder: (_) =>
+                          RonicLicensesPage(version: updater.installedName)))),
+        ]),
+        const SizedBox(height: 8),
+        Text(appTagline,
+            style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w600,
+                color: context.tones.accentGreen)),
+        const SizedBox(height: 12),
+        Text(appDescription,
+            style: TextStyle(
+                fontSize: 13, height: 1.5, color: context.tones.muted)),
+        if (widget.onTutorial != null) ...[
+          const SizedBox(height: 14),
+          Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                  onPressed: widget.onTutorial,
+                  icon: const Icon(Icons.explore_outlined, size: 18),
+                  label: const Text('Descoperă aplicația'))),
+        ],
+        const SizedBox(height: 16),
+        Text('Versiunea ${updater.installedName}',
+            style: TextStyle(fontSize: 11, color: context.tones.muted)),
+        const SizedBox(height: 14),
+        const InformationGroup(title: 'Date și confidențialitate', children: [
+          Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Text(
+                  'Citirile sunt păstrate pe telefon. Monitorizarea la distanță '
+                  'folosește internetul după configurare și activare. Internetul este folosit și pentru actualizări. '
+                  'Istoricul bateriilor păstrează până la 30 de zile, în limita a 100.000 de citiri. '
+                  'Funcțiile disponibile depind de dispozitiv și de versiunea lui.',
+                  style: TextStyle(fontSize: 11, height: 1.4))),
+        ]),
       ]);
 }

@@ -34,7 +34,7 @@ class SmartManagerHome extends StatefulWidget {
   final BmsController? battery;
   final MpptController? mppt;
   final SystemDemo? demonstration;
-  final VoidCallback? onExploreDemo, onExitDemo;
+  final VoidCallback? onExploreDemo, onExitDemo, onTutorial;
   final VoidCallback? onBatteryInformation;
   final VoidCallback? onAlerts;
   final ValueChanged<ManagerBatterySection>? onBatterySection;
@@ -47,6 +47,7 @@ class SmartManagerHome extends StatefulWidget {
       this.demonstration,
       this.onExploreDemo,
       this.onExitDemo,
+      this.onTutorial,
       this.onBatteryInformation,
       this.onAlerts,
       this.onBatterySection,
@@ -568,7 +569,8 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                           device: session.device, store: mppt.store)))),
       ]);
   Widget _settingsPage() => _list([
-        if (widget.demonstration == null && widget.onExploreDemo != null)
+        if (widget.onTutorial != null ||
+            (widget.demonstration == null && widget.onExploreDemo != null))
           Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Row(children: [
@@ -576,11 +578,19 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                     child: Text('Setările tale',
                         style: TextStyle(
                             fontSize: 15, fontWeight: FontWeight.w600))),
-                TextButton.icon(
-                    key: const Key('explore-demo-settings'),
-                    onPressed: widget.onExploreDemo,
-                    icon: const Icon(Icons.play_circle_outline, size: 18),
-                    label: const Text('Demo')),
+                if (widget.onTutorial != null)
+                  IconButton(
+                      key: const Key('open-tutorial'),
+                      tooltip: 'Ghidul aplicației',
+                      onPressed: widget.onTutorial,
+                      icon: const Icon(Icons.help_outline, size: 21)),
+                if (widget.demonstration == null &&
+                    widget.onExploreDemo != null)
+                  TextButton.icon(
+                      key: const Key('explore-demo-settings'),
+                      onPressed: widget.onExploreDemo,
+                      icon: const Icon(Icons.play_circle_outline, size: 18),
+                      label: const Text('Demo')),
               ]))
         else
           _heading('Setările tale'),

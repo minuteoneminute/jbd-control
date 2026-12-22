@@ -1,3 +1,11 @@
+# Ronic Smart Manager 1.5.0
+
+- Tur de pornire în șase pași, cu Înainte, revenire și Sari peste. Apare o singură dată și poate fi reluat din Setări sau din prezentarea aplicației.
+- La finalul ghidului poți intra direct în aplicație sau în demo-ul complet. Ghidul nu modifică dispozitivele și conexiunile existente.
+- Prezentare comercială nouă: „Energia ta, sub control.”, cu accent pe baterie, energia solară și accesul simplu la informații.
+- Detaliile despre date și confidențialitate se deschid separat. Trimiterile la licențe au fost scoase din meniurile principale; mențiunile componentelor rămân accesibile discret în Despre aplicație → ⋯ → Informații legale.
+- Tutorialul respectă bara de navigare a telefonului, textul mărit și preferința pentru mișcare redusă.
+
 # Ronic Smart Manager 1.4.0
 
 - Grafică rafinată pentru sistemul solar: panouri cu celule și reflexii, controler cu radiator, borne și afișaj al puterii, cabluri și sensuri ale fluxului.

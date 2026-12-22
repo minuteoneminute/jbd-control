@@ -1,6 +1,10 @@
 # Ronic Smart Manager
 
-Aplicație Android în română pentru baterii JBD/BMS Monitoring și controlere solare Bluetooth SolarLifeBT/Lumiax, ChargerConnect/OLYS și ChargePro/Helios.
+**Energia ta, sub control.** Bateria și energia solară, într-o singură aplicație. Urmărește fluxurile de energie, starea bateriei și evoluția măsurătorilor, acasă, în autorulotă sau în sistemul tău independent.
+
+La prima pornire, ghidul în șase pași te conduce spre aplicație sau demo. Îl poți relua din **Setări → ?** ori din **Despre aplicație → Descoperă aplicația**. Meniul **Setări → Demo** deschide un sistem simulat complet.
+
+Integrare Android în română pentru baterii JBD/BMS Monitoring și controlere solare Bluetooth SolarLifeBT/Lumiax, ChargerConnect/OLYS și ChargePro/Helios.
 
 Panoul **Energie** permite folosirea bateriei, a unuia sau mai multor MPPT-uri ori a ambelor. Pagina **Baterie** păstrează funcțiile existente. Dispozitivele sunt asociate explicit după cablarea fizică; sursele și citirile vechi sunt etichetate separat. Compatibilitatea cu MPPT-urile fizice ale utilizatorului este încă în verificare.
 
