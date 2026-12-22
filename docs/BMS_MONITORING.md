@@ -40,7 +40,7 @@ Offseturile de mai jos exclud prefixul punții:
 | Varianta 0x12 | Include încă un grup distinct de temperaturi MOS |
 | Cicluri și capacități | După temperaturi: uint16 LE cicluri, rămasă și nominală în 0,1 Ah |
 | Stare MOS | După capacități: bit 6 încărcare, bit 7 descărcare |
-| Procent | Calculat din capacitatea rămasă / nominală, ca în aplicația furnizată |
+| Procent | Calculat din valorile întregi ale capacității rămase / nominale, evitând erorile de rotunjire la pragul de alertă |
 
 Nu se raportează un model sau firmware inventat. Balansarea și încălzirea sunt marcate indisponibile. Temperaturile MOS nu sunt amestecate cu senzorii bateriei. Codurile de temperatură neplauzibile sunt omise și produc o alarmă de senzor indisponibil, evitând interpretarea lor ca temperaturi reale pentru alerte.
 

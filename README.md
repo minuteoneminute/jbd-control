@@ -32,7 +32,7 @@ Aplicația păstrează identificatorul și cheia de semnare JBD Control, deci ac
 
 ## Baterii vechi cu BMS Monitoring
 
-Versiunea 1.0.33 adaugă un driver **experimental de monitorizare** pentru profilul BLE FFE0/FFE1 din APK-ul BMS Monitoring furnizat. Nu este necesară alegerea manuală a protocolului: aplicația descoperă profilul, negociază cererile de citire 0x12/0x10 și confirmă conectarea numai după validarea datelor. Numele Bluetooth nu dovedește modelul BMS. Protocolul este integrat în ecranul Baterie, celule, grafice, istoric, estimări, alerte, raportul JSON/PDF și Panoul baterii.
+Versiunea 1.0.34 adaugă un driver **experimental de monitorizare** pentru profilul BLE FFE0/FFE1 din APK-ul BMS Monitoring furnizat. Nu este necesară alegerea manuală a protocolului: aplicația descoperă profilul, negociază cererile de citire 0x12/0x10 și confirmă conectarea numai după validarea datelor. Numele Bluetooth nu dovedește modelul BMS. Protocolul este integrat în ecranul Baterie, celule, grafice, istoric, estimări, alerte, raportul JSON/PDF și Panoul baterii.
 
 Comenzile MOS și parametrii Service sunt blocate pentru această generație, inclusiv dacă modul Service este deblocat. Balansarea, încălzirea și firmware-ul nu sunt deduse din câmpuri neverificate. Temperaturile MOS sunt separate de temperaturile bateriei și nu intră în alerta de frig. Raportul de diagnostic păstrează varianta și ultimele fragmente de răspuns, inclusiv la eșecul conectării. Serverul propriu trebuie actualizat pentru noua metadată de protocol. Datele JBD vechi rămân compatibile.
 

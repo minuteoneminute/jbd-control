@@ -93,6 +93,16 @@ void main() {
       }
     }
   });
+  test('SOC uses integer capacities exactly at the notification threshold', () {
+    for (final (remaining, capacity) in [(51, 255), (102, 510), (510, 2550)]) {
+      final data = monitoringFixture(0x10);
+      data[26] = remaining & 255;
+      data[27] = remaining >> 8;
+      data[28] = capacity & 255;
+      data[29] = capacity >> 8;
+      expect(BmsMonitoringProtocol.sample(checked(data)).soc, 20);
+    }
+  });
   test(
       'Malformed lengths, cell counts, capacities and sensor counts fail closed',
       () {

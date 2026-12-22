@@ -53,9 +53,9 @@ class BmsMonitoringProtocol {
     if (cells.any((v) => v > 6) || cells.every((v) => v == 0)) {
       throw const FormatException('Tensiuni de celulă neplauzibile.');
     }
-    final remaining = word(tail + 2) / 10;
-    final capacity = word(tail + 4) / 10;
-    if (capacity <= 0 || remaining > capacity) {
+    final remainingRaw = word(tail + 2), capacityRaw = word(tail + 4);
+    final remaining = remainingRaw / 10, capacity = capacityRaw / 10;
+    if (capacityRaw == 0 || remainingRaw > capacityRaw) {
       throw const FormatException('Capacități BMS Monitoring incompatibile.');
     }
     var current = word(9);
@@ -114,7 +114,7 @@ class BmsMonitoringProtocol {
         remaining: remaining,
         capacity: capacity,
         cycles: word(tail),
-        soc: (remaining * 100 / capacity).floor().clamp(0, 100),
+        soc: remainingRaw * 100 ~/ capacityRaw,
         balance: 0, // No verified balancing mapping in this app's decoder.
         protections: protections,
         fet: (mos & 0x40 != 0 ? 1 : 0) | (mos & 0x80 != 0 ? 2 : 0),
