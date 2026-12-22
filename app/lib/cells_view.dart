@@ -68,7 +68,7 @@ class _CellsOverviewState extends State<CellsOverview> {
           section('${s.cellCount} celule'),
           const SizedBox(height: 8),
           Text(
-              '${((high - low) * 1000).toStringAsFixed(0)} mV diferență · $balanced în balansare',
+              '${((high - low) * 1000).toStringAsFixed(0)} mV diferență · ${s.sourceProtocol == 'jbd' ? '$balanced în balansare' : 'balansare neraportată'}',
               style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
           Text(
@@ -88,7 +88,7 @@ class _CellsOverviewState extends State<CellsOverview> {
             for (final entry in {
               CellFilter.all: 'Toate',
               CellFilter.extremes: 'Min / Max',
-              CellFilter.balancing: 'Balansare'
+              if (s.sourceProtocol == 'jbd') CellFilter.balancing: 'Balansare'
             }.entries)
               ChoiceChip(
                   label: Text(entry.value),

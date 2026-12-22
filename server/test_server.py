@@ -52,6 +52,17 @@ class ServerTests(unittest.TestCase):
         with connection(self.db) as db:
             self.assertEqual(db.execute('SELECT count(*) FROM snapshots').fetchone()[0], 1)
 
+    def test_legacy_telemetry_preserves_protocol_and_extra_sensor_alarms(self):
+        item = battery()
+        item['sample'].update(sourceProtocol='bmsMonitoring',
+            additionalAlarms=['Circuit de măsurare celule întrerupt'], firmware='Neraportat')
+        self.assertEqual(self.publish([item]).status_code, 200)
+        observed = self.read().json()['batteries'][0]['sample']
+        self.assertEqual(observed['sourceProtocol'], 'bmsMonitoring')
+        self.assertEqual(observed['additionalAlarms'], item['sample']['additionalAlarms'])
+        item['sample']['sourceProtocol'] = 'unknown'
+        self.assertEqual(self.publish([item]).status_code, 422)
+
     def test_roles_scopes_and_no_command_routes(self):
         self.assertEqual(self.read(token=WRITER).status_code, 403)
         self.assertEqual(self.read(token='wrong').status_code, 403)

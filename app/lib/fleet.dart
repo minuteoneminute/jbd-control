@@ -50,6 +50,9 @@ class BatteryMonitorSession extends ChangeNotifier {
   }
 
   Future<BatterySample> _sample(BmsTransport transport) async {
+    if (transport is BatteryTelemetryTransport && transport.monitoringOnly) {
+      return transport.readTelemetry();
+    }
     final basic = await _read(transport, 3);
     final cells = await _read(transport, 4);
     return JbdProtocol.basic(basic.data)
@@ -99,7 +102,9 @@ class BatteryMonitorSession extends ChangeNotifier {
           _transport = transport;
           sample = await _sample(transport);
         }
-        if (!_identityAttempted && !_closed) {
+        if (!_identityAttempted &&
+            !_closed &&
+            sample?.sourceProtocol == 'jbd') {
           _identityAttempted = true;
           model = ascii
               .decode((await _read(transport, 5)).data, allowInvalid: true)

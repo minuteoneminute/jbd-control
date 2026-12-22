@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import secrets
 import sqlite3
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, Header, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -38,6 +38,8 @@ class Sample(BaseModel):
     cellCount: Annotated[int, Field(ge=1, le=32)]
     firmware: Annotated[str, Field(max_length=80)]
     production: Annotated[str, Field(max_length=80)]
+    sourceProtocol: Literal['jbd', 'bmsMonitoring'] = 'jbd'
+    additionalAlarms: Annotated[list[Annotated[str, Field(max_length=160)]], Field(max_length=16)] = Field(default_factory=list)
     temperatures: Annotated[list[Annotated[float, Field(ge=-100, le=200)]], Field(max_length=32)]
     cells: Annotated[list[Annotated[float, Field(ge=0, le=10)]], Field(max_length=32)]
 

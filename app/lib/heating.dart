@@ -22,7 +22,8 @@ class HeatingProfile {
       {this.mode = HeatingMode.automatic, this.reportingObserved = false});
 
   HeatingState? stateFor(BatterySample? sample) {
-    if (mode == HeatingMode.absent ||
+    if ((sample != null && sample.sourceProtocol != 'jbd') ||
+        mode == HeatingMode.absent ||
         (mode == HeatingMode.automatic && !reportingObserved)) return null;
     if (!reportingObserved || sample == null) return HeatingState.unavailable;
     return sample.heatingActive ? HeatingState.active : HeatingState.inactive;

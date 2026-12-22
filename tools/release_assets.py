@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'Indicator compact pentru încălzire în sumar și Panou baterii. În Config → Încălzire baterie alegi Automat, Cu încălzire sau Fără încălzire, separat pentru fiecare baterie. Fără încălzire ascunde complet indicatorul. Automat îl afișează după prima activare raportată de BMS; până la confirmarea raportării nu se presupune starea oprită. Setarea este locală și nu comandă încălzirea. Datele și setările existente se păstrează.'}
+    'notes': 'Suport experimental pentru bateriile vechi cu BMS Monitoring: detectare Bluetooth automată și două variante de citire, cu tensiune, curent, capacitate, procent, celule, temperaturi și protecții. Integrare în istoric, alerte și Panou baterii. Pentru această generație comenzile MOS și parametrii Service nu sunt încă disponibili. Verificat cu date simulate; conectarea pe hardware real rămâne de confirmat. Suportul JBD și setările existente se păstrează.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'

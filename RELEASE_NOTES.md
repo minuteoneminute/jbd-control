@@ -1,10 +1,9 @@
-Ronic Battery Manager afișează compact starea încălzirii pentru bateriile echipate cu această funcție.
+# Ronic Battery Manager 1.0.33
 
-- În **Config → Încălzire baterie** alegi **Automat**, **Cu încălzire** sau **Fără încălzire**, separat pentru fiecare baterie. Alegerea se salvează local după MAC și se păstrează după redenumire și repornire.
-- **Fără încălzire** ascunde complet indicatorul, fără spațiu gol în sumar sau în Panou baterii.
-- **Automat** este implicit. Indicatorul apare după prima activare raportată de BMS; aplicația ține minte raportarea și poate afișa apoi și **Oprită**.
-- **Cu încălzire** afișează indicatorul de la început. Până când raportarea BMS este observată pentru prima dată, apare **Stare indisponibilă**, fără a presupune că încălzirea este oprită.
-- Încălzirea activă este portocalie. Datele neactuale sunt gri și marcate ca ultima citire. Indicatorul este compact și permite text mărit.
-- Starea folosește bitul de încălzire JBD din citirile obișnuite. Alegerea controlează afișarea; nu pornește încălzirea și nu scrie parametri în BMS. Raportul de diagnostic include configurația și starea observată.
+- Suport experimental de monitorizare pentru generațiile care folosesc aplicația BMS Monitoring: detectare Bluetooth automată FFE0/FFE1 și negocierea celor două variante de citire. Conectarea este confirmată numai după primirea unor date valide.
+- Citire tensiune, curent, procent calculat din capacitatea rămasă, capacitate nominală, cicluri, celule, temperaturi baterie, stări MOS și protecții raportate. Datele folosesc istoricul, graficele, estimările, alertele și Panoul baterii existente.
+- Pentru această generație, comenzile MOS, parametrii Service, starea balansării și încălzirii nu sunt disponibile. Config explică modul de monitorizare. Raportul include protocolul, varianta, serviciile Bluetooth și datele recente de diagnostic.
+- Rapoartele și serverul propriu păstrează identificarea protocolului și alarmele suplimentare. Serverul trebuie actualizat pentru publicarea acestor date noi.
+- Serviciile Bluetooth descoperite se păstrează în diagnostic și când profilul nu este acceptat. Suportul JBD și setările existente se păstrează.
 
-Datele, alertele, intervalele de citire și setările existente se păstrează.
+Verificat cu mesaje simulate și teste automate, inclusiv conexiunea GATT simulată. Nu este încă verificat pe o baterie fizică din generația BMS Monitoring; numele Bluetooth singur nu confirmă compatibilitatea.

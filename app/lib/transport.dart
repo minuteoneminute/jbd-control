@@ -1,24 +1,59 @@
 import 'dart:async';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'protocol.dart';
+import 'bms_monitoring_protocol.dart';
 
 abstract class BmsTransport {
   Future<JbdFrame> exchange(List<int> request);
   Future<void> close();
 }
 
-class BleTransport implements BmsTransport {
+/// Optional telemetry driver; existing JBD transports keep their command API.
+abstract class BatteryTelemetryTransport implements BmsTransport {
+  bool get monitoringOnly;
+  Map<String, Object?> get telemetryDiagnostic;
+  Future<BatterySample> readTelemetry();
+}
+
+enum BleBatteryProfile { jbd, bmsMonitoring }
+
+class BleTransport implements BatteryTelemetryTransport {
   final BluetoothDevice device;
   final FrameDecoder decoder = FrameDecoder();
   BluetoothCharacteristic? _write;
   StreamSubscription<List<int>>? _values;
   Completer<JbdFrame>? _pending;
   int? _expected;
+  final _monitoringDecoder = MonitoringFrameDecoder();
+  Completer<MonitoringFrame>? _monitoringPending;
+  int? _monitoringExpected;
+  final _monitoringRx = <String>[];
+  BleBatteryProfile? _profile;
+  late final _monitoringReader = BmsMonitoringReader(_monitoringExchange);
   bool _closed = false;
   final void Function(String) log;
   final bool preferResponse;
   final List<Map<String, Object>> services = [];
   BleTransport(this.device, this.log, {this.preferResponse = false});
+  @override
+  bool get monitoringOnly => _profile == BleBatteryProfile.bmsMonitoring;
+  @override
+  Map<String, Object?> get telemetryDiagnostic => {
+        if (monitoringOnly) ..._monitoringReader.diagnostic,
+        'rejectedFrames': _monitoringDecoder.rejected,
+        'recentRxHex': List.of(_monitoringRx),
+      };
+  @override
+  Future<BatterySample> readTelemetry() async {
+    if (!monitoringOnly) throw StateError('Driver de monitorizare inactiv.');
+    try {
+      return await _monitoringReader.read();
+    } on TimeoutException {
+      await close();
+      rethrow;
+    }
+  }
+
   bool get hasAlternativeWriteMode =>
       _write?.properties.write == true &&
       _write?.properties.writeWithoutResponse == true;
@@ -33,6 +68,7 @@ class BleTransport implements BmsTransport {
     final discovered = await device.discoverServices();
     final description = StringBuffer();
     BluetoothCharacteristic? notify;
+    BluetoothCharacteristic? legacyNotify, legacyWrite;
     for (final service in discovered) {
       services.add({
         'uuid': service.uuid.toString(),
@@ -60,15 +96,45 @@ class BleTransport implements BmsTransport {
             (c.properties.write || c.properties.writeWithoutResponse)) {
           _write = c;
         }
+        if (service.uuid == Guid('ffe0') && c.uuid == Guid('ffe1')) {
+          if (c.properties.notify || c.properties.indicate) legacyNotify = c;
+          if (c.properties.write || c.properties.writeWithoutResponse) {
+            legacyWrite = c;
+          }
+        }
       }
     }
     log(description.toString());
+    if (notify != null && _write != null) {
+      _profile = BleBatteryProfile.jbd;
+    } else if (legacyNotify != null && legacyWrite != null) {
+      _profile = BleBatteryProfile.bmsMonitoring;
+      notify = legacyNotify;
+      _write = legacyWrite;
+      log('Profil BLE FFE0 / FFE1; verific protocolul BMS Monitoring prin citire.');
+    }
     if (notify == null || _write == null) {
       throw StateError(
-          'Dispozitivul nu oferă serviciul JBD FF00 / FF01 / FF02. Vezi diagnosticul.');
+          'Dispozitivul nu oferă un profil Bluetooth compatibil (JBD sau BMS Monitoring). Vezi diagnosticul.');
     }
     _values = notify.onValueReceived.listen((bytes) {
       log('RX ${bytes.length} octeți; primul octet ${bytes.isEmpty ? "-" : "0x${bytes.first.toRadixString(16)}"}');
+      if (monitoringOnly) {
+        _monitoringRx.add(bytes
+            .take(244)
+            .map((v) => v.toRadixString(16).padLeft(2, '0'))
+            .join());
+        if (_monitoringRx.length > 16) _monitoringRx.removeAt(0);
+        for (final frame in _monitoringDecoder.add(bytes)) {
+          log('Cadru BMS Monitoring: 0x${frame.command.toRadixString(16)}, ${frame.bytes.length} octeți');
+          if (_monitoringPending != null &&
+              !_monitoringPending!.isCompleted &&
+              (frame.command == _monitoringExpected || frame.command == 0)) {
+            _monitoringPending!.complete(frame);
+          }
+        }
+        return;
+      }
       for (final frame in decoder.add(bytes)) {
         log('Cadru JBD valid: registru 0x${frame.register.toRadixString(16)}, stare ${frame.status}, date ${frame.data.length} octeți');
         if (_pending != null &&
@@ -84,6 +150,10 @@ class BleTransport implements BmsTransport {
 
   @override
   Future<JbdFrame> exchange(List<int> request) async {
+    if (monitoringOnly) {
+      throw UnsupportedError(
+          'Această generație permite numai monitorizarea; comenzile JBD sunt indisponibile.');
+    }
     if (_closed || _write == null) {
       throw StateError('Conexiunea Bluetooth este închisă.');
     }
@@ -120,12 +190,39 @@ class BleTransport implements BmsTransport {
     }
   }
 
+  Future<MonitoringFrame> _monitoringExchange(List<int> request) async {
+    if (_closed || _write == null) {
+      throw StateError('Conexiunea Bluetooth este închisă.');
+    }
+    if (_monitoringPending != null || _pending != null) {
+      throw StateError('O cerere Bluetooth este deja în curs.');
+    }
+    _monitoringDecoder.clear();
+    final pending = Completer<MonitoringFrame>();
+    _monitoringPending = pending;
+    _monitoringExpected = request[4];
+    log('TX citire BMS Monitoring 0x${request[4].toRadixString(16)}');
+    try {
+      final result = await Future.wait<Object?>([
+        _write!.write(request, withoutResponse: withoutResponse, timeout: 8),
+        pending.future.timeout(const Duration(seconds: 5)),
+      ], eagerError: true);
+      return result[1] as MonitoringFrame;
+    } finally {
+      _monitoringPending = null;
+      _monitoringExpected = null;
+    }
+  }
+
   @override
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
     if (_pending != null && !_pending!.isCompleted) {
       _pending!.completeError(StateError('Conexiune întreruptă.'));
+    }
+    if (_monitoringPending != null && !_monitoringPending!.isCompleted) {
+      _monitoringPending!.completeError(StateError('Conexiune întreruptă.'));
     }
     await _values?.cancel();
     await device.disconnect();

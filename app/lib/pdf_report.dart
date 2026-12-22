@@ -131,7 +131,11 @@ class BatteryPdfReport {
                     [
                       '${i + 1}',
                       sample.cells[i].toStringAsFixed(3),
-                      sample.balance & (1 << i) != 0 ? 'activă' : 'inactivă'
+                      sample.sourceProtocol != 'jbd'
+                          ? 'neraportată'
+                          : sample.balance & (1 << i) != 0
+                              ? 'activă'
+                              : 'inactivă'
                     ]
                 ]),
               title('Temperaturi'),

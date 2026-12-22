@@ -81,6 +81,11 @@ class BmsController extends ChangeNotifier {
   final Map<String, Map<String, Object?>> observedReads = {};
   List<Map<String, Object>> bluetoothServices = [];
   String bluetoothWriteMode = 'necunoscut';
+  Map<String, Object?> protocolDiagnostic = {};
+  bool get monitoringOnly =>
+      (_transport is BatteryTelemetryTransport &&
+          (_transport as BatteryTelemetryTransport).monitoringOnly) ||
+      sample?.sourceProtocol == 'bmsMonitoring';
   String reportCollection = 'Nu s-a solicitat o citire pentru raport.';
   bool mosWriteConfirmed = false, parameterWriteConfirmed = false;
   Map<String, Object?>? lastMosOperation;
@@ -115,14 +120,19 @@ class BmsController extends ChangeNotifier {
       DateTime.now().difference(sample!.time) <
           ReadingSchedule.freshness(interval);
   bool get canControl =>
-      fresh && !busy && !connecting && sample!.fet & 0x40 == 0;
+      fresh &&
+      !monitoringOnly &&
+      !busy &&
+      !connecting &&
+      sample!.fet & 0x40 == 0;
   bool get dischargeStopBlocked =>
       fresh &&
       sample!.dischargingEnabled &&
       sample!.current.isFinite &&
       sample!.current > .1;
   Chemistry get chemistry => selected?.chemistry ?? Chemistry.unknown;
-  HeatingState? get heatingState => selected?.heating.stateFor(sample);
+  HeatingState? get heatingState =>
+      monitoringOnly ? null : selected?.heating.stateFor(sample);
   void _update() {
     if (!_disposed) notifyListeners();
   }
@@ -266,10 +276,10 @@ class BmsController extends ChangeNotifier {
       }
       _transport = transport;
       _recordBluetooth(transport);
-      // Verify an actual JBD reply before claiming a successful connection.
-      JbdFrame basic;
+      // A BLE profile alone does not identify a BMS: validate telemetry first.
+      BatterySample first;
       try {
-        basic = await _read(transport, JbdProtocol.request(3));
+        first = await _readSample(transport);
       } on TimeoutException {
         if (transport is! BleTransport ||
             !transport.hasAlternativeWriteMode ||
@@ -287,20 +297,20 @@ class BmsController extends ChangeNotifier {
           await fallback.close();
           return;
         }
-        basic = await _read(fallback, JbdProtocol.request(3));
+        first = await _readSample(fallback);
       }
-      var first = JbdProtocol.basic(basic.data);
-      final cells = await _read(transport, JbdProtocol.request(4));
-      first = first.withCells(JbdProtocol.cells(cells.data));
-      try {
-        final identity = await _read(transport, JbdProtocol.request(5));
-        model = ascii
-            .decode(identity.data, allowInvalid: true)
-            .replaceAll('\u0000', '')
-            .trim();
-      } catch (e) {
-        log('Modelul nu a putut fi citit: $e');
+      if (first.sourceProtocol == 'jbd') {
+        try {
+          final identity = await _read(transport, JbdProtocol.request(5));
+          model = ascii
+              .decode(identity.data, allowInvalid: true)
+              .replaceAll('\u0000', '')
+              .trim();
+        } catch (e) {
+          log('Modelul nu a putut fi citit: $e');
+        }
       }
+      _recordBluetooth(transport);
       if (generation != _generation) {
         await transport.close();
         return;
@@ -330,6 +340,9 @@ class BmsController extends ChangeNotifier {
         background = false;
       }
     } catch (e) {
+      if (generation == _generation && transport != null) {
+        _recordBluetooth(transport);
+      }
       try {
         await transport?.close();
       } catch (_) {/* Already disconnected. */}
@@ -338,7 +351,7 @@ class BmsController extends ChangeNotifier {
       connected = false;
       connecting = false;
       error = e is TimeoutException
-          ? 'Conexiunea Bluetooth s-a realizat, dar nu am primit un răspuns JBD valid. Închide conexiunea din Xiaoxiang și exportă diagnosticul pentru verificare.'
+          ? 'Conexiunea Bluetooth s-a realizat, dar nu am primit date BMS compatibile. Închide conexiunea din cealaltă aplicație BMS și exportă diagnosticul pentru verificare.'
           : e.toString();
       state = 'Conectare nereușită';
       await _event(error);
@@ -417,7 +430,7 @@ class BmsController extends ChangeNotifier {
       await observeHeating(selected!, value, connected: connected);
     }
     await _evaluateAlerts();
-    if (previous != null && previous.protections != value.protections) {
+    if (previous != null && !listEquals(previous.alarms, value.alarms)) {
       await _event(value.alarms.isEmpty
           ? 'Protecțiile s-au dezactivat.'
           : 'Protecții: ${value.alarms.join('; ')}');
@@ -453,10 +466,7 @@ class BmsController extends ChangeNotifier {
     final generation = _generation;
     busy = true;
     try {
-      final basic = await _read(_transport!, JbdProtocol.request(3));
-      final cells = await _read(_transport!, JbdProtocol.request(4));
-      final next = JbdProtocol.basic(basic.data)
-          .withCells(JbdProtocol.cells(cells.data));
+      final next = await _readSample(_transport!);
       if (generation == _generation) {
         await _accept(next);
         error = '';
@@ -479,6 +489,10 @@ class BmsController extends ChangeNotifier {
 
   Future<T> action<T>(
       Future<T> Function(BmsTransport transport) operation) async {
+    if (monitoringOnly) {
+      throw UnsupportedError(
+          'Această generație permite monitorizarea. Comenzile MOS și parametrii Service nu sunt încă disponibili.');
+    }
     if (!canControl || _transport == null) {
       throw StateError('Așteaptă o conexiune activă și o citire recentă.');
     }
@@ -937,6 +951,7 @@ class BmsController extends ChangeNotifier {
     observedReads.clear();
     bluetoothServices = [];
     bluetoothWriteMode = 'necunoscut';
+    protocolDiagnostic = {};
     reportCollection = 'Nu s-a solicitat o citire pentru raport.';
     mosWriteConfirmed = false;
     lastMosOperation = null;
@@ -944,12 +959,51 @@ class BmsController extends ChangeNotifier {
   }
 
   void _recordBluetooth(BmsTransport transport) {
+    if (transport is BatteryTelemetryTransport && transport.monitoringOnly) {
+      protocolDiagnostic = transport.telemetryDiagnostic;
+    }
     if (transport is BleTransport) {
       bluetoothServices = List.of(transport.services);
       bluetoothWriteMode = transport.withoutResponse
           ? 'writeWithoutResponse'
           : 'writeWithResponse';
     }
+  }
+
+  Future<BatterySample> _readSample(BmsTransport transport) async {
+    if (transport is BatteryTelemetryTransport && transport.monitoringOnly) {
+      final generation = _generation;
+      try {
+        final next = await transport.readTelemetry();
+        if (next.sourceProtocol != 'bmsMonitoring') {
+          throw const FormatException('Protocol de monitorizare incompatibil.');
+        }
+        if (generation == _generation) {
+          _recordBluetooth(transport);
+          observedReads['telemetry'] = {
+            'result': 'received',
+            'time': next.time.toIso8601String(),
+            ...transport.telemetryDiagnostic,
+          };
+        }
+        return next;
+      } catch (e) {
+        if (generation == _generation) {
+          _recordBluetooth(transport);
+          observedReads['telemetry'] = {
+            'result': 'failed',
+            'time': DateTime.now().toIso8601String(),
+            'error': e.toString(),
+            ...transport.telemetryDiagnostic,
+          };
+        }
+        rethrow;
+      }
+    }
+    final basic = await _read(transport, JbdProtocol.request(3));
+    final cells = await _read(transport, JbdProtocol.request(4));
+    return JbdProtocol.basic(basic.data)
+        .withCells(JbdProtocol.cells(cells.data));
   }
 
   Future<JbdFrame> _read(BmsTransport transport, List<int> request) async {
@@ -991,11 +1045,14 @@ class BmsController extends ChangeNotifier {
     reportCollection = 'Citire pentru raport în curs…';
     _update();
     try {
-      final basic = await _read(transport, JbdProtocol.request(3));
-      final cells = await _read(transport, JbdProtocol.request(4));
+      final next = await _readSample(transport);
       if (generation != _generation) return;
-      await _accept(JbdProtocol.basic(basic.data)
-          .withCells(JbdProtocol.cells(cells.data)));
+      await _accept(next);
+      if (monitoringOnly) {
+        reportCollection =
+            'Citire BMS Monitoring finalizată; mod monitorizare. Parametrii Service și comenzile MOS nu sunt acceptate.';
+        return;
+      }
       if (generation != _generation) return;
       final identity = await _read(transport, JbdProtocol.request(5));
       if (generation != _generation) return;
@@ -1046,21 +1103,26 @@ class BmsController extends ChangeNotifier {
         'model': model,
         'connected': connected,
         'sampleFresh': fresh,
+        'protocol': {
+          'name': sample?.sourceProtocol ?? 'unverified',
+          ...protocolDiagnostic,
+        },
         'heating': {
           'configuration': selected?.heating.mode.name ?? 'automatic',
           'reportingObserved': selected?.heating.reportingObserved ?? false,
           'displayState': heatingState?.name ?? 'hidden',
           'activeFlag': sample?.heatingActive,
-          'note':
-              'Stare declarată de BMS prin bitul 3 FET; nu măsoară curentul rezistenței. Un bit zero singur nu confirmă prezența sau absența încălzirii.',
+          'note': monitoringOnly
+              ? 'Starea încălzirii nu este disponibilă prin acest protocol.'
+              : 'Stare declarată de BMS prin bitul 3 FET; nu măsoară curentul rezistenței. Un bit zero singur nu confirmă prezența sau absența încălzirii.',
         },
         'demo': demo,
         'identity': {
           'modelReportedByBms': model.isEmpty ? null : model,
-          'firmwareReported': sample?.firmware,
+          'firmwareReported': monitoringOnly ? null : sample?.firmware,
           'hardwareRevision': null,
           'hardwareRevisionNote':
-              'Nefurnizată de citirile JBD standard folosite.',
+              'Nefurnizată de citirile de monitorizare folosite.',
           'productionDate': sample?.production,
           'cellCount': sample?.cellCount,
           'temperatureSensorCount': sample?.temperatures.length,
@@ -1074,24 +1136,42 @@ class BmsController extends ChangeNotifier {
         },
         'observedReads': observedReads,
         'capabilities': {
-          'basicRead': observedReads['0x03']?['result'] == 'received'
+          'basicRead': (monitoringOnly
+                      ? observedReads['telemetry']
+                      : observedReads['0x03'])?['result'] ==
+                  'received'
               ? 'observed'
               : 'unverified',
-          'cellRead': observedReads['0x04']?['result'] == 'received'
+          'cellRead': (monitoringOnly
+                      ? observedReads['telemetry']
+                      : observedReads['0x04'])?['result'] ==
+                  'received'
               ? 'observed'
               : 'unverified',
-          'modelRead': model.isNotEmpty ? 'observed' : 'unverified',
-          'parametersV12Read':
-              parameterValues.length == 32 ? 'validated' : 'unverified',
-          'mosWrite': mosWriteConfirmed
-              ? 'confirmedByReadback'
-              : lastMosOperation == null
-                  ? 'notTested'
-                  : lastMosOperation!['acknowledged'] == true
-                      ? 'acknowledgedButUnconfirmed'
-                      : 'attemptedUnconfirmed',
-          'parametersV12Write':
-              parameterWriteConfirmed ? 'confirmedByReadback' : 'notTested',
+          'modelRead': monitoringOnly
+              ? 'unsupported'
+              : model.isNotEmpty
+                  ? 'observed'
+                  : 'unverified',
+          'parametersV12Read': monitoringOnly
+              ? 'unsupported'
+              : parameterValues.length == 32
+                  ? 'validated'
+                  : 'unverified',
+          'mosWrite': monitoringOnly
+              ? 'unsupported'
+              : mosWriteConfirmed
+                  ? 'confirmedByReadback'
+                  : lastMosOperation == null
+                      ? 'notTested'
+                      : lastMosOperation!['acknowledged'] == true
+                          ? 'acknowledgedButUnconfirmed'
+                          : 'attemptedUnconfirmed',
+          'parametersV12Write': monitoringOnly
+              ? 'unsupported'
+              : parameterWriteConfirmed
+                  ? 'confirmedByReadback'
+                  : 'notTested',
           'note':
               'O citire reușită nu dovedește permisiunea de scriere. Raportul nu testează scrieri.',
         },

@@ -213,7 +213,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   const SizedBox(height: 12),
                   const Text(
                       'Raportul include numele și ID-ul Bluetooth al bateriei, modelul, firmware-ul, celulele, temperaturile, alarmele, serviciile Bluetooth și jurnalul recent. Nu include parole sau istoricul complet.'),
-                  if (c.connected)
+                  if (c.connected && !c.monitoringOnly)
                     CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
                         title: const Text('Include citirea configurației V12'),
@@ -672,16 +672,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final s = c.sample;
     return menuList([
       section('Controlul bateriei'),
+      if (c.monitoringOnly)
+        Notice(
+            color: context.tones.accentGreen,
+            icon: Icons.info_outline,
+            text:
+                'Această generație permite monitorizarea. Comenzile MOS și parametrii Service nu sunt încă disponibili.'),
       const SizedBox(height: 8),
-      Text(
-          'Comenzile sunt disponibile doar cu o citire recentă. Eticheta arată acțiunea, iar comutatorul arată starea raportată de BMS.',
-          style: TextStyle(color: context.tones.muted, fontSize: 12)),
+      if (!c.monitoringOnly)
+        Text(
+            'Comenzile sunt disponibile doar cu o citire recentă. Eticheta arată acțiunea, iar comutatorul arată starea raportată de BMS.',
+            style: TextStyle(color: context.tones.muted, fontSize: 12)),
       const SizedBox(height: 12),
       Card(
           margin: EdgeInsets.zero,
           child: Column(children: [
             SwitchListTile(
-                title: Text(s == null
+                title: Text(s == null || c.monitoringOnly
                     ? 'Încărcare'
                     : s.chargingEnabled
                         ? 'Oprește încărcarea'
@@ -696,7 +703,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     ? (v) => toggleMos(v, s!.dischargingEnabled)
                     : null),
             SwitchListTile(
-                title: Text(s == null
+                title: Text(s == null || c.monitoringOnly
                     ? 'Descărcare'
                     : s.dischargingEnabled
                         ? 'Oprește descărcarea'
@@ -728,24 +735,32 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     ? null
                     : () => showBatteryRename(context, c, c.selected!))),
         const SizedBox(height: 8),
-        Text(
-            'Citire fără parolă. Modificarea și restaurarea parametrilor necesită deblocarea Service.',
-            style: TextStyle(color: context.tones.muted, fontSize: 12)),
+        if (c.monitoringOnly)
+          Notice(
+              color: context.tones.accentGreen,
+              icon: Icons.bluetooth,
+              text:
+                  'BMS Monitoring · monitorizare. Compatibilitatea cu această generație este în testare. Modelul și firmware-ul nu sunt furnizate de citire.'),
+        if (!c.monitoringOnly)
+          Text(
+              'Citire fără parolă. Modificarea și restaurarea parametrilor necesită deblocarea Service.',
+              style: TextStyle(color: context.tones.muted, fontSize: 12)),
         const SizedBox(height: 12),
-        Card(
-            child: ListTile(
-                leading: Icon(
-                    c.service.unlocked ? Icons.lock_open : Icons.lock_outline,
-                    color: context.tones.accentGreen),
-                title: const Text('Mod Service'),
-                subtitle: Text(c.service.unlocked
-                    ? 'Deblocat · modificare și restaurare parametri'
-                    : 'Blocat · parametri disponibili pentru citire'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                        builder: (_) => ServicePage(service: c.service))))),
+        if (!c.monitoringOnly)
+          Card(
+              child: ListTile(
+                  leading: Icon(
+                      c.service.unlocked ? Icons.lock_open : Icons.lock_outline,
+                      color: context.tones.accentGreen),
+                  title: const Text('Mod Service'),
+                  subtitle: Text(c.service.unlocked
+                      ? 'Deblocat · modificare și restaurare parametri'
+                      : 'Blocat · parametri disponibili pentru citire'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                          builder: (_) => ServicePage(service: c.service))))),
         Card(
             margin: const EdgeInsets.only(top: 12),
             child: Column(children: [
@@ -753,8 +768,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   leading: Icon(Icons.tune_rounded,
                       color: context.tones.accentGreen),
                   title: const Text('Parametri și protecții V12'),
-                  subtitle: const Text(
-                      'Citire, modificări și verificare după salvare'),
+                  subtitle: Text(c.monitoringOnly
+                      ? 'Indisponibili pentru această generație'
+                      : 'Citire, modificări și verificare după salvare'),
                   trailing: const Icon(Icons.chevron_right),
                   enabled: c.canControl,
                   onTap: () => run(() async {
@@ -771,8 +787,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   leading: Icon(Icons.memory_rounded,
                       color: context.tones.accentGreen),
                   title: const Text('Model'),
-                  subtitle: Text(
-                      c.model.isEmpty ? 'Va fi citit la conectare' : c.model)),
+                  subtitle: Text(c.model.isNotEmpty
+                      ? c.model
+                      : c.monitoringOnly
+                          ? 'Neraportat'
+                          : 'Va fi citit la conectare')),
               ListTile(
                   leading: Icon(Icons.battery_std_rounded,
                       color: context.tones.accentGreen),
@@ -797,14 +816,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                       .toList()));
                           if (value != null) await c.setChemistry(value);
                         }),
-              ListTile(
-                  leading: Icon(Icons.local_fire_department_outlined,
-                      color: context.tones.accentOrange),
-                  title: const Text('Încălzire baterie'),
-                  subtitle: Text(
-                      c.selected?.heating.mode.label ?? 'Selectează o baterie'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: c.selected == null ? null : configureHeating),
+              if (!c.monitoringOnly)
+                ListTile(
+                    leading: Icon(Icons.local_fire_department_outlined,
+                        color: context.tones.accentOrange),
+                    title: const Text('Încălzire baterie'),
+                    subtitle: Text(c.selected?.heating.mode.label ??
+                        'Selectează o baterie'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: c.selected == null ? null : configureHeating),
             ])),
       ]);
 
@@ -993,7 +1013,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         const Center(child: RonicLogo(width: 180, height: 68)),
         const SizedBox(height: 12),
         Text(
-            '$appName ${updater.installedName}\nDate locale implicit. Internet pentru actualizări GitHub și, numai după configurare și activare, pentru monitorizare pe serverul tău. Istoricul local este păstrat până la 30 de zile, în limita a 100.000 de citiri pentru toate bateriile. Compatibilitatea depinde de modulul și firmware-ul JBD.',
+            '$appName ${updater.installedName}\nDate locale implicit. Internet pentru actualizări GitHub și, numai după configurare și activare, pentru monitorizare pe serverul tău. Istoricul local este păstrat până la 30 de zile, în limita a 100.000 de citiri pentru toate bateriile. Compatibilitatea depinde de BMS și firmware. Generațiile BMS Monitoring au suport de monitorizare în testare.',
             textAlign: TextAlign.center,
             style: TextStyle(color: context.tones.muted, fontSize: 11)),
         TextButton(

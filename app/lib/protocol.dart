@@ -162,6 +162,8 @@ class BatterySample {
   final int cycles, soc, balance, protections, fet, cellCount;
   final List<double> temperatures, cells;
   final String firmware, production;
+  final String sourceProtocol;
+  final List<String> additionalAlarms;
   const BatterySample(
       {required this.time,
       required this.voltage,
@@ -177,15 +179,18 @@ class BatterySample {
       required this.firmware,
       required this.production,
       required this.temperatures,
-      this.cells = const []});
+      this.cells = const [],
+      this.sourceProtocol = 'jbd',
+      this.additionalAlarms = const []});
   double get power => voltage * current;
   bool get chargingEnabled => fet & 1 != 0;
   bool get dischargingEnabled => fet & 2 != 0;
   // JBD General Protocol V12, basic information: FET status bit 3.
-  bool get heatingActive => fet & 0x08 != 0;
+  bool get heatingActive => sourceProtocol == 'jbd' && fet & 0x08 != 0;
   List<String> get alarms => [
         for (var i = 0; i < 16; i++)
-          if (protections & (1 << i) != 0) protectionLabels[i]
+          if (protections & (1 << i) != 0) protectionLabels[i],
+        ...additionalAlarms,
       ];
   BatterySample withCells(List<double> values) {
     if (values.length != cellCount) {
@@ -207,7 +212,9 @@ class BatterySample {
         firmware: firmware,
         production: production,
         temperatures: temperatures,
-        cells: List.unmodifiable(values));
+        cells: List.unmodifiable(values),
+        sourceProtocol: sourceProtocol,
+        additionalAlarms: additionalAlarms);
   }
 
   Map<String, dynamic> toJson() => {
@@ -225,7 +232,9 @@ class BatterySample {
         'firmware': firmware,
         'production': production,
         'temperatures': temperatures,
-        'cells': cells
+        'cells': cells,
+        if (sourceProtocol != 'jbd') 'sourceProtocol': sourceProtocol,
+        if (additionalAlarms.isNotEmpty) 'additionalAlarms': additionalAlarms,
       };
   factory BatterySample.fromJson(Map<String, dynamic> j) => BatterySample(
       time: DateTime.parse(j['time']).toLocal(),
@@ -244,6 +253,10 @@ class BatterySample {
       temperatures: (j['temperatures'] as List)
           .map((v) => (v as num).toDouble())
           .toList(),
-      cells: (j['cells'] as List).map((v) => (v as num).toDouble()).toList());
+      cells: (j['cells'] as List).map((v) => (v as num).toDouble()).toList(),
+      sourceProtocol: j['sourceProtocol'] as String? ?? 'jbd',
+      additionalAlarms: (j['additionalAlarms'] as List? ?? const [])
+          .map((v) => v as String)
+          .toList());
   String encode() => jsonEncode(toJson());
 }

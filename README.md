@@ -1,6 +1,6 @@
 # Ronic Battery Manager
 
-Aplicație Android pentru monitorizarea și controlul BMS-urilor JBD, cu interfață în română.
+Aplicație Android pentru monitorizarea și controlul BMS-urilor JBD, cu suport experimental de monitorizare BMS Monitoring și interfață în română.
 
 Numele aplicației și cel de pe telefon este **Ronic Battery Manager**. Sigla RONIC este afișată în antetul tuturor paginilor și al meniurilor de baterii și copii de siguranță. Pictograma Android folosește fișierul [`favicon.png`](favicon.png) furnizat, inclusiv în format adaptiv pentru telefoanele moderne. Sigla din antet provine de pe [ronicenergy.com](https://www.ronicenergy.com/).
 
@@ -29,6 +29,14 @@ La **Oprește descărcarea**, dacă ultima citire recentă arată curent de înc
 O confirmare pozitivă a comenzii MOS nu dovedește schimbarea stării fizice. Dacă recitirea diferă, mesajul precizează stările efective și curentul; bitul 12 este afișat ca **Blocare MOS prin software**, fără a deduce care MOS este oprit. Raportul include ultima cerere, acceptarea și recitirea, separat de confirmarea stării. Aplicația trimite o singură comandă E1 și nu oprește automat celălalt MOS pentru a obține rezultatul.
 
 Aplicația păstrează identificatorul și cheia de semnare JBD Control, deci actualizarea se instalează peste versiunile existente și păstrează datele și parola Service.
+
+## Baterii vechi cu BMS Monitoring
+
+Versiunea 1.0.33 adaugă un driver **experimental de monitorizare** pentru profilul BLE FFE0/FFE1 din APK-ul BMS Monitoring furnizat. Nu este necesară alegerea manuală a protocolului: aplicația descoperă profilul, negociază cererile de citire 0x12/0x10 și confirmă conectarea numai după validarea datelor. Numele Bluetooth nu dovedește modelul BMS. Protocolul este integrat în ecranul Baterie, celule, grafice, istoric, estimări, alerte, raportul JSON/PDF și Panoul baterii.
+
+Comenzile MOS și parametrii Service sunt blocate pentru această generație, inclusiv dacă modul Service este deblocat. Balansarea, încălzirea și firmware-ul nu sunt deduse din câmpuri neverificate. Temperaturile MOS sunt separate de temperaturile bateriei și nu intră în alerta de frig. Raportul de diagnostic păstrează varianta și ultimele fragmente de răspuns, inclusiv la eșecul conectării. Serverul propriu trebuie actualizat pentru noua metadată de protocol. Datele JBD vechi rămân compatibile.
+
+**Nu avem încă o validare pe baterie fizică din această generație.** Testele folosesc mesaje sintetice și un simulator GATT. Detalii și limite: [protocolul BMS Monitoring](docs/BMS_MONITORING.md).
 
 ## Monitorizare și rapoarte
 
