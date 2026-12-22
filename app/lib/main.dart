@@ -64,6 +64,7 @@ class JbdApp extends StatefulWidget {
 
 class _JbdAppState extends State<JbdApp> {
   late final AppearanceSettings appearance;
+  final _batteryWorkspaceKey = GlobalKey<_HomePageState>();
   @override
   void initState() {
     super.initState();
@@ -91,7 +92,10 @@ class _JbdAppState extends State<JbdApp> {
               : SmartManagerHome(
                   battery: widget.controller,
                   mppt: widget.mpptController,
+                  onBatteryInformation: () =>
+                      _batteryWorkspaceKey.currentState?.selectTab(0),
                   batteryPage: (battery, onManager) => HomePage(
+                      key: _batteryWorkspaceKey,
                       controller: battery,
                       appearance: appearance,
                       onManager: onManager))));

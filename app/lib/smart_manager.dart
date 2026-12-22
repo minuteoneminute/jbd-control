@@ -29,10 +29,15 @@ String mpptValue(double? value, String unit, {int decimals = 1}) =>
 class SmartManagerHome extends StatefulWidget {
   final BmsController? battery;
   final MpptController? mppt;
+  final VoidCallback? onBatteryInformation;
   final Widget Function(BmsController battery, VoidCallback onManager)
       batteryPage;
   const SmartManagerHome(
-      {super.key, this.battery, this.mppt, required this.batteryPage});
+      {super.key,
+      this.battery,
+      this.mppt,
+      this.onBatteryInformation,
+      required this.batteryPage});
   @override
   State<SmartManagerHome> createState() => _SmartManagerHomeState();
 }
@@ -57,6 +62,11 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
   SystemEnergySession? _systemEnergy;
   bool _batteryOpen = false;
   void _batteryPage() => setState(() => _batteryOpen = true);
+  void _batteryInformation() {
+    widget.onBatteryInformation?.call();
+    _batteryPage();
+  }
+
   Future<void> _connectBattery() async {
     await showModalBottomSheet<void>(
         context: context,
@@ -220,73 +230,67 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
         ]);
       });
   Widget _batteryCard() => Card(
-      child: Padding(
-          padding: const EdgeInsets.all(16),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Icon(Icons.battery_std, color: context.tones.accentGreen),
-              const SizedBox(width: 10),
-              Expanded(
-                  child: Text(battery.selected?.name ?? 'Baterie',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 15,
-                          height: 1.2,
-                          fontWeight: FontWeight.w600))),
-              IconButton(
-                  onPressed: _batteryPage,
-                  tooltip: 'Deschide toate funcțiile bateriei',
-                  icon: const Icon(Icons.arrow_forward))
-            ]),
-            Text(
-                battery.connecting
-                    ? 'Conectare baterie în curs…'
-                    : battery.demo
-                        ? 'DEMO · date simulate'
-                        : battery.fresh
-                            ? 'Conectată'
-                            : battery.sample == null
-                                ? 'Neconectată'
-                                : 'Deconectată · ultima citire',
-                style: TextStyle(
-                    fontSize: 12,
-                    color: battery.fresh && !battery.demo
-                        ? context.tones.accentGreen
-                        : context.tones.muted)),
-            if (battery.error.isNotEmpty)
-              Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(battery.error,
-                      style: TextStyle(color: context.tones.error))),
-            if (battery.sample != null) ...[
-              const SizedBox(height: 12),
-              LayoutBuilder(
-                  builder: (context, constraints) =>
-                      Wrap(spacing: 12, runSpacing: 12, children: [
-                        _metric('Nivel baterie', '${battery.sample!.soc}%',
-                            width: (constraints.maxWidth - 12) / 2),
-                        _metric(
-                            'Tensiune',
-                            mpptValue(battery.sample!.voltage, 'V',
-                                decimals: 2),
-                            width: (constraints.maxWidth - 12) / 2),
-                        _metric(
-                            'Curent baterie',
-                            mpptValue(battery.sample!.current, 'A',
-                                decimals: 2),
-                            width: (constraints.maxWidth - 12) / 2),
-                        _metric(
-                            'Putere baterie',
-                            mpptValue(
-                                battery.sample!.voltage *
-                                    battery.sample!.current,
-                                'W'),
-                            width: (constraints.maxWidth - 12) / 2),
-                      ])),
-            ],
-          ])));
+          child: Tooltip(
+        message: 'Deschide toate funcțiile bateriei',
+        child: InkWell(
+          onTap: _batteryInformation,
+          borderRadius: BorderRadius.circular(22),
+          child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(children: [
+                Icon(Icons.battery_std,
+                    size: 20, color: context.tones.accentGreen),
+                const SizedBox(width: 10),
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Text(battery.selected?.name ?? 'Baterie',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 15,
+                              height: 1.2,
+                              fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 4),
+                      Text(
+                          battery.connecting
+                              ? 'Se conectează…'
+                              : battery.demo
+                                  ? 'DEMO'
+                                  : battery.fresh
+                                      ? 'Conectată'
+                                      : 'Deconectată',
+                          style: TextStyle(
+                              fontSize: 11,
+                              color: battery.fresh && !battery.demo
+                                  ? context.tones.accentGreen
+                                  : context.tones.muted)),
+                      if (battery.sample?.protections != null &&
+                          battery.sample!.protections != 0)
+                        Text('Alertă baterie',
+                            style: TextStyle(
+                                fontSize: 11, color: context.tones.warning)),
+                      if (battery.error.isNotEmpty)
+                        Text('Verifică legătura',
+                            style: TextStyle(
+                                fontSize: 11, color: context.tones.error)),
+                    ])),
+                if (battery.sample != null) ...[
+                  const SizedBox(width: 10),
+                  Text('${battery.sample!.soc}%',
+                      style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          color: battery.fresh
+                              ? context.tones.text
+                              : context.tones.muted)),
+                ],
+                const SizedBox(width: 10),
+                Icon(Icons.chevron_right, size: 20, color: context.tones.muted),
+              ])),
+        ),
+      ));
   Widget _emptyMppt() => Card(
       child: Padding(
           padding: const EdgeInsets.all(16),
@@ -326,7 +330,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                         style: TextStyle(
                             fontSize: 16, fontWeight: FontWeight.w600))),
                 IconButton(
-                    onPressed: _batteryPage,
+                    onPressed: _batteryInformation,
                     tooltip: 'Detalii baterie',
                     icon: const Icon(Icons.arrow_forward, size: 20))
               ]),
@@ -401,7 +405,8 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                       fontSize: 11, height: 1.35, color: context.tones.muted)),
               const SizedBox(height: 8),
               TextButton(
-                  onPressed: _batteryPage, child: const Text('Vezi bateria')),
+                  onPressed: _batteryInformation,
+                  child: const Text('Vezi bateria')),
             ])));
   }
 

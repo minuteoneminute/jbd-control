@@ -89,7 +89,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Sistemul tău'), findsNothing);
     expect(find.text('Intrat în baterie'), findsNothing);
-    expect(find.text('Nivel baterie'), findsOneWidget);
+    expect(find.text('Nivel baterie'), findsNothing);
+    expect(find.text('Bateria test'), findsOneWidget);
 
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
@@ -167,14 +168,17 @@ void main() {
     await tester.pump();
   });
   testWidgets(
-      'Production app starts at the hub and retains battery navigation across switches',
+      'Battery title opens information even when the previous workspace tab was Control',
       (tester) async {
-    final battery = BmsController(store: MemoryStore())..ready = true;
+    final battery = BmsController(store: MemoryStore())
+      ..ready = true
+      ..selected = SavedBattery('B', 'Bateria mea')
+      ..sample = reading(DateTime.now(), soc: 99);
     final mppt = MpptController(store: MemoryMpptStore());
     await mppt.initialize();
     await tester.pumpWidget(JbdApp(controller: battery, mpptController: mppt));
     await tester.pumpAndSettle();
-    expect(find.text('Energia ta, într-un singur loc.'), findsOneWidget);
+    expect(find.text('Bateria mea'), findsOneWidget);
     await tester.tap(find.byTooltip('Deschide toate funcțiile bateriei'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Control'));
@@ -185,11 +189,14 @@ void main() {
     await tester.tap(find.byTooltip('Panou energie'));
     await tester.pumpAndSettle();
     expect(find.text('Adaugă controler solar'), findsOneWidget);
-    await tester.tap(find.byTooltip('Deschide toate funcțiile bateriei'));
+    expect(find.text('99%'), findsOneWidget);
+    expect(find.text('Tensiune'), findsNothing);
+    expect(find.text('Putere baterie'), findsNothing);
+    await tester.tap(find.text('Bateria mea'));
     await tester.pumpAndSettle();
     expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-        3);
+        0);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     battery.dispose();

@@ -1,3 +1,9 @@
+# Ronic Smart Manager 1.1.8
+
+- Apăsarea pe numele sau cardul bateriei deschide direct informațiile bateriei, inclusiv după folosirea altei secțiuni.
+- Cardul bateriei este redus la nume, conexiune și procent. Alertele rămân vizibile; măsurătorile detaliate sunt în pagina bateriei.
+- Panoul comun al sistemului solar și bateriei păstrează informațiile corelate.
+
 # Ronic Smart Manager 1.1.7
 
 - Panou comun pentru bateria și controlerele solare asociate explicit, numai cu citiri valide și apropiate în timp. Adună ieșirile solare distincte și arată separat curentul și puterea netă ale bateriei.
