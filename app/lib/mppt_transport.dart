@@ -3,6 +3,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'mppt_models.dart';
 import 'mppt_protocol.dart';
 import 'mppt_identification.dart';
+import 'mppt_settings.dart';
 
 abstract class MpptTransport {
   Future<MpptSample> read();
@@ -25,6 +26,18 @@ abstract class IdentifiedMpptTransport implements MpptTransport {
   MpptFamily get family;
 }
 
+abstract class MpptSettingsTransport implements MpptTransport {
+  bool get canReadSettings;
+  Future<MpptSettings> readSettings();
+}
+
+class MpptRequestRejected implements Exception {
+  final int code;
+  const MpptRequestRejected(this.code);
+  @override
+  String toString() => 'Controlerul a refuzat citirea (cod $code).';
+}
+
 class MpptConnectionFailure implements Exception {
   final String message;
   final Map<String, Object?> diagnostic;
@@ -37,7 +50,8 @@ class BleMpptTransport
     implements
         MpptControlTransport,
         MpptConnectionEvents,
-        IdentifiedMpptTransport {
+        IdentifiedMpptTransport,
+        MpptSettingsTransport {
   final BluetoothDevice device;
   final MpptFamily? _requestedFamily;
   MpptFamily? _selectedFamily;
@@ -53,6 +67,7 @@ class BleMpptTransport
   Completer<List<int>>? _pending;
   int? _command;
   int? _function, _responseAddress;
+  int? _responseBytes;
   bool _echo = false;
   bool _closed = false;
   bool _reportedDisconnect = false;
@@ -170,12 +185,12 @@ class BleMpptTransport
     for (final frame in _decoder!.add(bytes,
         command: _command,
         function: _function,
+        count: _responseBytes,
         echo: _echo,
         address: _responseAddress)) {
       if (pending.isCompleted) break;
       if (family != MpptFamily.chargerConnect && frame[1] & 0x80 != 0) {
-        pending.completeError(
-            StateError('Controlerul a refuzat citirea (cod ${frame[2]}).'));
+        pending.completeError(MpptRequestRejected(frame[2]));
       } else {
         if (family != MpptFamily.chargerConnect) _responseAddress ??= frame[0];
         pending.complete(frame);
@@ -184,7 +199,7 @@ class BleMpptTransport
   }
 
   Future<List<int>> _exchange(List<int> request,
-      {int? command, bool echo = false}) async {
+      {int? command, bool echo = false, int? responseBytes}) async {
     if (_closed || _write == null) throw StateError('MPPT neconectat.');
     if (_pending != null) {
       throw StateError('Există deja o cerere MPPT în curs.');
@@ -194,6 +209,7 @@ class BleMpptTransport
     _command = command;
     _function = request[1];
     _echo = echo;
+    _responseBytes = responseBytes;
     _decoder!.buffer.clear();
     // Install the error handler before writing: disconnect can arrive during write.
     final response = pending.future.timeout(const Duration(seconds: 8));
@@ -206,12 +222,16 @@ class BleMpptTransport
         if (!pending.isCompleted) pending.completeError(error);
       }));
       return await response;
+    } on MpptRequestRejected {
+      // A validated exception is a complete response, not a delayed transaction.
+      rethrow;
     } catch (_) {
       // Reopen after a failed transaction; a delayed reply must never satisfy the next read.
       await close();
       rethrow;
     } finally {
       _pending = null;
+      _responseBytes = null;
       _decoder!.buffer.clear();
     }
   }
@@ -219,6 +239,24 @@ class BleMpptTransport
   @override
   Future<MpptSample> read() async =>
       MpptProtocol.decode(family, await _exchange(MpptProtocol.read(family)));
+  @override
+  bool get canReadSettings =>
+      MpptSettingsProtocol.supports(family) &&
+      _responseAddress != null &&
+      _responseAddress! >= 1 &&
+      _responseAddress! <= 247;
+  @override
+  Future<MpptSettings> readSettings() async {
+    final address = _responseAddress;
+    if (!canReadSettings || address == null || address == 254) {
+      throw StateError('Citirea parametrilor cere o adresă MPPT confirmată.');
+    }
+    final frame = await _exchange(
+        MpptSettingsProtocol.request(family, address: address),
+        responseBytes: MpptSettingsProtocol.responseBytes(family));
+    return MpptSettingsProtocol.decode(family, frame, address: address);
+  }
+
   @override
   bool get canSwitchLoad => family == MpptFamily.solarLife;
   @override

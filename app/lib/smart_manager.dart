@@ -10,6 +10,7 @@ import 'controller.dart';
 import 'mppt_controller.dart';
 import 'mppt_models.dart';
 import 'mppt_store.dart';
+import 'mppt_settings_page.dart';
 import 'palette.dart';
 import 'screens.dart';
 
@@ -398,6 +399,14 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                     onPressed: () => Navigator.push(
                         context,
                         MaterialPageRoute<void>(
+                            builder: (_) =>
+                                MpptSettingsPage(session: session))),
+                    icon: const Icon(Icons.settings),
+                    label: const Text('Parametri')),
+                TextButton.icon(
+                    onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
                             builder: (_) => MpptHistoryPage(
                                 device: saved, store: mppt.store))),
                     icon: const Icon(Icons.show_chart),
@@ -530,6 +539,8 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
       'fresh': session.fresh,
       'error': session.error,
       'identityStorageError': session.identityStorageError,
+      'settings': session.settings?.toJson(),
+      'settingsError': session.settingsError,
       'diagnostic': session.diagnostic,
     }));
     await Share.shareXFiles([XFile(file.path)],

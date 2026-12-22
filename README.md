@@ -6,6 +6,8 @@ Panoul **Energie** permite folosirea bateriei, a unuia sau mai multor MPPT-uri o
 
 În meniul **Opțiuni MPPT → Modelul de pe etichetă**, alegi varianta scrisă pe controler. Modelul se salvează separat de familia Bluetooth. WIN40100-K și WIN60100-K sunt fără ieșire LOAD: alegerea lor elimină din panou măsurătorile și comenzile pentru consumatorii DC. Dacă modelul nu este în listă, păstrează **Alt model / nu știu încă**; identificarea Bluetooth nu confirmă toate dotările fizice.
 
+Butonul **Parametri** de pe cardul MPPT deschide citirea la cerere a setărilor documentate SolarLife și ChargePro. Valorile au data citirii și rămân separate de telemetria actualizată periodic. Pagina nu scrie setări; pentru OLYS citirea parametrilor este încă indisponibilă.
+
 Arhitectura, analiza aplicațiilor, sursele și lucrările rămase sunt în [documentația Ronic Smart Manager](docs/SMART_MANAGER.md).
 
 Numele aplicației și cel de pe telefon este **Ronic Smart Manager**. Sigla RONIC este afișată în antetul tuturor paginilor și al meniurilor de baterii și copii de siguranță. Pictograma Android folosește fișierul [`favicon.png`](favicon.png) furnizat, inclusiv în format adaptiv pentru telefoanele moderne. Sigla din antet provine de pe [ronicenergy.com](https://www.ronicenergy.com/).

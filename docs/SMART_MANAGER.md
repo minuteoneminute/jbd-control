@@ -14,6 +14,7 @@ Proiectul activ este `D:/Projects/Ronic Smart Control`. Baza este istoricul Git 
 | Corelare | Asociere fizică confirmată de utilizator, fără demo, surse recente, diferență de timp maxim 15 s; tensiunile și curenții rămân etichetați cu sursa |
 | Istoric | SQLite MPPT separat, până la 30 zile și 100.000 de citiri, CSV; curba PV nu completează golurile dintre conexiuni |
 | Comenzi | SolarLife: ieșire consumatori DC, confirmare, ACK valid și recitirea stării. Alte comenzi/configurări MPPT necesită dovezi suplimentare |
+| Parametri citiți | Pagină comună, la cerere, fără scrieri: SolarLife 0x9021..0x9029, ChargePro 0x0201..0x0211; OLYS indisponibil explicit |
 | GitHub | Același depozit și același canal de actualizare; modificarea este pregătită pentru revizuire, fără schimbarea identității Android |
 
 Compatibilitatea fizică a dispozitivelor utilizatorului nu este încă verificată. Numele aplicațiilor nu dovedesc că toate modelele sau firmware-urile folosesc exact același profil. Familiile și modelele cunoscute sunt documentate mai jos; este necesar un test real pentru fiecare familie.
@@ -75,6 +76,18 @@ Aceste asocieri confirmă aplicația de referință, nu încă interoperabilitat
 Pentru WIN40100-K și WIN60100-K, alegerea modelului ascunde măsurătorile și comenzile LOAD. Sesiunea refuză comenzile LOAD și în afara interfeței, chiar dacă telemetria include registrul comun. Datele brute rămân disponibile pentru diagnostic. Pentru celelalte modele nu se declară o capabilitate LOAD fără dovadă; confirmarea existentă cere verificarea bornelor fizice. Configurările specifice nu sunt considerate finalizate.
 
 Selectorul MPPT pornește în modul automat. După conectare, identificarea cere un singur profil GATT cunoscut complet, cu serviciu și caracteristici de notificare/scriere în același serviciu. Numele anunțat rămâne un indiciu. Familia este salvată numai după o citire validă; profilurile necunoscute sau ambigue cer alegere manuală. Profilurile explicite salvate în versiunile precedente se păstrează. Eșecul salvării profilului este afișat separat și reîncercat, fără a pierde măsurătoarea curentă.
+
+## Citirea parametrilor MPPT
+
+Pagina „Parametri” este disponibilă din cardul fiecărui MPPT. Nu pornește cereri la deschidere și nu scrie valori; butonul de citire necesită o sesiune conectată, identificată și cu telemetrie recentă. Cererea folosește aceeași coadă ca telemetria și comenzile, fără intercalarea tranzacțiilor. Ultima citire validă și ora ei rămân vizibile după eșec sau deconectare; nu se declară actualizare automată a parametrilor.
+
+- SolarLife: funcția Modbus 03, nouă registre de la 0x9021, conform protocolului oficial Lumiax V4.3, secțiunea 8 (paginile numerotate 22–23). Tipurile cunoscute sunt litiu, electrolit lichid, GEL și AGM. Pragurile pentru litiu și cele pentru plumb sunt afișate separat; tipul litiu nu este echivalat automat cu LiFePO₄. Pentru plumb, valorile rămân explicit referințe pentru 12 V. Când protecția este raportată ca nivel SoC 1–5, nu se inventează procent sau tensiune. Tipurile necunoscute nu primesc etichete de parametri specifice unei chimii.
+- ChargePro: funcția 03, 17 registre de la 0x0201. Captura fizică publică HQST run3 group2 verifică 12 V nominal, trei praguri de 14,0 V, două reveniri de 12,6 V și protecție la 11,1 V. Rolul individual al celor trei praguri boost/egalizare rămâne dependent de firmware, precizat în pagină. Câmpurile cu semnificație/scalare neconfirmată rămân numai în registrele brute din diagnostic.
+- OLYS: lipsesc încă dovezi suficiente pentru o cerere și o interpretare de parametri pe modelele utilizatorului. Interfața declară această citire indisponibilă; structura altor familii nu este reutilizată.
+
+Lungimea așteptată, funcția, adresa și CRC-ul sunt specifice fiecărei tranzacții. Un răspuns Modbus de excepție valid este o tranzacție încheiată: eroarea rămâne pe pagina de parametri, iar monitorizarea poate continua. La timeout, cadru invalid sau pierderea legăturii, conexiunea incertă se închide înainte de reluare; datele anterioare se păstrează ca neactuale. O citire încheiată după oprirea/deconectarea sesiunii nu este publicată. Parametrii nu schimbă data telemetriei și nu introduc citiri fictive în istoric.
+
+Testele includ captura HQST, un cadru SolarLife explicit sintetic construit din documentație, fragmentarea la fiecare octet, răspunsuri cu lungime/adresă/CRC greșite, coada sesiunii și paginile reale. O simulare a canalului nativ FlutterBluePlus exercită transportul BLE folosit în producție: descoperire GATT, telemetrie, excepție validă, parametri fragmentați și revenire la telemetrie. Aceste verificări nu înlocuiesc proba radio pe controlerele utilizatorului.
 
 ## Reguli de corelare
 

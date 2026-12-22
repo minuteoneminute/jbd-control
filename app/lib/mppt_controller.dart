@@ -8,6 +8,7 @@ import 'mppt_models.dart';
 import 'mppt_store.dart';
 import 'mppt_transport.dart';
 import 'reading_schedule.dart';
+import 'mppt_settings.dart';
 
 typedef MpptFactory = Future<MpptTransport> Function(SavedMppt device);
 
@@ -18,6 +19,9 @@ class MpptSession extends ChangeNotifier {
   final int Function() interval;
   final Future<void> Function()? onIdentified;
   MpptSample? sample;
+  MpptSettings? settings;
+  String settingsError = '';
+  bool readingSettings = false;
   MpptTransport? _transport;
   StreamSubscription<void>? _disconnects;
   bool enabled = false, busy = false, connected = false, _disposed = false;
@@ -83,6 +87,62 @@ class MpptSession extends ChangeNotifier {
       sample?.loadEnabled != null &&
       _transport is MpptControlTransport &&
       (_transport as MpptControlTransport).canSwitchLoad;
+  bool get canReadSettings =>
+      !device.autoDetect &&
+      fresh &&
+      !busy &&
+      _transport is MpptSettingsTransport &&
+      (_transport as MpptSettingsTransport).canReadSettings;
+
+  Future<void> readSettings() {
+    if (!canReadSettings || !enabled || _disposed || _operation != null) {
+      throw StateError(
+          'Citirea parametrilor cere o conexiune MPPT și o citire recentă.');
+    }
+    return _operation = _readSettings().whenComplete(() => _operation = null);
+  }
+
+  Future<void> _readSettings() async {
+    busy = true;
+    readingSettings = true;
+    settingsError = '';
+    final transport = _transport! as MpptSettingsTransport;
+    notifyListeners();
+    try {
+      final result = await transport.readSettings();
+      if (!enabled || _disposed || !identical(_transport, transport)) return;
+      if (result.family != device.family || result.time.isAfter(_now())) {
+        throw const FormatException(
+            'Răspunsul parametrilor nu corespunde sesiunii MPPT.');
+      }
+      settings = result;
+      diagnostic = transport.diagnostic;
+    } catch (e) {
+      settingsError = 'Parametrii nu au putut fi citiți: $e';
+      if (identical(_transport, transport)) {
+        diagnostic = transport.diagnostic;
+        if (e is! MpptRequestRejected) {
+          connected = false;
+          if (enabled) {
+            error =
+                'Conexiune MPPT întreruptă la citirea parametrilor. Reconectare automată în curs.';
+          }
+          _transport = null;
+          await _detachConnectionEvents();
+          try {
+            await transport.close();
+          } catch (_) {}
+          _retryAt = _now().add(const Duration(seconds: 10));
+        }
+      }
+      rethrow;
+    } finally {
+      readingSettings = false;
+      busy = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
   Future<void> switchLoad(bool enabled) {
     if (!canSwitchLoad || !this.enabled || _disposed || _operation != null) {
       throw StateError('Comanda cere o conexiune MPPT și o citire recentă.');
