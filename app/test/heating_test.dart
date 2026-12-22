@@ -246,7 +246,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
     await tester.runAsync(() async {
-      await (FontLoader('Roboto')
+      await (FontLoader('Lato')
             ..addFont(rootBundle.load('assets/fonts/Lato-Regular.ttf')))
           .load();
       await (FontLoader('MaterialIcons')

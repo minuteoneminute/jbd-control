@@ -89,6 +89,26 @@ ThemeData ronicTheme({Brightness brightness = Brightness.dark}) {
               error: p.error);
   return ThemeData(
       useMaterial3: true,
+      fontFamily: 'Lato',
+      listTileTheme: ListTileThemeData(
+          titleTextStyle: TextStyle(
+              fontFamily: 'Lato',
+              color: p.text,
+              fontSize: 14,
+              fontWeight: FontWeight.w500),
+          subtitleTextStyle:
+              TextStyle(fontFamily: 'Lato', color: p.muted, fontSize: 12)),
+      navigationBarTheme: NavigationBarThemeData(
+          iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+              size: 22,
+              color: states.contains(WidgetState.selected)
+                  ? p.accentGreen
+                  : p.muted)),
+          height: 66,
+          labelTextStyle: const WidgetStatePropertyAll(
+              TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
+          backgroundColor: p.surface,
+          indicatorColor: p.brandTint),
       brightness: brightness,
       colorScheme: scheme,
       scaffoldBackgroundColor: p.backgroundColor,
@@ -102,8 +122,6 @@ ThemeData ronicTheme({Brightness brightness = Brightness.dark}) {
           elevation: 0,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(22))),
-      navigationBarTheme: NavigationBarThemeData(
-          backgroundColor: p.surface, indicatorColor: p.brandTint),
       filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
               backgroundColor: ronicGreen,

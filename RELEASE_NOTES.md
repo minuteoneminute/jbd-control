@@ -1,3 +1,12 @@
+# Ronic Smart Manager 1.2.0
+
+- Navigare unitară: Sistem, Dispozitive, Istoric și Setări. Informațiile, celulele, configurarea și comenzile bateriei se deschid în aceeași structură, fără un al doilea antet sau o a doua bară de navigare.
+- Panou grafic pentru sistemul solar și bateria asociate: panouri, controler, baterie, cabluri și sensuri ale fluxurilor. Puterile provin din citirile valide ale dispozitivelor; consumul total nemăsurat nu este calculat ca și cum ar fi măsurat.
+- Grafic interactiv: apăsarea bateriei sau controlerului deschide detaliile sale. Mișcarea este oprită în afara ecranului și la preferința de accesibilitate pentru mișcare redusă.
+- Detalii despre baterie, energie solară și încărcarea acumulată sub grafic. Dispozitivele independente și citirile incompatibile rămân separate.
+- Antet compact, tipografie Lato, meniuri organizate și teme întunecată/luminoasă coerente.
+- Datele, funcțiile existente și semnarea Android sunt păstrate pentru actualizarea aplicației instalate.
+
 # Ronic Smart Manager 1.1.8
 
 - Apăsarea pe numele sau cardul bateriei deschide direct informațiile bateriei, inclusiv după folosirea altei secțiuni.

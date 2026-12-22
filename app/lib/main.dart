@@ -33,6 +33,7 @@ import 'heating.dart';
 import 'connection_test.dart';
 import 'connection_test_page.dart';
 import 'smart_manager.dart';
+import 'manager_navigation.dart';
 import 'mppt_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -92,10 +93,13 @@ class _JbdAppState extends State<JbdApp> {
               : SmartManagerHome(
                   battery: widget.controller,
                   mppt: widget.mpptController,
-                  onBatteryInformation: () =>
-                      _batteryWorkspaceKey.currentState?.selectTab(0),
+                  onAlerts: () =>
+                      _batteryWorkspaceKey.currentState?.openAlerts(),
+                  onBatterySection: (section) =>
+                      _batteryWorkspaceKey.currentState?.showSection(section),
                   batteryPage: (battery, onManager) => HomePage(
                       key: _batteryWorkspaceKey,
+                      embedded: true,
                       controller: battery,
                       appearance: appearance,
                       onManager: onManager))));
@@ -105,8 +109,13 @@ class HomePage extends StatefulWidget {
   final BmsController? controller;
   final AppearanceSettings appearance;
   final VoidCallback? onManager;
+  final bool embedded;
   const HomePage(
-      {super.key, this.controller, required this.appearance, this.onManager});
+      {super.key,
+      this.controller,
+      required this.appearance,
+      this.onManager,
+      this.embedded = false});
   @override
   State<HomePage> createState() => _HomePageState();
 }
@@ -116,6 +125,96 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   late final FleetController fleet;
   late final RemoteMonitor remote;
   late final AppUpdater updater;
+  ManagerBatterySection _section = ManagerBatterySection.information;
+  void showSection(ManagerBatterySection section) {
+    setState(() {
+      _section = section;
+      tab = switch (section) {
+        ManagerBatterySection.cells || ManagerBatterySection.history => 1,
+        ManagerBatterySection.settings => 2,
+        ManagerBatterySection.information => 0,
+        _ => 3,
+      };
+      if (section == ManagerBatterySection.history) cellsTab = 1;
+    });
+  }
+
+  Widget _embeddedBody() {
+    if (!c.ready) return const Center(child: CircularProgressIndicator());
+    final isDevice = [
+      ManagerBatterySection.information,
+      ManagerBatterySection.cells,
+      ManagerBatterySection.settings,
+      ManagerBatterySection.commands
+    ].contains(_section);
+    return Column(children: [
+      if (isDevice)
+        Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
+            child: Row(children: [
+              Expanded(
+                  child: Text(c.selected?.name ?? 'Baterie',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w600))),
+              const SizedBox(width: 8),
+              Text(c.fresh ? 'Conectată' : 'Deconectată',
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: c.fresh
+                          ? context.tones.accentGreen
+                          : context.tones.muted)),
+            ])),
+      if (isDevice)
+        SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: Row(children: [
+              for (final section in [
+                ManagerBatterySection.information,
+                ManagerBatterySection.cells,
+                ManagerBatterySection.settings,
+                ManagerBatterySection.commands
+              ])
+                Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                        label: Text(
+                            switch (section) {
+                              ManagerBatterySection.information => 'Informații',
+                              ManagerBatterySection.settings => 'Configurare',
+                              ManagerBatterySection.commands => 'Comenzi',
+                              _ => 'Celule',
+                            },
+                            style: const TextStyle(fontSize: 12)),
+                        selected: section == _section,
+                        onSelected: (_) => showSection(section))),
+            ])),
+      if (c.demo)
+        const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child:
+                Text('DEMO · date simulate', style: TextStyle(fontSize: 11))),
+      Expanded(
+          child: switch (_section) {
+        ManagerBatterySection.information => overview(),
+        ManagerBatterySection.cells => cellPage(),
+        ManagerBatterySection.settings => configuration(),
+        ManagerBatterySection.commands => commandsPage(),
+        ManagerBatterySection.history => HistoryPage(
+            key: ValueKey('history:${c.selected?.id}'),
+            c: c,
+            export: () => export(),
+            active: true),
+        ManagerBatterySection.preferences => appSettings(),
+        ManagerBatterySection.monitoring => monitoring(),
+        ManagerBatterySection.reports => reportsPage(),
+        ManagerBatterySection.support => supportPage(),
+      }),
+    ]);
+  }
+
   int tab = 0;
   int cellsTab = 0;
   final tabHistory = <int>[0];
@@ -305,133 +404,139 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
       animation: Listenable.merge([c, updater, widget.appearance]),
-      builder: (context, _) => PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) previousTab();
-          },
-          child: Scaffold(
-            appBar: RonicAppBar(
-                textScaler: MediaQuery.textScalerOf(context),
-                title: appName,
-                leading: tabHistory.length > 1 || (tab == 1 && cellsTab == 1)
-                    ? IconButton(
-                        tooltip: 'Înapoi',
-                        onPressed: previousTab,
-                        icon: const Icon(Icons.arrow_back))
-                    : null,
-                actions: [
-                  if (widget.onManager != null)
-                    IconButton(
-                        tooltip: 'Panou energie',
-                        onPressed: widget.onManager,
-                        icon: const Icon(Icons.home_outlined)),
-                  IconButton(
-                      tooltip: 'Bateriile mele',
-                      onPressed: c.ready ? devices : null,
-                      icon: const Icon(Icons.bluetooth_rounded)),
-                  const SizedBox(width: 12)
-                ]),
-            body: !c.ready
-                ? const Center(child: CircularProgressIndicator())
-                : LayoutBuilder(
-                    builder: (context, box) => Column(children: [
-                          ConnectionHeader(controller: c, onSelect: devices),
-                          if (c.demo ||
-                              c.storageError.isNotEmpty ||
-                              updater.available ||
-                              c.error.isNotEmpty)
-                            ConstrainedBox(
-                                constraints: BoxConstraints(
-                                    maxHeight: min(120, box.maxHeight * .25)),
-                                child: SingleChildScrollView(
-                                    child: Column(children: [
-                                  if (c.demo)
-                                    Padding(
-                                        padding: const EdgeInsets.fromLTRB(
-                                            20, 0, 20, 8),
-                                        child: Notice(
-                                            icon: Icons.science_outlined,
-                                            text:
-                                                'MOD DEMO · Date simulate, fără conexiune la baterie.',
-                                            color: context.tones.warning)),
-                                  if (c.storageError.isNotEmpty)
-                                    Padding(
-                                        padding: const EdgeInsets.fromLTRB(
-                                            20, 0, 20, 8),
-                                        child: ConnectionIssue(
-                                            detail: c.storageError,
-                                            summary:
-                                                'Istoricul nu s-a putut salva.',
-                                            connected: c.connected,
-                                            export: c.selected == null
-                                                ? null
-                                                : () =>
-                                                    export(diagnostic: true))),
-                                  if (updater.available)
-                                    Padding(
-                                        padding: const EdgeInsets.fromLTRB(
-                                            20, 0, 20, 8),
-                                        child: Row(children: [
-                                          Expanded(
-                                              child: Text(
-                                                  'Actualizare ${updater.release!.name} disponibilă',
-                                                  style: TextStyle(
-                                                      color: context
-                                                          .tones.accentGreen,
-                                                      fontSize: 12))),
-                                          TextButton(
-                                              onPressed: () {
-                                                selectTab(3);
-                                                unawaited(openControlSection(
-                                                    'Setări aplicație',
-                                                    appSettings));
-                                              },
-                                              child: const Text('Vezi'))
-                                        ])),
-                                  if (c.error.isNotEmpty)
-                                    Padding(
-                                        padding: const EdgeInsets.fromLTRB(
-                                            20, 0, 20, 8),
-                                        child: ConnectionIssue(
-                                            detail: c.error,
-                                            connected: c.connected,
-                                            retry: c.selected == null ||
-                                                    c.busy ||
-                                                    c.connecting
-                                                ? null
-                                                : () => run(c.retryReading),
-                                            export: c.selected == null
-                                                ? null
-                                                : () =>
-                                                    export(diagnostic: true))),
-                                ]))),
-                          Expanded(
-                              child: IndexedStack(index: tab, children: [
-                            overview(),
-                            cellsAndHistory(),
-                            configuration(),
-                            settings()
-                          ])),
-                        ])),
-            bottomNavigationBar: NavigationBar(
-                selectedIndex: tab,
-                onDestinationSelected: selectTab,
-                destinations: const [
-                  NavigationDestination(
-                      icon: Icon(Icons.space_dashboard_outlined),
-                      selectedIcon: Icon(Icons.space_dashboard),
-                      label: 'Baterie'),
-                  NavigationDestination(
-                      icon: Icon(Icons.grid_view_rounded), label: 'Celule'),
-                  NavigationDestination(
-                      icon: Icon(Icons.settings_outlined),
-                      selectedIcon: Icon(Icons.settings),
-                      label: 'Config'),
-                  NavigationDestination(
-                      icon: Icon(Icons.tune_rounded), label: 'Control')
-                ]),
-          )));
+      builder: (context, _) => widget.embedded
+          ? _embeddedBody()
+          : PopScope(
+              canPop: false,
+              onPopInvokedWithResult: (didPop, _) {
+                if (!didPop) previousTab();
+              },
+              child: Scaffold(
+                appBar: RonicAppBar(
+                    textScaler: MediaQuery.textScalerOf(context),
+                    title: appName,
+                    leading:
+                        tabHistory.length > 1 || (tab == 1 && cellsTab == 1)
+                            ? IconButton(
+                                tooltip: 'Înapoi',
+                                onPressed: previousTab,
+                                icon: const Icon(Icons.arrow_back))
+                            : null,
+                    actions: [
+                      if (widget.onManager != null)
+                        IconButton(
+                            tooltip: 'Panou energie',
+                            onPressed: widget.onManager,
+                            icon: const Icon(Icons.home_outlined)),
+                      IconButton(
+                          tooltip: 'Bateriile mele',
+                          onPressed: c.ready ? devices : null,
+                          icon: const Icon(Icons.bluetooth_rounded)),
+                      const SizedBox(width: 12)
+                    ]),
+                body: !c.ready
+                    ? const Center(child: CircularProgressIndicator())
+                    : LayoutBuilder(
+                        builder: (context, box) => Column(children: [
+                              ConnectionHeader(
+                                  controller: c, onSelect: devices),
+                              if (c.demo ||
+                                  c.storageError.isNotEmpty ||
+                                  updater.available ||
+                                  c.error.isNotEmpty)
+                                ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                        maxHeight:
+                                            min(120, box.maxHeight * .25)),
+                                    child: SingleChildScrollView(
+                                        child: Column(children: [
+                                      if (c.demo)
+                                        Padding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                                20, 0, 20, 8),
+                                            child: Notice(
+                                                icon: Icons.science_outlined,
+                                                text:
+                                                    'MOD DEMO · Date simulate, fără conexiune la baterie.',
+                                                color: context.tones.warning)),
+                                      if (c.storageError.isNotEmpty)
+                                        Padding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                                20, 0, 20, 8),
+                                            child: ConnectionIssue(
+                                                detail: c.storageError,
+                                                summary:
+                                                    'Istoricul nu s-a putut salva.',
+                                                connected: c.connected,
+                                                export: c.selected == null
+                                                    ? null
+                                                    : () => export(
+                                                        diagnostic: true))),
+                                      if (updater.available)
+                                        Padding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                                20, 0, 20, 8),
+                                            child: Row(children: [
+                                              Expanded(
+                                                  child: Text(
+                                                      'Actualizare ${updater.release!.name} disponibilă',
+                                                      style: TextStyle(
+                                                          color: context.tones
+                                                              .accentGreen,
+                                                          fontSize: 12))),
+                                              TextButton(
+                                                  onPressed: () {
+                                                    selectTab(3);
+                                                    unawaited(
+                                                        openControlSection(
+                                                            'Setări aplicație',
+                                                            appSettings));
+                                                  },
+                                                  child: const Text('Vezi'))
+                                            ])),
+                                      if (c.error.isNotEmpty)
+                                        Padding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                                20, 0, 20, 8),
+                                            child: ConnectionIssue(
+                                                detail: c.error,
+                                                connected: c.connected,
+                                                retry: c.selected == null ||
+                                                        c.busy ||
+                                                        c.connecting
+                                                    ? null
+                                                    : () => run(c.retryReading),
+                                                export: c.selected == null
+                                                    ? null
+                                                    : () => export(
+                                                        diagnostic: true))),
+                                    ]))),
+                              Expanded(
+                                  child: IndexedStack(index: tab, children: [
+                                overview(),
+                                cellsAndHistory(),
+                                configuration(),
+                                settings()
+                              ])),
+                            ])),
+                bottomNavigationBar: NavigationBar(
+                    selectedIndex: tab,
+                    onDestinationSelected: selectTab,
+                    destinations: const [
+                      NavigationDestination(
+                          icon: Icon(Icons.space_dashboard_outlined),
+                          selectedIcon: Icon(Icons.space_dashboard),
+                          label: 'Baterie'),
+                      NavigationDestination(
+                          icon: Icon(Icons.grid_view_rounded), label: 'Celule'),
+                      NavigationDestination(
+                          icon: Icon(Icons.settings_outlined),
+                          selectedIcon: Icon(Icons.settings),
+                          label: 'Config'),
+                      NavigationDestination(
+                          icon: Icon(Icons.tune_rounded), label: 'Control')
+                    ]),
+              )));
 
   Widget empty(
           {String title = 'Energia ta, sub control.',
@@ -547,14 +652,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             Expanded(
                                 child: Text(
                                     s.alarms.isEmpty
-                                        ? 'Nicio protecție activă raportată de BMS'
+                                        ? 'Fără alerte active'
                                         : s.alarms.join('\n'),
                                     style: const TextStyle(fontSize: 13)))
                           ]))),
               const SizedBox(height: 14),
               detail('Cicluri', '${s.cycles}'),
               detail('Configurație', '${s.cellCount} celule în serie'),
-              detail('Firmware', s.firmware),
+              if (!widget.embedded) detail('Firmware', s.firmware),
               detail('Citire', dateTime(s.time)),
             ]));
   }
@@ -687,8 +792,44 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         backgroundColor: pageContext.tones.surface,
                         builder: (_) =>
                             DeviceSheet(c: c, selectionOnly: true)))));
-    if (connected == true && mounted) selectTab(0);
+    if (connected == true && mounted) {
+      if (widget.embedded) {
+        showSection(ManagerBatterySection.information);
+        widget.onManager?.call();
+      } else {
+        selectTab(0);
+      }
+    }
   }
+
+  void openAlerts() {
+    if (c.selected == null) return;
+    Navigator.push(context,
+        MaterialPageRoute<void>(builder: (_) => AlertSettingsPage(c: c)));
+  }
+
+  Widget supportPage() => menuList([
+        Card(
+            child: ListTile(
+                leading: const Icon(Icons.bluetooth_searching),
+                title: const Text('Verifică legătura cu bateria'),
+                subtitle:
+                    const Text('Test de conectare și raport pentru asistență'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: openConnectionTest)),
+        controlEntry('Diagnostic și date', 'Exportă un raport pentru asistență',
+            Icons.description_outlined, reportsPage),
+        Card(
+            child: ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: const Text('Licențe și componente'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                        builder: (_) => RonicLicensesPage(
+                            version: updater.installedName))))),
+      ]);
 
   Widget settings() => menuList([
         section('Controlul bateriei'),
@@ -811,8 +952,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           Notice(
               color: context.tones.accentGreen,
               icon: Icons.bluetooth,
-              text:
-                  'BMS Monitoring · monitorizare. Compatibilitatea cu această generație este în testare. Modelul și firmware-ul nu sunt furnizate de citire.'),
+              text: 'Pentru această baterie este disponibilă monitorizarea.'),
         if (!c.monitoringOnly)
           Text(
               'Citire fără parolă. Modificarea și restaurarea parametrilor necesită deblocarea Service.',
@@ -1068,7 +1208,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               SwitchListTile(
                   title: const Text('Monitorizare în fundal'),
                   subtitle: const Text(
-                      'Notificare persistentă în timpul conexiunii. Oprirea forțată închide monitorizarea.'),
+                      'Bateria rămâne monitorizată în fundal cât timp conexiunea este activă.'),
                   value: c.background,
                   onChanged: (v) =>
                       run(() => c.preferences(keepBackground: v))),

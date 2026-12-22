@@ -1,3 +1,11 @@
+## Interfața unitară — 1.2.0
+
+Produsul folosește un singur Scaffold principal și o singură navigare persistentă: Sistem, Dispozitive, Istoric, Setări. Modulul bateriei furnizează conținutul integrat în structură, fără propria bară de navigare sau propriul antet. Paginile de dispozitiv și acțiunile avansate păstrează controalele, verificările, serviciile, istoricul și exporturile existente. Modul de găzduire independent al modulului bateriei este folosit doar pentru verificări ale funcțiilor existente.
+
+`EnergyFlowDiagram` desenează vectorial panourile, controlerul/controlerele, bateria și ramura consumatorilor. Intrarea panourilor este afișată doar dacă toate sursele asociate o raportează. Ieșirea controlerului folosește portul confirmat, iar bateria arată puterea netă și sensul încărcării/descărcării. Ramura consumatorilor rămâne neutră: diferența dintre ieșirea solară și curentul net al bateriei nu devine o măsurătoare a consumului total. Apăsarea pe echipamente deschide pagina dispozitivului. Animațiile respectă preferința de mișcare redusă și TickerMode când pagina nu este vizibilă; lipsa citirilor valide elimină graficul comun.
+
+Tipografia Lato este înregistrată în aplicație, cu licența existentă; antetul comun este compact și temele folosesc aceeași paletă. Imaginile de verificare sunt generate din interfața reală Flutter cu date de test, în `app/build/verification/readability_unified_system_*.png`.
+
 ## Panoul clientului — 1.1.7
 
 Ecranul principal folosește etichete simple pentru baterie și controler solar. Familiile Bluetooth, producătorii și modelul intern nu sunt afișate în fluxul uzual. Identificarea rămâne automată și detaliile tehnice sunt păstrate în diagnosticul exportabil. Modelele instalate anterior rămân salvate, inclusiv restricțiile ieșirii pentru consumatori.

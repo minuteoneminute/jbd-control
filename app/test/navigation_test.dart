@@ -42,7 +42,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.runAsync(() async {
-      await (FontLoader('Roboto')
+      await (FontLoader('Lato')
             ..addFont(rootBundle.load('assets/fonts/Lato-Regular.ttf')))
           .load();
       await (FontLoader('MaterialIcons')
@@ -75,7 +75,7 @@ void main() {
     expect(find.text('Mod Service'), findsOneWidget);
     expect(find.text('Parametri și protecții V12'), findsOneWidget);
     expect(find.text('Nicio baterie selectată'), findsOneWidget);
-    expect(find.text('Ronic Smart Manager'), findsOneWidget);
+    expect(find.text('Smart Manager'), findsOneWidget);
     expect(
         tester.getTopLeft(find.text('Configurația bateriei')).dy,
         greaterThan(

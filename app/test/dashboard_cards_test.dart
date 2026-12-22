@@ -21,7 +21,7 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
   });
   Future<void> fonts(WidgetTester tester) => tester.runAsync(() async {
-        await (FontLoader('Roboto')
+        await (FontLoader('Lato')
               ..addFont(rootBundle.load('assets/fonts/Lato-Regular.ttf')))
             .load();
         await (FontLoader('MaterialIcons')
@@ -245,7 +245,7 @@ void main() {
       await tester.pumpWidget(JbdApp(initialBatteryPage: true, controller: c));
       await tester.pumpAndSettle();
       final label = protections == 0
-          ? 'Nicio protecție activă raportată de BMS'
+          ? 'Fără alerte active'
           : 'Supratensiune celulă\nScurtcircuit';
       await tester.scrollUntilVisible(find.text(label), 200,
           scrollable: find.byType(Scrollable).first);

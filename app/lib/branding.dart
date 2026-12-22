@@ -31,40 +31,33 @@ class RonicAppBar extends StatelessWidget implements PreferredSizeWidget {
       this.actions,
       this.textScaler = TextScaler.noScaling,
       this.automaticallyImplyLeading = true});
-
-  double get titleHeight => max(32, textScaler.scale(22) + 8);
   @override
-  Size get preferredSize => Size.fromHeight(64 + titleHeight);
-
+  Size get preferredSize => Size.fromHeight(max(60, textScaler.scale(16) + 24));
   @override
-  Widget build(BuildContext context) => AppBar(
-      toolbarHeight: 64,
-      titleSpacing: 16,
-      title: const RonicLogo(),
-      leading: leading,
-      automaticallyImplyLeading: automaticallyImplyLeading,
-      actions: actions,
-      bottom: PreferredSize(
-          preferredSize: Size.fromHeight(titleHeight),
-          child: Container(
-              height: titleHeight,
-              alignment: Alignment.centerLeft,
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Row(children: [
-                Container(
-                    width: 3,
-                    height: 18,
-                    margin: const EdgeInsets.only(right: 10),
-                    decoration: BoxDecoration(
-                        color: ronicOrange,
-                        borderRadius: BorderRadius.circular(2))),
-                Expanded(
-                    child: Text(title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 17, fontWeight: FontWeight.w600))),
-              ]))));
+  Widget build(BuildContext context) {
+    final showBrand = leading == null && !Navigator.canPop(context);
+    return AppBar(
+        toolbarHeight: preferredSize.height,
+        titleSpacing: showBrand ? 16 : 0,
+        leading: leading,
+        automaticallyImplyLeading: automaticallyImplyLeading,
+        title: Row(children: [
+          if (showBrand) const RonicLogo(width: 80, height: 32),
+          if (showBrand)
+            Container(
+                width: 1,
+                height: 22,
+                margin: const EdgeInsets.symmetric(horizontal: 12),
+                color: context.tones.outline.withOpacity(.4)),
+          Expanded(
+              child: Text(title == appName ? 'Smart Manager' : title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w600))),
+        ]),
+        actions: actions);
+  }
 }
 
 class RonicMenuHeader extends StatelessWidget {
@@ -79,7 +72,7 @@ class RonicMenuHeader extends StatelessWidget {
         Expanded(
             child: Text(title,
                 style: const TextStyle(
-                    fontSize: 20, fontWeight: FontWeight.w600))),
+                    fontSize: 16, fontWeight: FontWeight.w600))),
         if (trailing != null) trailing!,
       ]);
 }

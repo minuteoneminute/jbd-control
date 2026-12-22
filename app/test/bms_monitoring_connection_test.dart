@@ -399,7 +399,7 @@ void main() {
     expect(find.text('Mod Service'), findsNothing);
     expect(
         find.textContaining(
-            'Compatibilitatea cu această generație este în testare'),
+            'Pentru această baterie este disponibilă monitorizarea.'),
         findsOneWidget);
     await tester.tap(find.text('Control').last);
     await tester.pumpAndSettle();

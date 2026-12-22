@@ -1,278 +1,364 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jbd_companion/widgets.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jbd_companion/controller.dart';
+import 'package:jbd_companion/main.dart';
 import 'package:jbd_companion/mppt_controller.dart';
 import 'package:jbd_companion/mppt_models.dart';
-import 'package:jbd_companion/smart_manager.dart';
-import 'package:jbd_companion/main.dart';
-import 'package:jbd_companion/screens.dart';
 import 'package:jbd_companion/protocol.dart';
-import 'olys_dual_test.dart' show DualFakeMpptTransport;
-import 'monitoring_test.dart' show reading;
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:jbd_companion/screens.dart';
+import 'package:jbd_companion/smart_manager.dart';
+import 'package:jbd_companion/energy_flow.dart';
+import 'package:jbd_companion/palette.dart';
 import 'controller_test.dart' show MemoryStore;
 import 'mppt_controller_test.dart'
     show MemoryMpptStore, FakeMpptTransport, ControlledMpptTransport;
-import 'package:shared_preferences/shared_preferences.dart';
+import 'olys_dual_test.dart' show DualFakeMpptTransport;
+import 'monitoring_test.dart' show reading;
+import 'readability_ui_test.dart' show capture;
+
+Future<void> rootTab(WidgetTester t, String label) async {
+  await t.tap(find.widgetWithText(NavigationDestination, label));
+  await t.pumpAndSettle();
+}
+
+BmsController connectedBattery() {
+  final b = BmsController(store: MemoryStore(), automaticPolling: false)
+    ..ready = true
+    ..connected = true
+    ..selected = SavedBattery('B', 'Bateria mea')
+    ..sample = BatterySample.fromJson({
+      ...reading(DateTime.now(), current: 1, soc: 99).toJson(),
+      'voltage': 12.8
+    });
+  b.batteries.add(b.selected!);
+  return b;
+}
 
 void main() {
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    await (FontLoader('Lato')
+          ..addFont(rootBundle.load('assets/fonts/Lato-Regular.ttf'))
+          ..addFont(rootBundle.load('assets/fonts/Lato-Bold.ttf')))
+        .load();
+    await (FontLoader('MaterialIcons')
+          ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf')))
+        .load();
+  });
   setUp(() {
     SharedPreferences.setMockInitialValues({'automaticUpdates': false});
     FlutterSecureStorage.setMockInitialValues({});
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-            const MethodChannel('flutter_blue_plus/methods'),
-            (call) async => switch (call.method) {
-                  'flutterRestart' => 0,
-                  'getAdapterState' => {'adapter_state': 4},
-                  'isSupported' => true,
-                  _ => true,
-                });
+    binding.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('flutter_blue_plus/methods'),
+        (call) async => switch (call.method) {
+              'flutterRestart' => 0,
+              'getAdapterState' => {'adapter_state': 4},
+              'isSupported' => true,
+              _ => true
+            });
   });
   tearDown(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-            const MethodChannel('flutter_blue_plus/methods'), null);
+    binding.platformDispatcher.clearAccessibilityFeaturesTestValue();
+    binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('flutter_blue_plus/methods'), null);
   });
   testWidgets(
-      'A dual OLYS association requires a port and compares only the explicitly selected output',
-      (tester) async {
-    tester.view.physicalSize = const Size(1000, 1800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final savedBattery = SavedBattery('B', 'Bateria test');
-    final battery = BmsController(store: MemoryStore(), automaticPolling: false)
-      ..ready = true
-      ..connected = true
-      ..selected = savedBattery
-      ..sample = BatterySample.fromJson(
-          {...reading(DateTime.now()).toJson(), 'voltage': 12.8, 'current': 1});
-    battery.batteries.add(savedBattery);
-    final mppt = MpptController(
-        store: MemoryMpptStore(),
-        factory: (_) async => DualFakeMpptTransport());
-    await mppt.initialize();
-    final session = await mppt.add(const SavedMppt(
-        'O', 'OLYS duo', MpptFamily.chargerConnect,
-        batteryId: 'B'));
-    await session.start();
-    await tester.pumpWidget(MaterialApp(
-        theme: ronicTheme(),
-        home: SmartManagerHome(
-            battery: battery,
-            mppt: mppt,
-            batteryPage: (_, __) => const SizedBox())));
-    await tester.pumpAndSettle();
-    expect(find.text('Curent a doua ieșire'), findsOneWidget);
-    expect(find.text('Consumatori'), findsNothing);
-    expect(find.textContaining('Alege ieșirea conectată'), findsOneWidget);
-    expect(find.textContaining('Bilanț orientativ al acestei surse:'),
-        findsNothing);
-    await tester.ensureVisible(find.byTooltip('Opțiuni controler'));
-    await tester.tap(find.byTooltip('Opțiuni controler'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Asociază cu bateria'));
-    await tester.pumpAndSettle();
-    expect(find.text('Bateria test · Port principal'), findsOneWidget);
-    await tester.tap(find.text('Bateria test · Port secundar'));
-    await tester.pumpAndSettle();
-    expect(session.device.batteryPort, MpptBatteryPort.auxiliary);
-    expect(find.text('Sistemul tău'), findsOneWidget);
-    expect(find.text('19.2 W'), findsOneWidget);
-    expect(find.text('12.8 W'), findsOneWidget);
-    expect(find.text('Livrat de solar'), findsOneWidget);
-    expect(find.text('Intrat în baterie'), findsOneWidget);
-    await session.stop();
-    await tester.pumpAndSettle();
-    expect(find.text('Sistemul tău'), findsNothing);
-    expect(find.text('Intrat în baterie'), findsNothing);
-    expect(find.text('Nivel baterie'), findsNothing);
-    expect(find.text('Bateria test'), findsOneWidget);
+      'One app shell keeps the same navigation while opening battery information and commands',
+      (t) async {
+    final b = connectedBattery();
+    final m = MpptController(store: MemoryMpptStore());
+    await m.initialize();
+    await t.pumpWidget(JbdApp(controller: b, mpptController: m));
+    await t.pumpAndSettle();
+    expect(find.text('99%'), findsOneWidget);
+    expect(find.text('Putere baterie'), findsNothing);
+    expect(find.byType(Scaffold), findsOneWidget);
+    await t.tap(find.text('Bateria mea'));
+    await t.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(Scaffold), findsOneWidget);
+    expect(
+        t
+            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Informații'))
+            .selected,
+        true);
+    await t.tap(find.widgetWithText(ChoiceChip, 'Comenzi'));
+    await t.pumpAndSettle();
+    expect(find.text('Controlul bateriei'), findsOneWidget);
+    await rootTab(t, 'Sistem');
+    await t.tap(find.text('Bateria mea'));
+    await t.pumpAndSettle();
+    expect(
+        t
+            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Informații'))
+            .selected,
+        true);
+    await rootTab(t, 'Istoric');
+    expect(find.text('Istoricul energiei'), findsOneWidget);
+    await rootTab(t, 'Setări');
+    await t.tap(find.text('Preferințe'));
+    await t.pumpAndSettle();
+    expect(find.byType(DropdownButtonFormField<ThemeMode>), findsOneWidget);
+    expect(find.byType(Scaffold), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('Setările tale'), findsOneWidget);
+    await t.tap(find.text('Asistență și opțiuni avansate'));
+    await t.pumpAndSettle();
+    expect(find.text('Verifică legătura cu bateria'), findsOneWidget);
+    expect(find.text('Setări aplicație'), findsNothing);
+    expect(find.byType(Scaffold), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    await t.tap(find.text('Alerte baterie'));
+    await t.pumpAndSettle();
+    expect(find.byType(Scaffold), findsOneWidget);
+    await t.pageBack();
+    await t.pumpAndSettle();
 
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
-    battery.dispose();
-    mppt.dispose();
-    await tester.pump();
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    b.dispose();
+    m.dispose();
+    await t.pump();
   });
   testWidgets(
-      'Selecting the physical WIN model hides nonexistent LOAD values and commands',
-      (tester) async {
-    tester.view.physicalSize = const Size(1000, 1300);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final battery = BmsController(store: MemoryStore())..ready = true;
-    final mppt = MpptController(
-        store: MemoryMpptStore(),
-        factory: (_) async => ControlledMpptTransport());
-    await mppt.initialize();
-    final session =
-        await mppt.add(const SavedMppt('M', 'Roof', MpptFamily.solarLife));
-    await session.start();
-    await tester.pumpWidget(JbdApp(controller: battery, mpptController: mppt));
-    await tester.pumpAndSettle();
-    expect(find.text('Pornește consumatorii'), findsOneWidget);
-    await mppt.update(session, session.device.copy(model: MpptModel.win60100K));
-    await tester.pumpAndSettle();
-    expect(session.device.model, MpptModel.win60100K);
-    expect(find.text('Pornește consumatorii'), findsNothing);
-    expect(find.text('Consumatori'), findsNothing);
-    expect(session.fresh, true);
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
-    battery.dispose();
-    mppt.dispose();
-    await tester.pump();
-  });
-  testWidgets('Customer discovery hides manufacturers and protocol choices',
-      (tester) async {
-    final c = MpptController(store: MemoryMpptStore());
-    await c.initialize();
-    await tester.pumpWidget(MaterialApp(
-        theme: ronicTheme(),
-        home: Scaffold(
-            body: MpptDevicePicker(controller: c, batteryIds: const {}))));
-    await tester.pumpAndSettle();
+      'Device addition uses one chooser and the existing battery picker',
+      (t) async {
+    final b = BmsController(store: MemoryStore())..ready = true;
+    final m = MpptController(store: MemoryMpptStore());
+    await m.initialize();
+    await t.pumpWidget(JbdApp(controller: b, mpptController: m));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Adaugă dispozitiv'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(ListTile, 'Baterie'));
+    await t.pumpAndSettle();
+    expect(find.byType(DeviceSheet), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('Construiește-ți sistemul'), findsOneWidget);
+    await rootTab(t, 'Dispozitive');
+    await t.tap(find.text('Solar'));
+    await t.pumpAndSettle();
+    expect(find.byType(MpptDevicePicker), findsOneWidget);
     expect(find.byType(DropdownButtonFormField<String>), findsNothing);
     for (final word in ['OLYS', 'Lumiax', 'ChargePro', 'SolarLife']) {
       expect(find.textContaining(word), findsNothing);
     }
-    expect(find.text('Caută prin Bluetooth'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
-    c.dispose();
-    await tester.pump();
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    b.dispose();
+    m.dispose();
+    await t.pump();
   });
   testWidgets(
-      'Hub connects battery directly through the existing picker and cancellation stays on hub',
-      (tester) async {
-    final battery = BmsController(store: MemoryStore())..ready = true;
-    final mppt = MpptController(store: MemoryMpptStore());
-    await mppt.initialize();
-    await tester.pumpWidget(JbdApp(controller: battery, mpptController: mppt));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Conectează bateria'));
-    await tester.pumpAndSettle();
-    expect(find.byType(DeviceSheet), findsOneWidget);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.byType(DeviceSheet), findsNothing);
-    expect(find.text('Energia ta, într-un singur loc.'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
-    battery.dispose();
-    mppt.dispose();
-    await tester.pump();
-  });
-  testWidgets(
-      'Battery title opens information even when the previous workspace tab was Control',
-      (tester) async {
-    final battery = BmsController(store: MemoryStore())
-      ..ready = true
-      ..selected = SavedBattery('B', 'Bateria mea')
-      ..sample = reading(DateTime.now(), soc: 99);
-    final mppt = MpptController(store: MemoryMpptStore());
-    await mppt.initialize();
-    await tester.pumpWidget(JbdApp(controller: battery, mpptController: mppt));
-    await tester.pumpAndSettle();
-    expect(find.text('Bateria mea'), findsOneWidget);
-    await tester.tap(find.byTooltip('Deschide toate funcțiile bateriei'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Control'));
-    await tester.pumpAndSettle();
+      'A dual controller appears as a system only after its wired output is confirmed; disconnect removes the flow',
+      (t) async {
+    t.view.physicalSize = const Size(720, 1440);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final b = connectedBattery();
+    final m = MpptController(
+        store: MemoryMpptStore(),
+        factory: (_) async => DualFakeMpptTransport());
+    await m.initialize();
+    final s = await m.add(const SavedMppt(
+        'O', 'OLYS duo', MpptFamily.chargerConnect,
+        batteryId: 'B'));
+    await s.start();
+    await t.pumpWidget(JbdApp(controller: b, mpptController: m));
+    await t.pumpAndSettle();
+    expect(find.byType(EnergyFlowDiagram), findsNothing);
+    await t.tap(find.text('Controler solar'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Opțiuni controler'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Asociază cu bateria'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Bateria mea · Port secundar'));
+    await t.pumpAndSettle();
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect(find.byType(EnergyFlowDiagram), findsOneWidget);
     expect(
-        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-        3);
-    await tester.tap(find.byTooltip('Panou energie'));
-    await tester.pumpAndSettle();
-    expect(find.text('Adaugă controler solar'), findsOneWidget);
+        t
+            .widget<EnergyFlowDiagram>(find.byType(EnergyFlowDiagram))
+            .snapshot
+            .solarW,
+        closeTo(19.2, 1e-10));
+    expect(find.text('Intrat în baterie'), findsOneWidget);
+    await t.tap(find.byKey(const Key('flow-battery-target')));
+    await t.pumpAndSettle();
+    expect(find.byType(Scaffold), findsOneWidget);
+    expect(
+        t
+            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Informații'))
+            .selected,
+        true);
+    await rootTab(t, 'Sistem');
+    await t.tap(find.byKey(const Key('flow-solar-target')));
+    await t.pumpAndSettle();
+    expect(find.byTooltip('Opțiuni controler'), findsOneWidget);
+    await t.pageBack();
+    await t.pumpAndSettle();
+
+    await s.stop();
+    await t.pumpAndSettle();
+    expect(find.byType(EnergyFlowDiagram), findsNothing);
     expect(find.text('99%'), findsOneWidget);
-    expect(find.text('Tensiune'), findsNothing);
-    expect(find.text('Putere baterie'), findsNothing);
-    await tester.tap(find.text('Bateria mea'));
-    await tester.pumpAndSettle();
-    expect(
-        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-        0);
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
-    battery.dispose();
-    mppt.dispose();
-    await tester.pump();
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    b.dispose();
+    m.dispose();
+    await t.pump();
   });
   testWidgets(
-      'Hub fits a small phone; battery workspace stays mounted when switching',
-      (tester) async {
-    tester.view.physicalSize = const Size(640, 1136);
-    tester.view.devicePixelRatio = 2;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final battery = BmsController(store: MemoryStore())..ready = true;
-    final mppt = MpptController(store: MemoryMpptStore());
-    await mppt.initialize();
-    await tester.pumpWidget(MaterialApp(
-        theme: ronicTheme(),
-        builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(padding: const EdgeInsets.only(bottom: 28)),
-            child: child!),
-        home: SmartManagerHome(
-            battery: battery,
-            mppt: mppt,
-            batteryPage: (b, back) => Scaffold(
-                body: TextButton(
-                    onPressed: back, child: const Text('Retour panou'))))));
-    await tester.pumpAndSettle();
-    expect(find.text('Conectează bateria'), findsOneWidget);
-    expect(find.text('Adaugă controler solar'), findsOneWidget);
-    expect(find.textContaining('OLYS'), findsNothing);
-    final solarText =
-        find.text('Adaugă un controler pentru a vedea producția.');
-    await tester.ensureVisible(solarText);
-    await tester.pumpAndSettle();
-    expect(tester.getBottomLeft(solarText).dy, lessThanOrEqualTo(568 - 28));
-    expect(tester.takeException(), isNull);
-    await tester.tap(find.byTooltip('Deschide toate funcțiile bateriei'));
-    await tester.pumpAndSettle();
-    expect(find.text('Retour panou'), findsOneWidget);
-    await tester.tap(find.text('Retour panou'));
-    await tester.pumpAndSettle();
-    expect(find.text('Adaugă controler solar'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
-    battery.dispose();
-    mppt.dispose();
-    await tester.pump();
-  });
-  testWidgets(
-      'MPPT-only shows controller values with no invented BMS percentage or correlation',
-      (tester) async {
-    final battery = BmsController(store: MemoryStore())..ready = true;
-    final mppt = MpptController(
+      'Solar alone stays independent with no invented battery level or system flow',
+      (t) async {
+    final b = BmsController(store: MemoryStore())..ready = true;
+    final m = MpptController(
         store: MemoryMpptStore(), factory: (_) async => FakeMpptTransport());
-    await mppt.initialize();
-    final session =
-        await mppt.add(const SavedMppt('M', 'Acoperiș', MpptFamily.chargePro));
-    await session.start();
-    await tester.pumpWidget(MaterialApp(
-        theme: ronicTheme(),
-        home: SmartManagerHome(
-            battery: battery,
-            mppt: mppt,
-            batteryPage: (_, __) => const SizedBox())));
-    await tester.pumpAndSettle();
-    expect(find.text('Acoperiș'), findsOneWidget);
-    expect(find.text('Sistemul tău'), findsNothing);
+    await m.initialize();
+    final s =
+        await m.add(const SavedMppt('M', 'Acoperiș', MpptFamily.chargePro));
+    await s.start();
+    await t.pumpWidget(JbdApp(controller: b, mpptController: m));
+    await t.pumpAndSettle();
+    expect(find.byType(EnergyFlowDiagram), findsNothing);
+    await t.tap(find.text('Acoperiș'));
+    await t.pumpAndSettle();
     expect(find.text('28.0 W'), findsOneWidget);
-    expect(find.textContaining('Nivel estimat de MPPT:'), findsNothing);
-    expect(find.textContaining('Bilanț orientativ al acestei surse:'),
-        findsNothing);
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
-    battery.dispose();
-    mppt.dispose();
-    await tester.pump();
+    expect(find.textContaining('Nivel baterie'), findsNothing);
+    await t.tap(find.byTooltip('Opțiuni controler'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Redenumește'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'Solar rulotă');
+    await t.tap(find.text('Salvează'));
+    await t.pumpAndSettle();
+    expect(find.text('Solar rulotă'), findsWidgets);
+    await t.tap(find.byTooltip('Opțiuni controler'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Elimină dispozitivul'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Elimină'));
+    await t.pumpAndSettle();
+    expect(m.sessions, isEmpty);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byTooltip('Opțiuni controler'), findsNothing);
+
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    b.dispose();
+    m.dispose();
+    await t.pump();
+  });
+  testWidgets(
+      'A provisioned controller without consumer output never offers its command',
+      (t) async {
+    final b = BmsController(store: MemoryStore())..ready = true;
+    final m = MpptController(
+        store: MemoryMpptStore(),
+        factory: (_) async => ControlledMpptTransport());
+    await m.initialize();
+    final s = await m.add(const SavedMppt('M', 'Acoperiș', MpptFamily.solarLife,
+        model: MpptModel.win60100K));
+    await s.start();
+    await t.pumpWidget(JbdApp(controller: b, mpptController: m));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Acoperiș'));
+    await t.pumpAndSettle();
+    expect(find.text('Pornește consumatorii'), findsNothing);
+    expect(find.text('Consumatori'), findsNothing);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    b.dispose();
+    m.dispose();
+    await t.pump();
+  });
+  for (final brightness in [Brightness.dark, Brightness.light]) {
+    testWidgets(
+        'System graphic and one navigation fit a small phone in ${brightness.name}',
+        (t) async {
+      t.view.physicalSize = const Size(720, 1440);
+      t.view.devicePixelRatio = 2;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      final b = connectedBattery();
+      final m = MpptController(
+          store: MemoryMpptStore(),
+          factory: (_) async => DualFakeMpptTransport());
+      await m.initialize();
+      final s = await m.add(const SavedMppt(
+          'M', 'Controler solar', MpptFamily.chargerConnect,
+          batteryId: 'B', batteryPort: MpptBatteryPort.auxiliary));
+      await s.start();
+      final key = GlobalKey();
+      await t.pumpWidget(RepaintBoundary(
+          key: key,
+          child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: ronicTheme(brightness: brightness),
+              builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(padding: const EdgeInsets.only(bottom: 28)),
+                  child: child!),
+              home: SmartManagerHome(
+                  battery: b,
+                  mppt: m,
+                  batteryPage: (_, __) => const SizedBox()))));
+      await t.pumpAndSettle();
+      expect(find.byType(EnergyFlowDiagram), findsOneWidget);
+      await capture(t, key, 'unified_system_${brightness.name}');
+      await t.ensureVisible(find.text('Vezi bateria'));
+      await t.pumpAndSettle();
+      expect(t.getBottomLeft(find.text('Vezi bateria')).dy,
+          lessThanOrEqualTo(t.getTopLeft(find.byType(NavigationBar)).dy));
+      await rootTab(t, 'Dispozitive');
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+      b.dispose();
+      m.dispose();
+      await t.pump();
+    });
+  }
+  testWidgets('Unified menus fit a 320 pixel phone with enlarged text',
+      (t) async {
+    t.view.physicalSize = const Size(640, 1136);
+    t.view.devicePixelRatio = 2;
+    t.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    final b = connectedBattery();
+    final m = MpptController(store: MemoryMpptStore());
+    await m.initialize();
+    await t.pumpWidget(JbdApp(controller: b, mpptController: m));
+    await t.pumpAndSettle();
+    await rootTab(t, 'Dispozitive');
+    await t.tap(find.text('Bateria mea'));
+    await t.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(Scaffold), findsOneWidget);
+    await rootTab(t, 'Setări');
+    await t.tap(find.text('Preferințe'));
+    await t.pumpAndSettle();
+    expect(find.byType(DropdownButtonFormField<ThemeMode>), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    b.dispose();
+    m.dispose();
+    await t.pump();
   });
 }

@@ -15,6 +15,8 @@ import 'palette.dart';
 import 'screens.dart';
 import 'system_summary.dart';
 import 'reading_schedule.dart';
+import 'manager_navigation.dart';
+import 'energy_flow.dart';
 
 String solarDisplayName(String name) =>
     RegExp(r'olys|lumiax|solarlife|chargepro|helios|chargerconnect|win[0-9]|ms[0-9]',
@@ -30,6 +32,8 @@ class SmartManagerHome extends StatefulWidget {
   final BmsController? battery;
   final MpptController? mppt;
   final VoidCallback? onBatteryInformation;
+  final VoidCallback? onAlerts;
+  final ValueChanged<ManagerBatterySection>? onBatterySection;
   final Widget Function(BmsController battery, VoidCallback onManager)
       batteryPage;
   const SmartManagerHome(
@@ -37,6 +41,8 @@ class SmartManagerHome extends StatefulWidget {
       this.battery,
       this.mppt,
       this.onBatteryInformation,
+      this.onAlerts,
+      this.onBatterySection,
       required this.batteryPage});
   @override
   State<SmartManagerHome> createState() => _SmartManagerHomeState();
@@ -60,11 +66,59 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
   }
 
   SystemEnergySession? _systemEnergy;
+  int _tab = 0;
   bool _batteryOpen = false;
-  void _batteryPage() => setState(() => _batteryOpen = true);
-  void _batteryInformation() {
-    widget.onBatteryInformation?.call();
-    _batteryPage();
+  String _workspaceTitle = 'Baterie';
+  Route<void>? _solarRoute;
+  static const _titles = ['Sistem', 'Dispozitive', 'Istoric', 'Setări'];
+  void _showBattery(ManagerBatterySection section) {
+    if (widget.onBatterySection != null) {
+      widget.onBatterySection!(section);
+    } else {
+      widget.onBatteryInformation?.call();
+    }
+    setState(() {
+      _workspaceTitle = section.title;
+      _batteryOpen = true;
+    });
+  }
+
+  void _batteryInformation() => _showBattery(ManagerBatterySection.information);
+  void _closeBattery() => setState(() => _batteryOpen = false);
+  void _selectTab(int index) => setState(() {
+        _tab = index;
+        _batteryOpen = false;
+      });
+
+  Future<void> _addDevice() async {
+    final type = await showModalBottomSheet<String>(
+        context: context,
+        builder: (context) => SafeArea(
+            child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text('Adaugă dispozitiv',
+                          style: TextStyle(
+                              fontSize: 17, fontWeight: FontWeight.w600))),
+                  const SizedBox(height: 12),
+                  ListTile(
+                      leading: const Icon(Icons.battery_charging_full),
+                      title: const Text('Baterie'),
+                      subtitle: const Text('Nivel, celule și stare'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.pop(context, 'battery')),
+                  ListTile(
+                      leading: const Icon(Icons.solar_power_outlined),
+                      title: const Text('Controler solar'),
+                      subtitle: const Text('Producție și încărcare'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.pop(context, 'solar')),
+                ]))));
+    if (!mounted) return;
+    if (type == 'battery') await _connectBattery();
+    if (type == 'solar') await _addMppt();
   }
 
   Future<void> _connectBattery() async {
@@ -127,108 +181,275 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
           _systemEnergy!.add(system,
               maxGap: ReadingSchedule.connectionGrace(battery.interval));
         }
-        return IndexedStack(index: _batteryOpen ? 1 : 0, children: [
-          Scaffold(
-            appBar: RonicAppBar(
-                title: appName,
-                textScaler: MediaQuery.textScalerOf(context),
-                actions: [
-                  IconButton(
-                      onPressed: _batteryPage,
-                      tooltip: 'Funcții baterie și setări',
-                      icon: const Icon(Icons.tune))
-                ]),
-            body: SafeArea(
-                top: false,
-                child: DefaultTextStyle.merge(
-                    style: const TextStyle(fontSize: 12, height: 1.35),
-                    child: ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                        children: [
-                          if (battery.sample == null &&
-                              mppt.sessions.isEmpty) ...[
-                            const Text('Energia ta, într-un singur loc.',
-                                style: TextStyle(
-                                    fontSize: 18, fontWeight: FontWeight.w500)),
-                            const SizedBox(height: 8),
-                            Text('Bateria și energia solară, la îndemână.',
-                                style: TextStyle(
-                                    fontSize: 13,
-                                    height: 1.4,
-                                    color: context.tones.muted)),
-                            const SizedBox(height: 20),
-                          ],
-                          Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                FilledButton.icon(
-                                    style: FilledButton.styleFrom(
-                                        minimumSize: const Size.fromHeight(44),
-                                        textStyle: const TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600)),
-                                    onPressed: !battery.ready
-                                        ? null
-                                        : battery.connected
-                                            ? _batteryPage
-                                            : battery.busy ||
-                                                    battery.connecting ||
-                                                    battery.testingConnection
-                                                ? null
-                                                : _connectBattery,
-                                    icon:
-                                        const Icon(Icons.battery_charging_full),
-                                    label: Text(battery.connecting
-                                        ? 'Se conectează…'
-                                        : battery.connected
-                                            ? 'Deschide bateria'
-                                            : 'Conectează bateria')),
-                                const SizedBox(height: 10),
-                                FilledButton.icon(
-                                    style: FilledButton.styleFrom(
-                                        minimumSize: const Size.fromHeight(44),
-                                        textStyle: const TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600)),
-                                    onPressed: mppt.ready ? _addMppt : null,
-                                    icon: const Icon(Icons.solar_power),
-                                    label:
-                                        const Text('Adaugă controler solar')),
-                              ]),
-                          const SizedBox(height: 20),
-                          if (!battery.ready || !mppt.ready)
-                            const LinearProgressIndicator(),
-                          if (mppt.error.isNotEmpty)
-                            Text(mppt.error,
-                                style: TextStyle(color: context.tones.error)),
-                          if (system != null)
-                            _systemCard(system)
-                          else if (battery.selected != null ||
-                              battery.sample != null ||
-                              mppt.sessions.isEmpty)
-                            _batteryCard(),
-                          const SizedBox(height: 12),
-                          if (mppt.sessions.isEmpty) _emptyMppt(),
-                          for (final session in mppt.sessions)
-                            Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: system != null &&
-                                        associated.contains(session)
-                                    ? Card(
-                                        child: ExpansionTile(
-                                            title: const Text('Controler solar',
-                                                style: TextStyle(fontSize: 14)),
-                                            subtitle: const Text(
-                                                'Conectat la sistem',
-                                                style: TextStyle(fontSize: 11)),
-                                            children: [_mpptCard(session)]))
-                                    : _mpptCard(session)),
-                        ]))),
-          ),
-          widget.batteryPage(
-              battery, () => setState(() => _batteryOpen = false))
-        ]);
+        return PopScope(
+            canPop: !_batteryOpen && _tab == 0,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) {
+                if (_batteryOpen) {
+                  _closeBattery();
+                } else {
+                  _selectTab(0);
+                }
+              }
+            },
+            child: Scaffold(
+              appBar: RonicAppBar(
+                  title: _batteryOpen ? _workspaceTitle : _titles[_tab],
+                  textScaler: MediaQuery.textScalerOf(context),
+                  leading: _batteryOpen
+                      ? IconButton(
+                          tooltip: 'Înapoi',
+                          onPressed: _closeBattery,
+                          icon: const Icon(Icons.arrow_back))
+                      : null,
+                  actions: [
+                    IconButton(
+                        onPressed:
+                            battery.ready && mppt.ready ? _addDevice : null,
+                        tooltip: 'Adaugă dispozitiv',
+                        icon: const Icon(Icons.add_circle_outline)),
+                    const SizedBox(width: 4)
+                  ]),
+              body: SafeArea(
+                  top: false,
+                  child: DefaultTextStyle.merge(
+                      style: const TextStyle(fontSize: 12, height: 1.4),
+                      child:
+                          IndexedStack(index: _batteryOpen ? 1 : 0, children: [
+                        IndexedStack(index: _tab, children: [
+                          TickerMode(
+                              enabled: !_batteryOpen && _tab == 0,
+                              child: _systemHome(system, associated)),
+                          _devicesPage(),
+                          _historyPage(),
+                          _settingsPage(),
+                        ]),
+                        widget.batteryPage(battery, () => _selectTab(0)),
+                      ]))),
+              bottomNavigationBar: NavigationBar(
+                  height: 66,
+                  selectedIndex: _tab,
+                  onDestinationSelected: _selectTab,
+                  destinations: const [
+                    NavigationDestination(
+                        icon: Icon(Icons.hub_outlined),
+                        selectedIcon: Icon(Icons.hub),
+                        label: 'Sistem'),
+                    NavigationDestination(
+                        icon: Icon(Icons.devices_other_outlined),
+                        selectedIcon: Icon(Icons.devices_other),
+                        label: 'Dispozitive'),
+                    NavigationDestination(
+                        icon: Icon(Icons.insights_outlined),
+                        selectedIcon: Icon(Icons.insights),
+                        label: 'Istoric'),
+                    NavigationDestination(
+                        icon: Icon(Icons.tune_outlined),
+                        selectedIcon: Icon(Icons.tune),
+                        label: 'Setări'),
+                  ]),
+            ));
       });
+
+  Widget _list(List<Widget> children) => ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: children);
+  Widget _heading(String text, {String? subtitle}) => Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(text,
+            style: const TextStyle(
+                fontSize: 18, height: 1.15, fontWeight: FontWeight.w600)),
+        if (subtitle != null) ...[
+          const SizedBox(height: 5),
+          Text(subtitle,
+              style: TextStyle(fontSize: 12, color: context.tones.muted))
+        ],
+      ]));
+  Widget _entry(
+          String title, String subtitle, IconData icon, VoidCallback action,
+          {bool enabled = true}) =>
+      Card(
+          margin: const EdgeInsets.only(bottom: 10),
+          child: ListTile(
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+              leading: Icon(icon, size: 22, color: context.tones.accentGreen),
+              title: Text(title,
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w500)),
+              subtitle: subtitle.isEmpty
+                  ? null
+                  : Text(subtitle, style: const TextStyle(fontSize: 11)),
+              trailing: const Icon(Icons.chevron_right, size: 20),
+              enabled: enabled,
+              onTap: enabled ? action : null));
+
+  Widget _systemHome(SystemSnapshot? system, List<MpptSession> associated) =>
+      _list([
+        _heading(
+            system != null ? 'Sistemul tău' : 'Energia ta, într-un singur loc.',
+            subtitle: system != null
+                ? 'Solar și baterie · conectate'
+                : 'Bateria și solarul, în același loc.'),
+        if (!battery.ready || !mppt.ready) const LinearProgressIndicator(),
+        if (system != null) ...[
+          _systemCard(system, associated),
+        ] else ...[
+          if (battery.selected != null || battery.sample != null)
+            _batteryCard(),
+          for (final session in mppt.sessions) _solarEntry(session),
+          if (mppt.sessions.isEmpty && battery.sample == null) _welcome(),
+          if (battery.selected != null && mppt.sessions.isNotEmpty)
+            Padding(
+                padding: const EdgeInsets.fromLTRB(4, 10, 4, 12),
+                child: Text('Datele dispozitivelor sunt afișate separat.',
+                    style:
+                        TextStyle(fontSize: 11, color: context.tones.muted))),
+        ],
+        const SizedBox(height: 12),
+        TextButton.icon(
+            onPressed: () => _selectTab(1),
+            icon: const Icon(Icons.devices_other, size: 18),
+            label: const Text('Gestionează dispozitivele')),
+      ]);
+  Widget _welcome() => Card(
+      child: Padding(
+          padding: const EdgeInsets.all(22),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                    color: context.tones.accentGreen.withOpacity(.10),
+                    borderRadius: BorderRadius.circular(18)),
+                child: Icon(Icons.energy_savings_leaf_outlined,
+                    size: 36, color: context.tones.accentGreen)),
+            const SizedBox(height: 20),
+            const Text('Construiește-ți sistemul',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            Text(
+                'Adaugă bateria, controlerul solar sau ambele. Aici vei vedea energia în mișcare.',
+                style: TextStyle(
+                    fontSize: 13, height: 1.5, color: context.tones.muted)),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+                onPressed: battery.ready && mppt.ready ? _addDevice : null,
+                icon: const Icon(Icons.add),
+                label: const Text('Adaugă dispozitiv')),
+          ])));
+  Widget _devicesPage() => _list([
+        _heading('Dispozitivele tale',
+            subtitle: 'Conectează, asociază și personalizează.'),
+        Row(children: [
+          Expanded(
+              child: OutlinedButton.icon(
+                  onPressed: battery.ready ? _connectBattery : null,
+                  icon: const Icon(Icons.battery_charging_full, size: 18),
+                  label: const Text('Baterie'))),
+          const SizedBox(width: 10),
+          Expanded(
+              child: OutlinedButton.icon(
+                  onPressed: mppt.ready ? _addMppt : null,
+                  icon: const Icon(Icons.solar_power_outlined, size: 18),
+                  label: const Text('Solar'))),
+        ]),
+        const SizedBox(height: 16),
+        if (battery.selected != null ||
+            battery.batteries.isNotEmpty ||
+            battery.sample != null)
+          _batteryCard(),
+        if (battery.selected != null)
+          Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                  onPressed: _connectBattery,
+                  child: const Text('Schimbă bateria'))),
+        for (final session in mppt.sessions) _solarEntry(session),
+        if (battery.selected == null &&
+            battery.batteries.isEmpty &&
+            mppt.sessions.isEmpty)
+          Padding(
+              padding: const EdgeInsets.symmetric(vertical: 30),
+              child: Text('Niciun dispozitiv adăugat.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: context.tones.muted))),
+      ]);
+  Widget _solarEntry(MpptSession session) => _entry(
+      solarDisplayName(session.device.name),
+      session.fresh
+          ? 'Conectat${session.device.batteryId != null ? ' · asociat cu bateria' : ''}'
+          : 'Deconectat',
+      Icons.solar_power_outlined,
+      () => _openSolar(session));
+  void _openSolar(MpptSession session) {
+    final route = MaterialPageRoute<void>(builder: (_) {
+      return AnimatedBuilder(
+          animation: Listenable.merge([session, mppt]),
+          builder: (context, _) {
+            return Scaffold(
+                appBar: RonicAppBar(
+                    title: solarDisplayName(session.device.name),
+                    textScaler: MediaQuery.textScalerOf(context)),
+                body: SafeArea(
+                    top: false,
+                    child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(12),
+                        child: _mpptCard(session))));
+          });
+    });
+    _solarRoute = route;
+    unawaited(Navigator.push(context, route).whenComplete(() {
+      if (identical(_solarRoute, route)) _solarRoute = null;
+    }));
+  }
+
+  Widget _historyPage() => _list([
+        _heading('Istoricul energiei',
+            subtitle: 'Vezi cum evoluează sistemul tău.'),
+        _entry(
+            'Baterie',
+            'Încărcare, descărcare și evoluție',
+            Icons.battery_std_outlined,
+            () => _showBattery(ManagerBatterySection.history),
+            enabled: battery.selected != null),
+        for (final session in mppt.sessions)
+          _entry(
+              solarDisplayName(session.device.name),
+              'Producție solară și export',
+              Icons.solar_power_outlined,
+              () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                      builder: (_) => MpptHistoryPage(
+                          device: session.device, store: mppt.store)))),
+      ]);
+  Widget _settingsPage() => _list([
+        _heading('Setările tale'),
+        _entry(
+            'Preferințe',
+            'Aspect, actualizări și conexiune',
+            Icons.palette_outlined,
+            () => _showBattery(ManagerBatterySection.preferences)),
+        _entry('Alerte baterie', 'Nivel de încărcare, temperaturi și conexiune',
+            Icons.notifications_none, widget.onAlerts ?? () {},
+            enabled: battery.selected != null && widget.onAlerts != null),
+        _entry(
+            'Monitorizare',
+            'Acces la distanță pentru baterii',
+            Icons.monitor_heart_outlined,
+            () => _showBattery(ManagerBatterySection.monitoring)),
+        _entry(
+            'Rapoarte și export',
+            'Istoric și documente',
+            Icons.folder_open_outlined,
+            () => _showBattery(ManagerBatterySection.reports)),
+        _entry(
+            'Asistență și opțiuni avansate',
+            'Verificări și date pentru suport',
+            Icons.support_agent,
+            () => _showBattery(ManagerBatterySection.support)),
+      ]);
   Widget _batteryCard() => Card(
           child: Tooltip(
         message: 'Deschide toate funcțiile bateriei',
@@ -291,27 +512,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
               ])),
         ),
       ));
-  Widget _emptyMppt() => Card(
-      child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(children: [
-            Icon(Icons.solar_power_outlined,
-                size: 24, color: context.tones.accentOrange),
-            const SizedBox(width: 12),
-            const Expanded(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  Text('Energie solară',
-                      style:
-                          TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                  SizedBox(height: 4),
-                  Text('Adaugă un controler pentru a vedea producția.',
-                      style: TextStyle(fontSize: 12)),
-                ])),
-          ])));
-
-  Widget _systemCard(SystemSnapshot snapshot) {
+  Widget _systemCard(SystemSnapshot snapshot, List<MpptSession> associated) {
     final sample = battery.sample!;
     final energy = _systemEnergy!;
     final charging = sample.current > 0.05;
@@ -322,30 +523,51 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Icon(Icons.energy_savings_leaf_outlined,
-                    size: 22, color: context.tones.accentGreen),
-                const SizedBox(width: 8),
+                Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                        color: context.tones.accentGreen,
+                        shape: BoxShape.circle)),
+                const SizedBox(width: 7),
                 const Expanded(
-                    child: Text('Sistemul tău',
+                    child: Text('Flux de energie',
                         style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w600))),
-                IconButton(
+                            fontSize: 14, fontWeight: FontWeight.w600))),
+                Text('Acum',
+                    style: TextStyle(fontSize: 11, color: context.tones.muted)),
+              ]),
+              EnergyFlowDiagram(
+                  onBatteryTap: _batteryInformation,
+                  onSolarTap: () => associated.length == 1
+                      ? _openSolar(associated.single)
+                      : _selectTab(1),
+                  snapshot: snapshot,
+                  soc: sample.soc,
+                  panelWatts: associated.every((s) => s.sample?.pvPower != null)
+                      ? associated.fold<double>(
+                          0, (v, s) => v + s.sample!.pvPower!)
+                      : null),
+              const Divider(height: 24),
+              Row(children: [
+                const Expanded(
+                    child: Text('Bateria ta',
+                        style: TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.w600))),
+                TextButton(
                     onPressed: _batteryInformation,
-                    tooltip: 'Detalii baterie',
-                    icon: const Icon(Icons.arrow_forward, size: 20))
+                    child: const Text('Detalii')),
               ]),
               Text(
                   charging
-                      ? 'Bateria se încarcă'
+                      ? 'Se încarcă'
                       : discharging
-                          ? 'Bateria alimentează sistemul'
-                          : 'Bateria este în repaus',
+                          ? 'Alimentează sistemul'
+                          : 'În repaus',
                   style: TextStyle(
-                      fontSize: 12, color: context.tones.accentGreen)),
+                      fontSize: 11, color: context.tones.accentGreen)),
               const SizedBox(height: 14),
               _metrics([
-                ('Din solar', mpptValue(snapshot.solarW, 'W')),
-                ('Curent solar', mpptValue(snapshot.solarA, 'A', decimals: 2)),
                 ('Nivel baterie', '${sample.soc}%'),
                 (
                   'Tensiune baterie',
@@ -374,6 +596,22 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                         'Bateria semnalează o alertă. Deschide detaliile.',
                         style: TextStyle(
                             fontSize: 12, color: context.tones.warning))),
+              const Divider(height: 24),
+              const Text('Energia solară',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 12),
+              _metrics([
+                ('Putere livrată', mpptValue(snapshot.solarW, 'W')),
+                ('Curent livrat', mpptValue(snapshot.solarA, 'A', decimals: 2)),
+                if (associated.every((s) => s.sample?.solarTodayWh != null))
+                  (
+                    'Producție astăzi',
+                    mpptValue(
+                        associated.fold<double>(
+                            0, (v, s) => v + s.sample!.solarTodayWh!),
+                        'Wh')
+                  ),
+              ]),
               const Divider(height: 24),
               const Text('În perioada conectată',
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
@@ -735,7 +973,17 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                       onPressed: () => Navigator.pop(context, true),
                       child: const Text('Elimină'))
                 ]));
-    if (yes == true) await _run(() => mppt.remove(session));
+    if (yes == true) {
+      final route = _solarRoute;
+      await _run(() async {
+        await mppt.remove(session);
+        if (mounted &&
+            identical(_solarRoute, route) &&
+            route?.isCurrent == true) {
+          Navigator.pop(context);
+        }
+      });
+    }
   }
 
   Future<void> _report(MpptSession session) async {

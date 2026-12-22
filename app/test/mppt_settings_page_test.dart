@@ -50,6 +50,8 @@ void main() {
     await session.start();
     await tester.pumpWidget(JbdApp(controller: battery, mpptController: mppt));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Roof'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Setări'));
     await tester.tap(find.text('Setări'));
     await tester.pumpAndSettle();

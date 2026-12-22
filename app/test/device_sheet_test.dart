@@ -163,7 +163,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.runAsync(() async {
-      await (FontLoader('Roboto')
+      await (FontLoader('Lato')
             ..addFont(rootBundle.load('assets/fonts/Lato-Regular.ttf')))
           .load();
       await (FontLoader('MaterialIcons')
@@ -188,7 +188,7 @@ void main() {
   testWidgets('Saved battery menu keeps history and removal without renaming',
       (tester) async {
     await tester.runAsync(() async {
-      await (FontLoader('Roboto')
+      await (FontLoader('Lato')
             ..addFont(rootBundle.load('assets/fonts/Lato-Regular.ttf')))
           .load();
     });

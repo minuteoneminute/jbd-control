@@ -100,7 +100,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.runAsync(() async {
-      await (FontLoader('Roboto')
+      await (FontLoader('Lato')
             ..addFont(rootBundle.load('assets/fonts/Lato-Regular.ttf')))
           .load();
     });

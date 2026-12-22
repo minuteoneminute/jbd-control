@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'Card compact pentru baterie, cu acces direct la informații prin apăsarea numelui. Panou comun pentru bateria și energia solară când sunt asociate.'}
+    'notes': 'O singură aplicație pentru întregul sistem: navigare nouă, grafic animat al energiei între solar, controler și baterie, detalii și opțiuni reunite. Apasă echipamentele din grafic pentru informații.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'
