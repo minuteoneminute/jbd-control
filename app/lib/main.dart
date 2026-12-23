@@ -51,6 +51,7 @@ void main() {
 }
 
 class JbdApp extends StatefulWidget {
+  final GlobalKey<NavigatorState>? navigatorKey;
   final BmsController? controller;
   final AppearanceSettings? appearance;
   final bool initialBatteryPage;
@@ -60,6 +61,7 @@ class JbdApp extends StatefulWidget {
   final bool autoTutorial;
   const JbdApp(
       {super.key,
+      this.navigatorKey,
       this.controller,
       this.appearance,
       this.initialBatteryPage = false,
@@ -91,6 +93,7 @@ class _JbdAppState extends State<JbdApp> {
   Widget build(BuildContext context) => AnimatedBuilder(
       animation: appearance,
       builder: (context, _) => MaterialApp(
+          navigatorKey: widget.navigatorKey,
           title: appName,
           debugShowCheckedModeBanner: false,
           theme: ronicTheme(brightness: Brightness.light),
@@ -159,6 +162,8 @@ class DemoManagerPage extends StatefulWidget {
 }
 
 class _DemoManagerPageState extends State<DemoManagerPage> {
+  final demoNavigator = GlobalKey<NavigatorState>();
+  bool handlingBack = false;
   final demo = SystemDemo();
   final appearance = AppearanceSettings(persistent: false);
   bool ready = false;
@@ -190,14 +195,34 @@ class _DemoManagerPageState extends State<DemoManagerPage> {
     super.dispose();
   }
 
+  // Android back is delivered to the outer application first. Let the demo's
+  // own navigator handle forms, dialogs and workspaces before leaving it.
+  Future<void> _back() async {
+    if (handlingBack) return;
+    handlingBack = true;
+    try {
+      final handled =
+          await (demoNavigator.currentState?.maybePop() ?? Future.value(false));
+      if (!handled && mounted) Navigator.of(context).pop();
+    } finally {
+      handlingBack = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ready
-      ? JbdApp(
-          controller: demo.battery,
-          mpptController: demo.solar,
-          appearance: appearance,
-          demonstration: demo,
-          onExitDemo: () => Navigator.of(context).pop())
+      ? PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) unawaited(_back());
+          },
+          child: JbdApp(
+              navigatorKey: demoNavigator,
+              controller: demo.battery,
+              mpptController: demo.solar,
+              appearance: appearance,
+              demonstration: demo,
+              onExitDemo: () => Navigator.of(context).pop()))
       : Scaffold(
           appBar: AppBar(title: const Text('Mod demo')),
           body: Center(

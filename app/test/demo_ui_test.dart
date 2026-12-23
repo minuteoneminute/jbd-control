@@ -9,6 +9,7 @@ import 'package:jbd_companion/energy_flow.dart';
 import 'package:jbd_companion/main.dart';
 import 'package:jbd_companion/mppt_controller.dart';
 import 'package:jbd_companion/history_chart.dart';
+import 'package:jbd_companion/solar_setup_page.dart';
 import 'mppt_controller_test.dart' show MemoryMpptStore;
 import 'smart_manager_test.dart' show connectedBattery, rootTab;
 import 'readability_ui_test.dart' show capture;
@@ -33,6 +34,47 @@ void main() {
   });
   tearDown(
       () => binding.platformDispatcher.clearAccessibilityFeaturesTestValue());
+
+  testWidgets(
+      'Android back unwinds nested demo forms and device pages before exiting',
+      (t) async {
+    final b = connectedBattery();
+    final m = MpptController(store: MemoryMpptStore());
+    await m.initialize();
+    await t.pumpWidget(JbdApp(controller: b, mpptController: m));
+    await t.pumpAndSettle();
+    await rootTab(t, 'Setări');
+    await t.tap(find.byKey(const Key('explore-demo-settings')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('flow-panel-target')));
+    await t.pumpAndSettle();
+    expect(find.byType(SolarEquipmentPage), findsOneWidget);
+    await t.tap(find.byKey(const Key('configure-panels')));
+    await t.pumpAndSettle();
+    expect(find.byType(SolarArrayPage), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.byType(SolarArrayPage), findsNothing);
+    expect(find.byType(SolarEquipmentPage), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.byType(SolarEquipmentPage), findsNothing);
+    expect(find.byType(EnergyFlowDiagram), findsOneWidget);
+    await t.tap(find.byKey(const Key('flow-battery-target')));
+    await t.pumpAndSettle();
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.byType(EnergyFlowDiagram), findsOneWidget);
+    expect(find.byKey(const Key('exit-demo')), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('exit-demo')), findsNothing);
+    expect(b.selected!.id, 'B');
+    expect(b.sample!.soc, 99);
+    await t.pumpWidget(const SizedBox());
+    b.dispose();
+    m.dispose();
+  });
 
   testWidgets(
       'A complete demo opens from settings and exits back to the real battery',

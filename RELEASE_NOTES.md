@@ -1,5 +1,7 @@
 # Ronic Smart Manager 1.6.0
 
+- Butonul Android Înapoi revine prin formularele și paginile demo înainte de a închide simularea.
+
 - Demo complet pe 12 V: baterie LiFePO4 cu 4 celule, identitate, protecții de pachet, setări MPPT și istoric coerente.
 - Panouri configurabile prin atingerea desenului sau din detaliile controlerului: model, putere pe panou, Vmp, Imp, Voc, Isc și legare serie/paralel. Puterea instalată rămâne distinctă de producția citită.
 - Catalog offline cu cele 16 modele de controlere găsite pe Ronic Energy; căutare, tensiune nominală și parametri potriviți variantei alese.
