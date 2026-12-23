@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'protocol.dart';
+import 'solar_configuration.dart';
 
 enum MpptFamily { solarLife, chargerConnect, chargePro }
 
@@ -78,8 +79,19 @@ class SavedMppt {
   /// Null is an older/unconfirmed association. A dual-output source requires a choice.
   final MpptBatteryPort? batteryPort;
   final MpptModel? model;
+  final String? catalogId;
+  final MpptSpecifications? specifications;
+  final SolarArray? panels;
+  final bool manual;
   const SavedMppt(this.id, this.name, this.family,
-      {this.batteryId, this.autoDetect = false, this.model, this.batteryPort});
+      {this.batteryId,
+      this.autoDetect = false,
+      this.model,
+      this.batteryPort,
+      this.catalogId,
+      this.specifications,
+      this.panels,
+      this.manual = false});
   bool get loadOutputAbsent =>
       !autoDetect && model?.family == family && model?.hasLoadOutput == false;
   String get profileLabel =>
@@ -92,6 +104,9 @@ class SavedMppt {
           MpptFamily? family,
           bool? autoDetect,
           MpptModel? model,
+          String? catalogId,
+          MpptSpecifications? specifications,
+          SolarArray? panels,
           bool clearModel = false}) =>
       SavedMppt(id, name ?? this.name, family ?? this.family,
           batteryId: unlink ? null : batteryId ?? this.batteryId,
@@ -99,6 +114,10 @@ class SavedMppt {
               ? null
               : batteryPort ?? this.batteryPort,
           autoDetect: autoDetect ?? this.autoDetect,
+          manual: manual,
+          catalogId: catalogId ?? this.catalogId,
+          specifications: specifications ?? this.specifications,
+          panels: panels ?? this.panels,
           model: clearModel ||
                   (model ?? this.model)?.family != (family ?? this.family)
               ? null
@@ -111,12 +130,25 @@ class SavedMppt {
         'batteryId': batteryId,
         'batteryPort': batteryPort?.name,
         'model': model?.name,
+        'catalogId': catalogId,
+        'specifications': specifications?.toJson(),
+        'panels': panels?.toJson(),
+        'manual': manual,
       };
   factory SavedMppt.fromJson(Map<String, dynamic> j) => SavedMppt(
       j['id'] as String,
       j['name'] as String,
       MpptFamily.values.byName(j['family'] as String),
       batteryId: j['batteryId'] as String?,
+      manual: j['manual'] == true,
+      catalogId: j['catalogId'] as String?,
+      specifications: j['specifications'] == null
+          ? null
+          : MpptSpecifications.fromJson(
+              (j['specifications'] as Map).cast<String, dynamic>()),
+      panels: j['panels'] == null
+          ? null
+          : SolarArray.fromJson((j['panels'] as Map).cast<String, dynamic>()),
       batteryPort: MpptBatteryPort.values
           .where((port) => port.name == j['batteryPort'])
           .firstOrNull,

@@ -102,7 +102,7 @@ class EnergyFlowDiagram extends StatefulWidget {
   final int soc;
   final double? panelWatts;
   final double? batteryTemperature, controllerTemperature;
-  final VoidCallback? onBatteryTap, onSolarTap;
+  final VoidCallback? onBatteryTap, onSolarTap, onPanelTap;
   const EnergyFlowDiagram(
       {super.key,
       required this.snapshot,
@@ -111,7 +111,8 @@ class EnergyFlowDiagram extends StatefulWidget {
       this.batteryTemperature,
       this.controllerTemperature,
       this.onBatteryTap,
-      this.onSolarTap});
+      this.onSolarTap,
+      this.onPanelTap});
   @override
   State<EnergyFlowDiagram> createState() => _EnergyFlowDiagramState();
 }
@@ -174,6 +175,20 @@ class _EnergyFlowDiagramState extends State<EnergyFlowDiagram>
                                           context.tones,
                                           Theme.of(context).brightness ==
                                               Brightness.dark))))),
+                      if (widget.onPanelTap != null)
+                        Positioned(
+                            left: box.maxWidth * 116 / 320,
+                            top: box.maxHeight * 4 / 248,
+                            width: box.maxWidth * 92 / 320,
+                            height: box.maxHeight * 56 / 248,
+                            child: Semantics(
+                                button: true,
+                                label: 'Configurează panourile',
+                                child: InkWell(
+                                    key: const Key('flow-panel-target'),
+                                    onTap: widget.onPanelTap,
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: const SizedBox.expand()))),
                       if (widget.onSolarTap != null)
                         Positioned(
                             left: box.maxWidth * 30 / 320,

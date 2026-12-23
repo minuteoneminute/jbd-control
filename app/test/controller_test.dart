@@ -131,7 +131,7 @@ void main() {
     try {
       await c.connect('demo', 'Demo', simulated: true);
       expect(c.connected, true);
-      expect(c.sample!.cells.length, 16);
+      expect(c.sample!.cells.length, 4);
       expect(c.history.length, 1);
       expect(c.canControl, true);
       expect(c.batteries, isEmpty);

@@ -38,7 +38,7 @@ void main() {
       expect(transport.commands.every((r) => r[1] == 0xa5), true);
       final report = jsonDecode(await c.report());
       expect(report['demo'], true);
-      expect(report['identity']['modelReportedByBms'], 'DEMO JBD 16S');
+      expect(report['identity']['modelReportedByBms'], 'RONIC DEMO 12V 4S');
       expect(report['identity']['firmwareReported'], '2.1');
       expect(report['identity']['hardwareRevision'], isNull);
       expect(report['capabilities']['mosWrite'], 'notTested');

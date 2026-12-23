@@ -433,7 +433,11 @@ class BleTransport implements BatteryTelemetryTransport {
 // paths. Binary framing is verified separately against published JBD vectors.
 class DemoTransport implements BmsTransport {
   final Duration latency;
-  DemoTransport({this.latency = const Duration(milliseconds: 60)});
+  DemoTransport(
+      {this.latency = const Duration(milliseconds: 60),
+      Map<int, int>? parameters}) {
+    if (parameters != null) _parameters.addAll(parameters);
+  }
   int _fet = 3, _tick = 0;
   final Map<int, int> _parameters = {
     for (var i = 0; i < 32; i++) i: 0,
@@ -449,10 +453,10 @@ class DemoTransport implements BmsTransport {
     13: 3281,
     14: 2531,
     15: 2581,
-    16: 5840,
-    17: 5680,
-    18: 4480,
-    19: 4800,
+    16: 1460,
+    17: 1420,
+    18: 1120,
+    19: 1200,
     20: 3650,
     21: 3550,
     22: 2800,
@@ -461,7 +465,7 @@ class DemoTransport implements BmsTransport {
     25: 55536,
     26: 3400,
     27: 15,
-    31: 16
+    31: 4
   };
   @override
   Future<JbdFrame> exchange(List<int> request) async {
@@ -488,16 +492,16 @@ class DemoTransport implements BmsTransport {
       ]);
     }
     if (reg == 0 || reg == 1) return JbdFrame(reg, 0, const []);
-    if (reg == 5) return JbdFrame(reg, 0, 'DEMO JBD 16S'.codeUnits);
+    if (reg == 5) return JbdFrame(reg, 0, 'RONIC DEMO 12V 4S'.codeUnits);
     if (reg == 4) {
       return JbdFrame(reg, 0, [
-        for (var i = 0; i < 16; i++)
+        for (var i = 0; i < 4; i++)
           ...JbdProtocol.bytes(3290 + (i * 3 + _tick) % 12)
       ]);
     }
     _tick++;
     return JbdFrame(3, 0, [
-      ...JbdProtocol.bytes(5270 + _tick % 5),
+      ...JbdProtocol.bytes(1328 + _tick % 5),
       ...JbdProtocol.bytes(_fet & 2 != 0 ? 65536 - 1230 - _tick % 20 : 0),
       ...JbdProtocol.bytes(7800),
       ...JbdProtocol.bytes(10000),
@@ -512,7 +516,7 @@ class DemoTransport implements BmsTransport {
       0x21,
       78,
       _fet,
-      16,
+      4,
       2,
       ...JbdProtocol.bytes(2984 + _tick % 3),
       ...JbdProtocol.bytes(2991),

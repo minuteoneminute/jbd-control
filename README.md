@@ -8,7 +8,9 @@ Integrare Android în română pentru baterii JBD/BMS Monitoring și controlere 
 
 Panoul **Energie** permite folosirea bateriei, a unuia sau mai multor MPPT-uri ori a ambelor. Pagina **Baterie** păstrează funcțiile existente. Dispozitivele sunt asociate explicit după cablarea fizică; sursele și citirile vechi sunt etichetate separat. Compatibilitatea cu MPPT-urile fizice ale utilizatorului este încă în verificare.
 
-În meniul **Opțiuni MPPT → Modelul de pe etichetă**, alegi varianta scrisă pe controler. Modelul se salvează separat de familia Bluetooth. WIN40100-K și WIN60100-K sunt fără ieșire LOAD: alegerea lor elimină din panou măsurătorile și comenzile pentru consumatorii DC. Dacă modelul nu este în listă, păstrează **Alt model / nu știu încă**; identificarea Bluetooth nu confirmă toate dotările fizice.
+La **Dispozitive → Solar**, alegi controlerul din catalogul offline Ronic Energy (16 modele), tensiunea nominală și conectarea Bluetooth sau salvarea fără date live. Pentru alt echipament există **Alt model / model personalizat** cu parametrii de pe etichetă. Alegerea modelului nu înlocuiește identificarea Bluetooth; WIN40100-K și WIN60100-K rămân fără ieșire LOAD.
+
+Atinge panourile din grafică sau intră în detaliile controlerului pentru a configura modelul panoului, puterea, Vmp, Imp, Voc, Isc și legarea serie/paralel. Puterea instalată (Wp) rămâne separată de producția măsurată. Demo-ul și exemplele din ghid sunt pe **12 V**, cu baterie LiFePO4 de **4 celule**. Catalogul poate fi explorat și din scenariile demo, fără acces Bluetooth sau modificarea datelor reale.
 
 Butonul **Parametri** de pe cardul MPPT deschide citirea la cerere a setărilor documentate SolarLife și ChargePro. Valorile au data citirii și rămân separate de telemetria actualizată periodic. Pagina nu scrie setări; pentru OLYS citirea parametrilor este încă indisponibilă.
 

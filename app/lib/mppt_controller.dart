@@ -42,6 +42,10 @@ class MpptSession extends ChangeNotifier {
         throw StateError(
             'Transportul nu a confirmat familia MPPT. Alege manual profilul.');
       }
+      if (device.model != null && device.model!.family != transport.family) {
+        throw const FormatException(
+            'Dispozitivul nu corespunde modelului ales. Verifică selecția.');
+      }
       device = device.copy(family: transport.family, autoDetect: false);
       identityStorageError = 'Profilul identificat nu a fost încă salvat.';
     }
@@ -189,6 +193,9 @@ class MpptSession extends ChangeNotifier {
 
   Future<void> start() async {
     if (_disposed) return;
+    if (device.manual) {
+      throw StateError('Acest controler este salvat fără conexiune live.');
+    }
     enabled = true;
     _retryAt = null;
     _lastAttempt = null;
@@ -198,6 +205,7 @@ class MpptSession extends ChangeNotifier {
   Future<void> tick({bool force = false}) =>
       _operation ??= _tick(force: force).whenComplete(() => _operation = null);
   Future<void> _tick({bool force = false}) async {
+    if (device.manual) return;
     final now = _now();
     if (!enabled ||
         _disposed ||
@@ -319,6 +327,7 @@ class MpptController extends ChangeNotifier {
   static Future<MpptTransport> _noDemoRadio(SavedMppt device) async =>
       throw StateError('Modul demo cere un transport simulat.');
   static Future<MpptTransport> _bleFactory(SavedMppt saved) async {
+    if (saved.manual) throw StateError('Controler fără conexiune live.');
     final link = saved.autoDetect
         ? BleMpptTransport.automatic(BluetoothDevice.fromId(saved.id))
         : BleMpptTransport(BluetoothDevice.fromId(saved.id), saved.family);

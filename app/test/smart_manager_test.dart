@@ -1,3 +1,4 @@
+import 'package:jbd_companion/solar_setup_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -162,7 +163,7 @@ void main() {
     await rootTab(t, 'Dispozitive');
     await t.tap(find.text('Solar'));
     await t.pumpAndSettle();
-    expect(find.byType(MpptDevicePicker), findsOneWidget);
+    expect(find.byType(MpptCatalogPage), findsOneWidget);
     expect(find.byType(DropdownButtonFormField<String>), findsNothing);
     for (final word in ['OLYS', 'Lumiax', 'ChargePro', 'SolarLife']) {
       expect(find.textContaining(word), findsNothing);
@@ -381,7 +382,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Adaugă MPPT'));
       await t.pumpAndSettle();
-      expect(find.byType(MpptDevicePicker), findsOneWidget);
+      expect(find.byType(MpptCatalogPage), findsOneWidget);
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
       expect(find.byType(BatteryFlowDiagram), findsOneWidget);

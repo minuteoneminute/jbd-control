@@ -45,3 +45,10 @@ Ghidul are șase pași cu Înainte, revenire, indicator de progres și Sari pest
 Tutorialul nu creează controlere, nu scanează și nu modifică conexiuni, dispozitive sau istoric. În demo nu apare automat și nu citește/scrie preferința de pornire; reluarea manuală rămâne locală simulării și nu poate deschide un alt demo peste cel activ. `tutorial_test.dart` verifică navigarea, persistența, legătura spre demo, izolarea, ecranul de 320 × 568 cu inset 28 și text 100%/200%, în ambele teme.
 
 Pagina Despre aplicație și metadatele folosesc mesajul comercial „Energia ta, sub control.” și descriu beneficiile. Datele/confidențialitatea sunt grupate separat. Intrările despre licențe au fost eliminate din Asistență și din prezentarea obișnuită. Textele și atribuțiile terților rămân disponibile în Despre aplicație → ⋯ → Informații legale. Nu sunt șterse `LicenseRegistry`, licențele Flutter, fontul Lato/OFL sau fișierele de mențiuni incluse la construire. Aceste componente cer păstrarea mențiunilor la distribuire; meniul discret le păstrează accesibile fără să încarce fluxurile uzuale.
+
+
+## 1.6.0 — 12 V și configurarea instalației
+
+Demo-ul și exemplul din ghid folosesc 12 V, iar bateria simulată are 4 celule. Panoul din desenul comun este apăsabil în ambele moduri; un rând compact arată puterea nominală instalată sau invită la configurare. Detaliile controlerului oferă același acces și în absența unei baterii conectate. Grafica live continuă să ceară surse recente, compatibile și asociate fizic.
+
+Adăugarea MPPT începe cu catalogul și alegerea variantei/tensiunii, apoi scanarea Bluetooth. Există model personalizat și salvare fără conexiune live. Configurarea panourilor suportă valori opționale necunoscute, zecimale cu virgulă și șiruri serie/paralel identice. Datele de pe etichetă nu înlocuiesc măsurătorile și nu comandă echipamentele. Catalogul, formularul și detaliile se derulează și respectă zona sigură pe telefoane mici, inclusiv text mărit.

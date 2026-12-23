@@ -17,6 +17,7 @@ import 'storage.dart';
 import 'system_summary.dart';
 import 'transport.dart';
 import 'updates.dart';
+import 'solar_configuration.dart';
 
 enum DemoScenario {
   sunshine('Soare', 'Solarul încarcă bateria și alimentează consumul.'),
@@ -66,7 +67,7 @@ class SystemDemo extends ChangeNotifier {
   bool get hasBattery => layout != DemoLayout.solar;
   bool get hasSolar => layout != DemoLayout.battery;
   double get _ripple => math.sin(_frame / 6) * 7;
-  double get voltage => scenario == DemoScenario.night ? 52.3 : 53.1;
+  double get voltage => scenario == DemoScenario.night ? 13.08 : 13.28;
   double get panelWatts => switch (scenario) {
         DemoScenario.sunshine => 720 + _ripple,
         DemoScenario.clouds => 160 + _ripple,
@@ -98,14 +99,14 @@ class SystemDemo extends ChangeNotifier {
         capacity: 100,
         cycles: 146,
         soc: soc ?? 78,
-        balance: 0x14,
+        balance: 0x4,
         protections: scenario == DemoScenario.alert ? 1 << 4 : 0,
         fet: batteryTransport.fet,
-        cellCount: 16,
+        cellCount: 4,
         firmware: '2.1',
         production: '2025-05-18',
         temperatures: scenario == DemoScenario.alert ? [58, 61] : [25.2, 26.4],
-        cells: [for (var i = 0; i < 16; i++) v / 16 + (i % 5 - 2) * .002]);
+        cells: [for (var i = 0; i < 4; i++) v / 4 + (i - 1.5) * .002]);
   }
 
   MpptSample solarReading({DateTime? at, double? watts}) {
@@ -165,7 +166,7 @@ class SystemDemo extends ChangeNotifier {
       final watts = 800 * sun;
       final b = batteryReading(
           at: at,
-          volts: 52.4 + sun * 1.7,
+          volts: 13.1 + sun * .425,
           current: (watts * .95 - 270) / voltage,
           soc: (55 + 23 * sun).round());
       final s = solarReading(at: at, watts: watts);
@@ -182,11 +183,7 @@ class SystemDemo extends ChangeNotifier {
     }
     await batteryStore.event(
         batteryId, 'Sistem demonstrativ · istoric simulat pentru 24 de ore.');
-    await solar.add(const SavedMppt(
-        solarId, 'Controler solar', MpptFamily.solarLife,
-        batteryId: batteryId,
-        batteryPort: MpptBatteryPort.primary,
-        model: MpptModel.win2075K));
+    await solar.add(_solarDevice);
     await _applyLayout();
     if (_disposed) return;
     await battery.readParameters();
@@ -198,13 +195,27 @@ class SystemDemo extends ChangeNotifier {
     notifyListeners();
   }
 
+  static const _solarDevice = SavedMppt(
+      solarId, 'Controler solar', MpptFamily.solarLife,
+      batteryId: batteryId,
+      batteryPort: MpptBatteryPort.primary,
+      specifications: MpptSpecifications(
+          name: 'Controler demonstrativ 60 A',
+          chargeAmps: 60,
+          maxPvVoltage: 100,
+          maxPvWatts: 800),
+      panels: SolarArray(
+          name: 'Panou demonstrativ 400 W',
+          panelWatts: 400,
+          vmp: 38.4,
+          imp: 10.42,
+          voc: 46,
+          isc: 11,
+          series: 2));
+
   Future<void> _applyLayout() async {
     if (hasSolar && solar.sessions.isEmpty) {
-      await solar.add(const SavedMppt(
-          solarId, 'Controler solar', MpptFamily.solarLife,
-          batteryId: batteryId,
-          batteryPort: MpptBatteryPort.primary,
-          model: MpptModel.win2075K));
+      await solar.add(_solarDevice);
     }
     if (hasBattery) {
       if (!battery.connected) {
@@ -268,10 +279,14 @@ class SystemDemo extends ChangeNotifier {
 class SystemDemoBatteryTransport extends DemoTransport {
   final SystemDemo owner;
   int fet = 3;
-  SystemDemoBatteryTransport(this.owner) : super(latency: Duration.zero);
+  SystemDemoBatteryTransport(this.owner)
+      : super(
+            latency: Duration.zero,
+            parameters: {16: 1460, 17: 1420, 18: 1120, 19: 1200, 31: 4});
   @override
   Future<JbdFrame> exchange(List<int> request) async {
     final register = request[2];
+    if (register == 5) return JbdFrame(5, 0, 'RONIC DEMO 12V 4S'.codeUnits);
     if (register == 0xe1) fet = (~request[5]) & 3;
     final s = owner.batteryReading();
     if (register == 4) {
@@ -294,7 +309,7 @@ class SystemDemoBatteryTransport extends DemoTransport {
         0x21,
         s.soc,
         fet,
-        16,
+        4,
         2,
         for (final t in s.temperatures)
           ...JbdProtocol.bytes((t * 10 + 2731).round()),
@@ -327,10 +342,10 @@ class DemoSolarTransport
       DateTime.now(),
       const [
         MpptSettingField('Tip baterie', 'LiFePO₄ · simulare'),
-        MpptSettingField('Tensiune sistem', '48 V'),
-        MpptSettingField('Tensiune țintă', '56.80 V'),
-        MpptSettingField('Reluare încărcare', '53.60 V'),
-        MpptSettingField('Protecție la descărcare', '44.80 V'),
+        MpptSettingField('Tensiune sistem', '12 V'),
+        MpptSettingField('Tensiune țintă', '14.20 V'),
+        MpptSettingField('Reluare încărcare', '13.40 V'),
+        MpptSettingField('Protecție la descărcare', '11.20 V'),
       ],
       const {},
       note: 'Parametri demonstrativi. Nu sunt trimiși unui controler.');

@@ -1,3 +1,12 @@
+# Ronic Smart Manager 1.6.0
+
+- Demo complet pe 12 V: baterie LiFePO4 cu 4 celule, identitate, protecții de pachet, setări MPPT și istoric coerente.
+- Panouri configurabile prin atingerea desenului sau din detaliile controlerului: model, putere pe panou, Vmp, Imp, Voc, Isc și legare serie/paralel. Puterea instalată rămâne distinctă de producția citită.
+- Catalog offline cu cele 16 modele de controlere găsite pe Ronic Energy; căutare, tensiune nominală și parametri potriviți variantei alese.
+- Opțiune de controler personalizat cu parametrii proprii. Modelele fără Bluetooth se pot salva în sistem fără măsurători live.
+- Identificarea Bluetooth și verificările pentru fluxul comun baterie–solar se păstrează; alegerea unui model nu garantează interoperabilitatea cu un dispozitiv încă neverificat.
+- Configurațiile se păstrează după repornire. Modificările din demo rămân separate de echipamentele reale.
+
 # Ronic Smart Manager 1.5.0
 
 - Tur de pornire în șase pași, cu Înainte, revenire și Sari peste. Apare o singură dată și poate fi reluat din Setări sau din prezentarea aplicației.

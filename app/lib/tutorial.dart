@@ -292,8 +292,8 @@ class _TutorialArt extends StatelessWidget {
                                 ? BatteryFlowDiagram(
                                     sample: BatterySample(
                                         time: at,
-                                        voltage: 53.1,
-                                        current: 6.59,
+                                        voltage: 13.28,
+                                        current: 26.36,
                                         remaining: 78,
                                         capacity: 100,
                                         cycles: 146,
@@ -301,7 +301,7 @@ class _TutorialArt extends StatelessWidget {
                                         balance: 0,
                                         protections: 0,
                                         fet: 3,
-                                        cellCount: 16,
+                                        cellCount: 4,
                                         firmware: '2.1',
                                         production: '2025-05-18',
                                         temperatures: const [26.4]),
@@ -311,9 +311,9 @@ class _TutorialArt extends StatelessWidget {
                                     snapshot: SystemSnapshot.simulated(
                                         time: at,
                                         solarW: 684,
-                                        solarA: 12.88,
+                                        solarA: 51.51,
                                         batteryW: 350,
-                                        batteryA: 6.59),
+                                        batteryA: 26.36),
                                     soc: 78,
                                     panelWatts: 720,
                                     batteryTemperature: 26.4,
