@@ -287,6 +287,30 @@ void main() {
   });
 
   testWidgets(
+      'Typing panel power digit by digit keeps focus when the preview appears',
+      (t) async {
+    await t.pumpWidget(const MaterialApp(home: SolarArrayPage()));
+    await t.pumpAndSettle();
+    await t.showKeyboard(find.byType(TextFormField).at(1));
+    final focus =
+        t.widget<EditableText>(find.byType(EditableText).at(1)).focusNode;
+    for (final text in ['2', '20', '200']) {
+      t.testTextInput.enterText(text);
+      await t.pump();
+      expect(t.widget<EditableText>(find.byType(EditableText).at(1)).focusNode,
+          same(focus));
+      expect(focus.hasFocus, isTrue);
+      expect(t.testTextInput.isRegistered, isTrue);
+    }
+    expect(
+        t
+            .widget<TextFormField>(find.byType(TextFormField).at(1))
+            .controller!
+            .text,
+        '200');
+  });
+
+  testWidgets(
       'Real layout and demo share the tappable panel entry; demo is a coherent 12 V system',
       (t) async {
     final demo = SystemDemo();

@@ -476,10 +476,20 @@ class _SolarArrayPageState extends State<SolarArrayPage> {
                   const Text(
                       'Completează datele unui panou de pe etichetă. Configurația presupune panouri identice.',
                       style: TextStyle(fontSize: 12)),
-                  if (preview != null) ...[
-                    SolarArrayDiagram(array: preview),
-                    Text(preview.summary, textAlign: TextAlign.center)
-                  ],
+                  // Keep one child at this position even before a preview can
+                  // be calculated. Inserting siblings here replaces the form
+                  // fields below and detaches the active input connection.
+                  Column(children: [
+                    if (preview != null) ...[
+                      SolarArrayDiagram(array: preview),
+                      Text(preview.summary, textAlign: TextAlign.center)
+                    ] else
+                      const SizedBox(
+                          height: 126,
+                          child: Center(
+                              child:
+                                  Icon(Icons.solar_power_outlined, size: 42))),
+                  ]),
                   TextFormField(
                       controller: fields[0],
                       maxLength: 80,
