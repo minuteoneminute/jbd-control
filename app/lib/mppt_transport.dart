@@ -154,7 +154,7 @@ class BleMpptTransport
       if (family == MpptFamily.chargerConnect) {
         final identity = await _exchange([255, 0xe1, 1, 0xe2], command: 0xe1);
         deviceType = identity[2];
-        if (!MpptProtocol.supportedOlysMpptTypes.contains(deviceType)) {
+        if (!MpptProtocol.supportedOlysControllerTypes.contains(deviceType)) {
           throw StateError(
               'OLYS a raportat tipul $deviceType; profilul MPPT nu este confirmat.');
         }

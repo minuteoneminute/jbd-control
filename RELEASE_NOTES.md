@@ -1,7 +1,8 @@
 # Ronic Smart Manager 1.7.0
 
 - Conectare în ordinea scanare → citire validată → alegerea modelului. Poți închide lista și alege ori schimba modelul ulterior, fără a pierde conexiunea.
-- Lista de selecție include doar cele 10 modele cu Bluetooth inclus sau prin modul opțional; configurațiile vechi se păstrează.
+- Lista de selecție include doar cele 12 modele cu Bluetooth inclus sau prin modul opțional; configurațiile vechi se păstrează.
+- B2B121230 și B2B1260 cu BT-10 opțional, alături de modelele MPPT și hibride. SRNE rămâne exclus. Citire DC-DC documentată pentru curent, tensiune baterie, tensiune baterie de pornire și energie livrată; fără comenzi de scriere și cu verificare fizică încă necesară.
 - MPPT, DC-DC și hibrid în aceeași zonă „Controler”, cu tip discret și profil personalizat. Identificarea protocolului rămâne separată de modelul declarat; tipurile încă nesuportate sunt explicate fără măsurători inventate.
 - Ramură grafică „Altă sursă” cu aport suplimentar estimat în A și W când încărcarea netă a bateriei depășește ieșirile monitorizate. Folosește numai surse asociate, valide și apropiate în timp, cu marjă de variație și confirmare repetată. Diferența nu identifică automat un încărcător AC-DC.
 - Scenariu demo „Altă sursă”, păstrând sistemul pe 12 V și toate detaliile bateriei. Etichetele energiei livrate se referă la controlere, pentru a putea include și surse nesolare.

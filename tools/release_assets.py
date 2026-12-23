@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'Conectare Bluetooth înainte de alegerea modelului, cu 10 modele BT și profil personalizat. MPPT, DC-DC și hibrid în aceeași zonă. Grafic cu aport suplimentar estimat, filtrat în timp; scenariu demo Altă sursă. Actualizare compatibilă cu datele existente.'}
+    'notes': 'Conectare Bluetooth înainte de alegerea modelului, cu 12 modele BT și profil personalizat. MPPT, DC-DC și hibrid în aceeași zonă. Grafic cu aport suplimentar estimat, filtrat în timp; scenariu demo Altă sursă. Actualizare compatibilă cu datele existente.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'

@@ -79,11 +79,11 @@ void main() {
   });
 
   test(
-      'Catalog covers 16 distinct controllers with explicit connectivity and voltage-specific ratings',
+      'Catalog covers 18 distinct controllers including legacy offline profiles with explicit connectivity and voltage-specific ratings',
       () {
-    expect(mpptCatalog, hasLength(16));
-    expect(mpptCatalog.map((e) => e.id).toSet(), hasLength(16));
-    expect(bluetoothMpptCatalog, hasLength(10));
+    expect(mpptCatalog, hasLength(18));
+    expect(mpptCatalog.map((e) => e.id).toSet(), hasLength(18));
+    expect(bluetoothMpptCatalog, hasLength(12));
     expect(
         bluetoothMpptCatalog.any((e) => e.bluetooth == CatalogBluetooth.none),
         isFalse);
@@ -95,6 +95,18 @@ void main() {
         60);
     expect(bluetoothMpptCatalog.firstWhere((e) => e.id == 'm2430').kind,
         ControllerKind.hybrid);
+    expect(
+        bluetoothMpptCatalog.any((e) =>
+            e.name.toLowerCase().contains('srne') ||
+            e.source.toLowerCase().contains('srne')),
+        isFalse);
+    for (final id in ['b2b121230', 'b2b1260']) {
+      final entry = bluetoothMpptCatalog.firstWhere((e) => e.id == id);
+      expect(entry.kind, ControllerKind.dcDc);
+      expect(entry.specifications(12).maxPvVoltage, isNull);
+      expect(entry.specifications(12).maxPvWatts, isNull);
+      expect(entry.bluetooth, CatalogBluetooth.optional);
+    }
     for (final e in mpptCatalog) {
       expect(e.source, startsWith('https://www.ronicenergy.com/cumpara/'));
       for (final v in e.voltages) {

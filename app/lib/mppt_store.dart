@@ -3,7 +3,7 @@ import 'package:sqflite/sqflite.dart';
 import 'mppt_models.dart';
 
 String mpptHistoryCsv(Iterable<MpptSample> readings) => [
-      'time,pv_W,pv_V,mppt_battery_V,mppt_output_A,load_W,solar_today_Wh,load_today_Wh,aux_battery_V,aux_output_A,aux_output_W,main_charge_total_Wh,aux_charge_total_Wh',
+      'time,pv_W,pv_V,mppt_battery_V,mppt_output_A,load_W,solar_today_Wh,load_today_Wh,aux_battery_V,aux_output_A,aux_output_W,main_charge_total_Wh,aux_charge_total_Wh,starter_battery_V',
       for (final s in readings)
         [
           s.time.toUtc().toIso8601String(),
@@ -18,7 +18,8 @@ String mpptHistoryCsv(Iterable<MpptSample> readings) => [
           s.auxiliaryChargeCurrent ?? '',
           s.auxiliaryOutputPower ?? '',
           s.batteryChargeTotalWh ?? '',
-          s.auxiliaryChargeTotalWh ?? ''
+          s.auxiliaryChargeTotalWh ?? '',
+          s.raw['starterVoltage'] is num ? s.raw['starterVoltage']! : ''
         ].join(','),
     ].join('\n');
 

@@ -22,6 +22,11 @@ int signedWord(int value) => value >= 0x8000 ? value - 0x10000 : value;
 
 class MpptProtocol {
   static const supportedOlysMpptTypes = {1, 2, 3, 7, 16};
+  static const supportedOlysControllerTypes = {
+    ...supportedOlysMpptTypes,
+    5,
+    17
+  };
   static List<int> loadRequest(bool enabled, {int address = 1}) =>
       withModbusCrc([address, 5, 0, 0, enabled ? 255 : 0, 0]);
   static List<int> read(MpptFamily family) => switch (family) {
@@ -140,7 +145,8 @@ class MpptProtocol {
   }
 
   static MpptSample _olys(List<int> frame, DateTime time, int? deviceType) {
-    if (deviceType != null && !supportedOlysMpptTypes.contains(deviceType)) {
+    if (deviceType != null &&
+        !supportedOlysControllerTypes.contains(deviceType)) {
       throw const FormatException('Tipul OLYS nu confirmă un profil MPPT.');
     }
     if (frame.length != 40 || frame[1] != 0xe2 || !olysValid(frame)) {
@@ -149,15 +155,16 @@ class MpptProtocol {
     int w(int offset) => mpptWord(frame, offset);
     final flags = frame[21];
     final dual = deviceType == 7;
-    final loadApplicable = ![1, 7, 16].contains(deviceType);
+    final dcDc = deviceType == 5 || deviceType == 17;
+    final loadApplicable = ![1, 5, 7, 16, 17].contains(deviceType);
     double total(int offset) =>
         ((frame[offset] << 16) | w(offset + 1)).toDouble();
     return MpptSample(
         time: time,
         batteryVoltage: w(4) / 100,
         chargeCurrent: w(2) / 10,
-        pvPower: w(10).toDouble(),
-        pvVoltage: w(12) / 10,
+        pvPower: dcDc ? null : w(10).toDouble(),
+        pvVoltage: dcDc ? null : w(12) / 10,
         loadVoltage: loadApplicable ? w(16) / 10 : null,
         loadCurrent: loadApplicable ? w(14) / 10 : null,
         loadPower: loadApplicable ? w(18).toDouble() : null,
@@ -169,12 +176,13 @@ class MpptProtocol {
         alarms: [
           if (flags & 8 == 0) 'Temperatură controler',
           if (flags & 4 == 0) 'Supratensiune baterie',
-          if (flags & 2 == 0) 'Supratensiune PV',
+          if (!dcDc && flags & 2 == 0) 'Supratensiune PV',
           if (flags & 1 == 0) 'Subtensiune baterie'
         ],
         raw: {
           'flags': flags,
           'deviceType': deviceType,
+          if (dcDc && w(34) / 10 <= 200) 'starterVoltage': w(34) / 10,
           'reportedLoadVoltage': w(16) / 10,
           'reportedLoadCurrent': w(14) / 10,
           'reportedLoadPower': w(18),

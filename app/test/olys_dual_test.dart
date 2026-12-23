@@ -41,16 +41,16 @@ void main() {
     expect(restored.auxiliaryChargeTotalWh, 2345);
   });
   test(
-      'Reported OLYS type controls applicable channels; DC-DC and AC identities are rejected',
+      'Reported OLYS type controls applicable channels; AC and unselected hybrid modes are rejected',
       () {
-    for (final type in [1, 2, 3, 7, 16]) {
+    for (final type in [1, 2, 3, 5, 7, 16, 17]) {
       final sample = MpptProtocol.decode(
           MpptFamily.chargerConnect, fixture('olys_synthetic_dual'),
           olysDeviceType: type);
       expect(sample.hasAuxiliaryOutput, type == 7);
       expect(sample.hasLoadTelemetry, type == 2 || type == 3);
     }
-    for (final type in [4, 5, 6, 17, 255]) {
+    for (final type in [4, 6, 255]) {
       expect(
           () => MpptProtocol.decode(
               MpptFamily.chargerConnect, fixture('olys_synthetic_dual'),

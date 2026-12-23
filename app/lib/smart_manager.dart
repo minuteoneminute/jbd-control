@@ -190,7 +190,8 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                                 unawaited(_addMppt());
                               },
                               icon: const Icon(Icons.view_list_outlined),
-                              label: const Text('Explorează catalogul MPPT')),
+                              label: const Text(
+                                  'Explorează catalogul controlerelor')),
                           SizedBox(
                               width: double.infinity,
                               child: FilledButton(
@@ -712,6 +713,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
         ),
       ));
   Widget _systemCard(SystemSnapshot snapshot, List<MpptSession> associated) {
+    final solarSources = associated.where((s) => s.kind.hasSolar).toList();
     final temperatures =
         battery.sample!.temperatures.where((v) => v.isFinite).toList()..sort();
     final controllerTemperatures = [
@@ -742,9 +744,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                       constraints: const BoxConstraints(maxWidth: 400),
                       child: EnergyFlowDiagram(
                           onPanelTap: snapshot.hasSolarInput
-                              ? () => _choosePanels(associated
-                                  .where((s) => s.kind.hasSolar)
-                                  .toList())
+                              ? () => _choosePanels(solarSources)
                               : null,
                           onBatteryTap: _batteryInformation,
                           onSolarTap: () => associated.length == 1
@@ -758,11 +758,12 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                               controllerTemperatures.length == associated.length
                                   ? controllerTemperatures.last
                                   : null,
-                          panelWatts:
-                              associated.every((s) => s.sample?.pvPower != null)
-                                  ? associated.fold<double>(
-                                      0, (v, s) => v + s.sample!.pvPower!)
-                                  : null))),
+                          panelWatts: solarSources.isNotEmpty &&
+                                  solarSources
+                                      .every((s) => s.sample?.pvPower != null)
+                              ? solarSources.fold<double>(
+                                  0, (v, s) => v + s.sample!.pvPower!)
+                              : null))),
               if (_systemEnergy?.additionalInput != null)
                 Align(
                     alignment: Alignment.centerLeft,
@@ -773,8 +774,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                         child: Text('Aport suplimentar estimat · detalii ⓘ',
                             style: TextStyle(
                                 fontSize: 10, color: context.tones.muted)))),
-              if (snapshot.hasSolarInput)
-                _panelStrip(associated.where((s) => s.kind.hasSolar).toList()),
+              if (snapshot.hasSolarInput) _panelStrip(solarSources),
             ])));
   }
 
@@ -1180,18 +1180,19 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                   ),
                 ], compact: true),
                 const SizedBox(height: 10),
-                InformationGroup(title: 'Panouri solare', children: [
-                  _metrics([
-                    (
-                      'Tensiune panouri',
-                      mpptValue(sample.pvVoltage, 'V', decimals: 2)
-                    ),
-                    (
-                      'Curent panouri',
-                      mpptValue(sample.pvCurrent, 'A', decimals: 2)
-                    ),
-                  ], compact: true),
-                ]),
+                if (session.kind.hasSolar)
+                  InformationGroup(title: 'Panouri solare', children: [
+                    _metrics([
+                      (
+                        'Tensiune panouri',
+                        mpptValue(sample.pvVoltage, 'V', decimals: 2)
+                      ),
+                      (
+                        'Curent panouri',
+                        mpptValue(sample.pvCurrent, 'A', decimals: 2)
+                      ),
+                    ], compact: true),
+                  ]),
                 InformationGroup(title: 'Baterie și ieșiri', children: [
                   _metrics([
                     (
@@ -1209,6 +1210,14 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                       'Temperatură baterie',
                       mpptValue(sample.batteryTemperature, '°C')
                     ),
+                    if (sample.raw['starterVoltage'] is num)
+                      (
+                        'Baterie de pornire',
+                        mpptValue(
+                            (sample.raw['starterVoltage'] as num).toDouble(),
+                            'V',
+                            decimals: 2)
+                      ),
                     ('Încărcare', sample.stage),
                     if (sample.hasAuxiliaryOutput) ...[
                       (
@@ -1614,8 +1623,8 @@ class _MpptDevicePickerState extends State<MpptDevicePicker> {
                           for (final r in results)
                             ListTile(
                                 leading: const Icon(Icons.bluetooth),
-                                title: Text(
-                                    'Controler solar ${results.indexOf(r) + 1}'),
+                                title:
+                                    Text('Controler ${results.indexOf(r) + 1}'),
                                 subtitle: Text(widget.batteryIds
                                         .contains(r.device.remoteId.str)
                                     ? 'Salvat ca baterie'
@@ -1643,7 +1652,7 @@ class _MpptHistoryPageState extends State<MpptHistoryPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: RonicAppBar(
-            title: 'Istoric solar',
+            title: 'Istoric controler',
             textScaler: MediaQuery.textScalerOf(context)),
         body: SafeArea(
             child: FutureBuilder<List<MpptSample>>(
@@ -1658,20 +1667,33 @@ class _MpptHistoryPageState extends State<MpptHistoryPage> {
                     return const Center(child: CircularProgressIndicator());
                   }
                   final data = snapshot.data!;
+                  final output = widget.device.specifications?.kind ==
+                          ControllerKind.dcDc ||
+                      data.isNotEmpty &&
+                          reportedControllerKind({
+                                'family': widget.device.family.name,
+                                'deviceType': data.last.raw['deviceType']
+                              }) ==
+                              ControllerKind.dcDc;
                   if (data.isEmpty) {
                     return const Center(
                         child:
                             Text('Istoricul va apărea după primele citiri.'));
                   }
                   return ListView(padding: const EdgeInsets.all(20), children: [
-                    Text('Energie solară',
+                    Text(output ? 'Putere livrată bateriei' : 'Putere solară',
                         style: Theme.of(context).textTheme.titleLarge),
                     const SizedBox(height: 12),
                     SizedBox(
                         height: 200,
-                        child: CustomPaint(
-                            painter: _MpptPowerPainter(
-                                data, context.tones.accentOrange))),
+                        child: Semantics(
+                            label: output
+                                ? 'Putere livrată către baterie în wați'
+                                : 'Putere solară în wați',
+                            child: CustomPaint(
+                                painter: _MpptPowerPainter(
+                                    data, context.tones.accentOrange,
+                                    output: output)))),
                     const Text(
                         'Grafic local · golurile dintre conexiuni nu sunt completate.'),
                     TextButton.icon(
@@ -1684,7 +1706,7 @@ class _MpptHistoryPageState extends State<MpptHistoryPage> {
                                 '${dir.path}/ronic_mppt_istoric_${DateTime.now().millisecondsSinceEpoch}.csv');
                             await file.writeAsString(mpptHistoryCsv(all));
                             await Share.shareXFiles([XFile(file.path)],
-                                text: 'Istoric MPPT · $appName');
+                                text: 'Istoric controler · $appName');
                           } catch (e) {
                             if (context.mounted) {
                               ScaffoldMessenger.of(context)
@@ -1696,8 +1718,9 @@ class _MpptHistoryPageState extends State<MpptHistoryPage> {
                         label: const Text('Exportă tot istoricul CSV')),
                     for (final s in data.reversed.take(100))
                       ListTile(
-                          title: Text(
-                              '${mpptValue(s.pvPower, 'W')} solar · ${mpptValue(s.chargeCurrent, 'A')} spre bateria principală${s.hasAuxiliaryOutput ? ' · ${mpptValue(s.auxiliaryChargeCurrent, 'A')} spre bateria secundară' : ''}'),
+                          title: Text(output
+                              ? '${mpptValue(s.outputPower, 'W')} · ${mpptValue(s.chargeCurrent, 'A')} spre baterie'
+                              : '${mpptValue(s.pvPower, 'W')} solar · ${mpptValue(s.chargeCurrent, 'A')} spre bateria principală${s.hasAuxiliaryOutput ? ' · ${mpptValue(s.auxiliaryChargeCurrent, 'A')} spre bateria secundară' : ''}'),
                           subtitle: Text(
                               s.time.toLocal().toString().split('.').first)),
                   ]);
@@ -1708,7 +1731,10 @@ class _MpptHistoryPageState extends State<MpptHistoryPage> {
 class _MpptPowerPainter extends CustomPainter {
   final List<MpptSample> data;
   final Color color;
-  _MpptPowerPainter(this.data, this.color);
+  final bool output;
+  _MpptPowerPainter(this.data, this.color, {this.output = false});
+  double? value(MpptSample sample) =>
+      output ? sample.outputPower : sample.pvPower;
   @override
   void paint(Canvas canvas, Size size) {
     if (data.length < 2) return;
@@ -1716,16 +1742,16 @@ class _MpptPowerPainter extends CustomPainter {
     final span = data.last.time.millisecondsSinceEpoch - start;
     if (span <= 0) return;
     final maximum =
-        data.fold<double>(1, (a, s) => (s.pvPower ?? 0) > a ? s.pvPower! : a);
+        data.fold<double>(1, (a, s) => (value(s) ?? 0) > a ? value(s)! : a);
     final path = Path();
     MpptSample? previous;
     for (final s in data) {
-      if (s.pvPower == null) {
+      if (value(s) == null || !value(s)!.isFinite) {
         previous = null;
         continue;
       }
       final x = (s.time.millisecondsSinceEpoch - start) / span * size.width;
-      final y = size.height - s.pvPower! / maximum * (size.height - 8);
+      final y = size.height - value(s)! / maximum * (size.height - 8);
       if (previous == null ||
           s.time.difference(previous.time).inSeconds > 210) {
         path.moveTo(x, y);
@@ -1744,5 +1770,7 @@ class _MpptPowerPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MpptPowerPainter oldDelegate) =>
-      oldDelegate.data != data || oldDelegate.color != color;
+      oldDelegate.data != data ||
+      oldDelegate.color != color ||
+      oldDelegate.output != output;
 }

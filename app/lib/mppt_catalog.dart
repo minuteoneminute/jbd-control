@@ -14,7 +14,8 @@ enum CatalogBluetooth {
 /// still has to pass the existing read-only Bluetooth identification.
 class MpptCatalogEntry {
   final String id, name, sourcePath;
-  final double amps, maxPvV;
+  final double amps;
+  final double? maxPvV;
   final List<double> voltages;
   final Map<int, double> pvWatts;
   final CatalogBluetooth bluetooth;
@@ -33,12 +34,38 @@ class MpptCatalogEntry {
       maxPvVoltage: maxPvV,
       systemVoltage: voltage,
       maxPvWatts: pvWatts[voltage]);
-  String get summary => '${amps.toStringAsFixed(0)} A · '
-      '${maxPvV.toStringAsFixed(0)} V solar · ${voltages.map((v) => v.toStringAsFixed(v % 1 == 0 ? 0 : 1)).join('/')} V';
+  String get summary => kind == ControllerKind.dcDc
+      ? '${amps.toStringAsFixed(0)} A · ${voltages.map((v) => v.toStringAsFixed(0)).join('/')} V · DC-DC'
+      : '${amps.toStringAsFixed(0)} A · '
+          '${maxPvV!.toStringAsFixed(0)} V solar · ${voltages.map((v) => v.toStringAsFixed(v % 1 == 0 ? 0 : 1)).join('/')} V';
 }
 
 // Complete controller category reviewed on 2026-12-23. See docs/MPPT_CATALOG.md.
 const mpptCatalog = <MpptCatalogEntry>[
+  MpptCatalogEntry(
+      'b2b121230',
+      'RONIC B2B121230',
+      'incarcator-dc-dc-12v%E2%80%9312v-30a-model-ronic-b2b121230-409',
+      30,
+      null,
+      [12],
+      {},
+      CatalogBluetooth.optional,
+      kind: ControllerKind.dcDc,
+      dcDcAmps: 30,
+      model: MpptModel.b2b121230),
+  MpptCatalogEntry(
+      'b2b1260',
+      'RONIC B2B1260',
+      'incarcator-dc-dc-12v%E2%80%9312v-60a-model-ronic-b2b1260-410',
+      60,
+      null,
+      [12],
+      {},
+      CatalogBluetooth.optional,
+      kind: ControllerKind.dcDc,
+      dcDcAmps: 60,
+      model: MpptModel.b2b1260),
   MpptCatalogEntry(
       'win2075',
       'RONIC WIN2075-K',

@@ -60,7 +60,7 @@ ControllerKind? reportedControllerKind(Map<String, Object?> diagnostic) {
 String controllerConnectionMessage(Map<String, Object?> diagnostic) {
   final kind = reportedControllerKind(diagnostic);
   if (kind == ControllerKind.dcDc) {
-    return 'Încărcător DC-DC identificat. Citirea acestui tip nu este încă disponibilă.';
+    return 'Încărcător DC-DC identificat, dar citirea nu a reușit. Reîncearcă.';
   }
   if (kind == ControllerKind.hybrid && diagnostic['deviceType'] == 4) {
     return 'Controler hibrid DC-DC + MPPT identificat. Citirea acestui tip nu este încă disponibilă.';

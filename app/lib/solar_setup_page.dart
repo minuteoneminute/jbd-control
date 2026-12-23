@@ -461,7 +461,7 @@ class _SolarEquipmentPageState extends State<SolarEquipmentPage> {
                       fontSize: 15, fontWeight: FontWeight.w600)),
               if (s != null) ...[
                 Text(s.kind.label, style: const TextStyle(fontSize: 12)),
-                if (s.dcDcAmps != null)
+                if (s.dcDcAmps != null && s.kind == ControllerKind.hybrid)
                   Text('DC-DC max. ${equipmentNumber(s.dcDcAmps, 'A')}',
                       style: const TextStyle(fontSize: 12)),
                 Text(

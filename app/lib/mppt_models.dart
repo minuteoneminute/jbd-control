@@ -14,6 +14,8 @@ enum MpptBatteryPort {
 
 /// Selected from the physical label, independently of BLE family identification.
 enum MpptModel {
+  b2b121230('RONIC B2B121230', MpptFamily.chargerConnect, hasLoadOutput: false),
+  b2b1260('RONIC B2B1260', MpptFamily.chargerConnect, hasLoadOutput: false),
   win2075K('RONIC WIN2075-K', MpptFamily.solarLife),
   win40100K('RONIC WIN40100-K', MpptFamily.solarLife, hasLoadOutput: false),
   win60100K('RONIC WIN60100-K', MpptFamily.solarLife, hasLoadOutput: false),
