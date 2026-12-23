@@ -9,6 +9,7 @@ import 'branding.dart';
 import 'controller.dart';
 import 'mppt_controller.dart';
 import 'mppt_models.dart';
+import 'mppt_identification.dart';
 import 'mppt_store.dart';
 import 'mppt_settings_page.dart';
 import 'palette.dart';
@@ -20,6 +21,7 @@ import 'energy_flow.dart';
 import 'demo_system.dart';
 import 'mppt_catalog.dart';
 import 'solar_setup_page.dart';
+import 'solar_configuration.dart';
 import 'widgets.dart' show InformationGroup;
 
 String solarDisplayName(String name) =>
@@ -217,42 +219,41 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
   }
 
   Future<void> _addMppt() async {
-    final setup = await Navigator.push<MpptSetup>(
-        context,
-        MaterialPageRoute(
-            builder: (_) =>
-                MpptCatalogPage(demonstration: widget.demonstration != null)));
-    if (!mounted || setup == null) return;
-    if (setup.manual || widget.demonstration != null) {
+    if (widget.demonstration != null) {
+      final setup = await Navigator.push<MpptSetup>(
+          context,
+          MaterialPageRoute(
+              builder: (_) => const MpptCatalogPage(demonstration: true)));
+      if (!mounted || setup == null) return;
       await _run(() async {
         final session = await mppt.add(SavedMppt(
             'manual-${DateTime.now().microsecondsSinceEpoch}',
-            'Controler solar',
-            MpptFamily.solarLife,
+            'Controler',
+            setup.model?.family ?? MpptFamily.solarLife,
             manual: true,
             catalogId: setup.catalogId,
+            model: setup.model,
             specifications: setup.specifications));
         if (mounted) _openSolar(session);
       });
       return;
     }
-    final existing = {for (final s in _sessions) s.device.id};
-    await showModalBottomSheet<void>(
+    final session = await showModalBottomSheet<MpptSession>(
         context: context,
         isScrollControlled: true,
-        builder: (_) =>
-            MpptDevicePicker(controller: mppt, setup: setup, batteryIds: {
+        builder: (_) => MpptDevicePicker(controller: mppt, batteryIds: {
               for (final b in battery.batteries) b.id,
               if (battery.connectionTarget != null) battery.connectionTarget!
             }));
-    if (!mounted || battery.selected == null || battery.demo) return;
-    for (final s in _sessions.where((s) =>
-        !existing.contains(s.device.id) &&
-        s.fresh &&
-        s.device.batteryId == null)) {
-      await _link(s);
-      if (!mounted) return;
+    if (!mounted || session == null || !session.fresh) return;
+    await chooseConnectedMpptModel(context, mppt, session);
+    if (!mounted) return;
+    if (battery.selected != null &&
+        !battery.demo &&
+        session.device.batteryId == null) {
+      await _link(session);
     }
+    if (mounted) _openSolar(session);
   }
 
   @override
@@ -280,12 +281,13 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                     sources: [
                         for (final s in associated)
                           SystemSolarSource(s.device.id, s.sample!, s.fresh,
-                              s.device.batteryPort)
+                              s.device.batteryPort,
+                              kind: s.kind)
                       ])
                 : null;
         final identity = widget.demonstration != null
             ? 'demo'
-            : '${battery.selected?.id}:${(associated.map((s) => '${s.device.id}/${s.device.batteryPort}').toList()..sort()).join(',')}';
+            : '${battery.selected?.id}:${(associated.map((s) => '${s.device.id}/${s.device.batteryPort}/${s.kind}').toList()..sort()).join(',')}';
         if (_systemEnergy?.identity != identity) {
           _systemEnergy =
               widget.demonstration?.energy ?? SystemEnergySession(identity);
@@ -485,7 +487,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
           OutlinedButton.icon(
               onPressed: mppt.ready ? _addMppt : null,
               icon: const Icon(Icons.add, size: 18),
-              label: const Text('Adaugă MPPT')),
+              label: const Text('Adaugă controler')),
         ],
         if (system == null && battery.selected != null && _sessions.isNotEmpty)
           Padding(
@@ -537,9 +539,10 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
           const SizedBox(width: 10),
           Expanded(
               child: OutlinedButton.icon(
+                  key: const Key('add-controller'),
                   onPressed: mppt.ready ? _addMppt : null,
                   icon: const Icon(Icons.solar_power_outlined, size: 18),
-                  label: const Text('Solar'))),
+                  label: const Text('Controler'))),
         ]),
         const SizedBox(height: 16),
         if (battery.selected != null ||
@@ -567,7 +570,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
       session.device.manual
           ? 'Configurat · fără date live'
           : session.fresh
-              ? 'Conectat${session.device.batteryId != null ? ' · asociat cu bateria' : ''}'
+              ? 'Conectat${session.kind != ControllerKind.solar ? ' · ${session.kind.label}' : ''}${session.device.batteryId != null ? ' · asociat cu bateria' : ''}'
               : 'Deconectat',
       Icons.solar_power_outlined,
       () => _openSolar(session));
@@ -738,12 +741,17 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                   child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 400),
                       child: EnergyFlowDiagram(
-                          onPanelTap: () => _choosePanels(associated),
+                          onPanelTap: snapshot.hasSolarInput
+                              ? () => _choosePanels(associated
+                                  .where((s) => s.kind.hasSolar)
+                                  .toList())
+                              : null,
                           onBatteryTap: _batteryInformation,
                           onSolarTap: () => associated.length == 1
                               ? _openSolar(associated.single)
                               : _selectTab(1),
                           snapshot: snapshot,
+                          additionalInput: _systemEnergy?.additionalInput,
                           soc: battery.sample!.soc,
                           batteryTemperature: temperatures.lastOrNull,
                           controllerTemperature:
@@ -755,7 +763,18 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                                   ? associated.fold<double>(
                                       0, (v, s) => v + s.sample!.pvPower!)
                                   : null))),
-              _panelStrip(associated),
+              if (_systemEnergy?.additionalInput != null)
+                Align(
+                    alignment: Alignment.centerLeft,
+                    child: Tooltip(
+                        message:
+                            'Diferență estimată între curentul net al bateriei și ieșirile controlerelor asociate. Poate proveni din AC-DC, DC-DC sau altă sursă. Aportul real poate fi mai mare dacă există consumatori. Sursa exactă nu este măsurată.',
+                        triggerMode: TooltipTriggerMode.tap,
+                        child: Text('Aport suplimentar estimat · detalii ⓘ',
+                            style: TextStyle(
+                                fontSize: 10, color: context.tones.muted)))),
+              if (snapshot.hasSolarInput)
+                _panelStrip(associated.where((s) => s.kind.hasSolar).toList()),
             ])));
   }
 
@@ -943,7 +962,8 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
       metrics: s == null
           ? []
           : [
-              ('Din panouri', 'Solar ${mpptValue(s.pvPower, 'W')}'),
+              if (session.kind.hasSolar)
+                ('Din panouri', 'Solar ${mpptValue(s.pvPower, 'W')}'),
               ('Putere livrată', 'Livrat ${mpptValue(outputW, 'W')}'),
               (
                 'Temperatură controler',
@@ -974,11 +994,11 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                   : 'Energie simulată · 24 de ore',
               style:
                   const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-          subtitle: Text('Solar $solar · Baterie $stored',
+          subtitle: Text('Controlere $solar · Baterie $stored',
               style: const TextStyle(fontSize: 11)),
           children: [
             _metrics([
-              ('Livrat de solar', solar),
+              ('Livrat de controlere', solar),
               ('Intrat în baterie', stored),
               (
                 'Încărcare acumulată',
@@ -1074,6 +1094,10 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                     onSelected: (value) {
                       if (value == 'link') unawaited(_link(session));
                       if (value == 'name') unawaited(_rename(session));
+                      if (value == 'model') {
+                        unawaited(
+                            chooseConnectedMpptModel(context, mppt, session));
+                      }
                       if (value == 'report') {
                         unawaited(_run(() => _report(session)));
                       }
@@ -1083,6 +1107,9 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                           const PopupMenuItem(
                               value: 'link',
                               child: Text('Asociază cu bateria')),
+                          const PopupMenuItem(
+                              value: 'model',
+                              child: Text('Alege / schimbă modelul')),
                           const PopupMenuItem(
                               value: 'name', child: Text('Redenumește')),
                           const PopupMenuItem(
@@ -1108,11 +1135,16 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                       color: session.fresh
                           ? context.tones.accentGreen
                           : context.tones.muted)),
+              if (session.kind != ControllerKind.solar)
+                Text(session.kind.label, style: const TextStyle(fontSize: 11)),
               ListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
                   leading: const Icon(Icons.solar_power_outlined),
-                  title: Text(saved.panels?.summary ?? 'Configurează panourile',
+                  title: Text(
+                      session.kind == ControllerKind.dcDc
+                          ? 'Datele echipamentului'
+                          : saved.panels?.summary ?? 'Configurează panourile',
                       style: const TextStyle(fontSize: 13)),
                   subtitle: Text(
                       saved.specifications?.name ??
@@ -1123,7 +1155,8 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
               if (sample != null) ...[
                 const SizedBox(height: 16),
                 _metrics([
-                  ('Din panouri', mpptValue(sample.pvPower, 'W')),
+                  if (session.kind.hasSolar)
+                    ('Din panouri', mpptValue(sample.pvPower, 'W')),
                   (
                     'Spre baterie',
                     mpptValue(
@@ -1462,12 +1495,8 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
 class MpptDevicePicker extends StatefulWidget {
   final MpptController controller;
   final Set<String> batteryIds;
-  final MpptSetup? setup;
   const MpptDevicePicker(
-      {super.key,
-      required this.controller,
-      required this.batteryIds,
-      this.setup});
+      {super.key, required this.controller, required this.batteryIds});
   @override
   State<MpptDevicePicker> createState() => _MpptDevicePickerState();
 }
@@ -1533,31 +1562,17 @@ class _MpptDevicePickerState extends State<MpptDevicePicker> {
           name, result.advertisementData.serviceUuids.map((u) => u.toString()));
       final session = await widget.controller.add(SavedMppt(
           result.device.remoteId.str,
-          'Controler solar',
-          widget.setup?.model?.family ?? inferred ?? MpptFamily.solarLife,
-          autoDetect: true,
-          model: widget.setup?.model,
-          catalogId: widget.setup?.catalogId,
-          specifications: widget.setup?.specifications));
-      if (widget.setup != null) {
-        final chosenFamily = widget.setup!.model?.family;
-        if (!session.device.autoDetect &&
-            chosenFamily != null &&
-            chosenFamily != session.device.family) {
-          throw StateError('Dispozitivul salvat nu corespunde modelului ales.');
-        }
-        await widget.controller.update(
-            session,
-            session.device.copy(
-                catalogId: widget.setup!.catalogId,
-                specifications: widget.setup!.specifications,
-                model: widget.setup!.model));
-      }
+          'Controler',
+          inferred ?? MpptFamily.solarLife,
+          autoDetect: true));
       await session.start();
       if (!session.fresh) {
-        throw StateError('Controlerul nu a confirmat o citire validă.');
+        final message = controllerConnectionMessage(session.diagnostic);
+        await session.stop();
+        if (mounted) setState(() => error = message);
+        return;
       }
-      if (mounted) Navigator.pop(context);
+      if (mounted) Navigator.pop(context, session);
     } catch (e) {
       if (mounted) {
         setState(() => error = 'Conectarea nu a reușit. Reîncearcă.');
@@ -1575,9 +1590,10 @@ class _MpptDevicePickerState extends State<MpptDevicePicker> {
             padding: const EdgeInsets.all(20),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const RonicMenuHeader(title: 'Adaugă controler solar'),
+              const RonicMenuHeader(title: 'Conectează controlerul'),
               const SizedBox(height: 12),
-              const Text('Pornește controlerul și ține telefonul aproape.'),
+              const Text(
+                  'Pornește controlerul și ține telefonul aproape. Alegi modelul după conectare.'),
               const SizedBox(height: 12),
               FilledButton.icon(
                   onPressed: joining || scanning ? null : scan,

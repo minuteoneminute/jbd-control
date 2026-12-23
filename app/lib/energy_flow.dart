@@ -99,6 +99,7 @@ String _batteryDirection(double power) => power > .5
 /// solar output minus battery net flow is not labelled as measured consumption.
 class EnergyFlowDiagram extends StatefulWidget {
   final SystemSnapshot snapshot;
+  final AdditionalInputEstimate? additionalInput;
   final int soc;
   final double? panelWatts;
   final double? batteryTemperature, controllerTemperature;
@@ -106,6 +107,7 @@ class EnergyFlowDiagram extends StatefulWidget {
   const EnergyFlowDiagram(
       {super.key,
       required this.snapshot,
+      this.additionalInput,
       required this.soc,
       this.panelWatts,
       this.batteryTemperature,
@@ -150,9 +152,10 @@ class _EnergyFlowDiagramState extends State<EnergyFlowDiagram>
     return Semantics(
         key: const Key('system-energy-flow'),
         label:
-            'Flux de energie. Solar: ${widget.panelWatts?.toStringAsFixed(1) ?? 'necunoscut'} wați. '
+            'Flux de energie. ${s.hasSolarInput ? 'Solar: ${widget.panelWatts?.toStringAsFixed(1) ?? 'necunoscut'} wați. ' : 'DC-DC. '}'
             'Controler: ${s.solarW.toStringAsFixed(1)} wați, ${s.solarA.toStringAsFixed(2)} amperi. '
             'Baterie: ${widget.soc} la sută, $direction, ${s.batteryW.abs().toStringAsFixed(1)} wați. '
+            '${widget.additionalInput == null ? '' : 'Aport suplimentar estimat: ${widget.additionalInput!.watts.toStringAsFixed(1)} wați, ${widget.additionalInput!.amps.toStringAsFixed(2)} amperi. Sursa nu este identificată. '}'
             'Consumul total nu este măsurat.',
         container: true,
         explicitChildNodes: true,
@@ -171,6 +174,7 @@ class _EnergyFlowDiagramState extends State<EnergyFlowDiagram>
                                           widget.panelWatts,
                                           widget.batteryTemperature,
                                           widget.controllerTemperature,
+                                          widget.additionalInput,
                                           motion.value,
                                           context.tones,
                                           Theme.of(context).brightness ==
@@ -223,6 +227,7 @@ class _EnergyFlowDiagramState extends State<EnergyFlowDiagram>
 
 class _EnergyFlowPainter extends _FlowPainter {
   final SystemSnapshot snapshot;
+  final AdditionalInputEstimate? additionalInput;
   final int soc;
   final double? panelWatts;
   final double? batteryTemperature, controllerTemperature;
@@ -232,6 +237,7 @@ class _EnergyFlowPainter extends _FlowPainter {
       this.panelWatts,
       this.batteryTemperature,
       this.controllerTemperature,
+      this.additionalInput,
       super.phase,
       super.palette,
       super.dark);
@@ -241,6 +247,7 @@ class _EnergyFlowPainter extends _FlowPainter {
 
   @override
   bool shouldRepaint(covariant _EnergyFlowPainter old) =>
+      old.additionalInput != additionalInput ||
       old.phase != phase ||
       old.snapshot != snapshot ||
       old.soc != soc ||
@@ -251,7 +258,7 @@ class _EnergyFlowPainter extends _FlowPainter {
 
   void paintSystem(Canvas canvas, Size size) {
     paintConnectedSystem(canvas, size, snapshot, soc, panelWatts,
-        batteryTemperature, controllerTemperature);
+        batteryTemperature, controllerTemperature, additionalInput);
   }
 }
 
@@ -706,7 +713,8 @@ abstract class _FlowPainter extends CustomPainter {
       int soc,
       double? panelWatts,
       double? batteryTemperature,
-      double? controllerTemperature) {
+      double? controllerTemperature,
+      AdditionalInputEstimate? additionalInput) {
     canvas.save();
     canvas.scale(size.width / 320);
     canvas.drawCircle(
@@ -735,7 +743,9 @@ abstract class _FlowPainter extends CustomPainter {
       ..cubicTo(222, 109, 224, 91, 254, 91)
       ..cubicTo(270, 91, 279, 94, negative.dx, negative.dy);
     cable(canvas, returnWire, muted.withOpacity(.4));
-    cable(canvas, solar, amber, flowing: (panelWatts ?? 0) > .5);
+    if (snapshot.hasSolarInput) {
+      cable(canvas, solar, amber, flowing: (panelWatts ?? 0) > .5);
+    }
     cable(canvas, output, green, flowing: snapshot.solarW > .5);
     cable(canvas, batteryWire, snapshot.batteryW < -.5 ? red : green,
         flowing: snapshot.batteryW.abs() > .5, reverse: snapshot.batteryW < 0);
@@ -746,21 +756,70 @@ abstract class _FlowPainter extends CustomPainter {
           ..lineTo(167, 209),
         muted.withOpacity(.45));
     canvas.drawCircle(const Offset(167, 180), 3, Paint()..color = green);
-    text(canvas, 'PANOURI', const Offset(160, 7), size: 9, color: muted);
-    solarPanel(canvas, const Rect.fromLTWH(126, 16, 68, 32));
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(
-            const Rect.fromLTWH(124, 52, 72, 20), const Radius.circular(8)),
-        Paint()..color = palette.surface);
+    if (snapshot.hasSolarInput) {
+      text(canvas, 'PANOURI', const Offset(160, 7), size: 9, color: muted);
+      solarPanel(canvas, const Rect.fromLTWH(126, 16, 68, 32));
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(
+              const Rect.fromLTWH(124, 52, 72, 20), const Radius.circular(8)),
+          Paint()..color = palette.surface);
+      text(
+          canvas,
+          panelWatts == null ? '— W' : '${panelWatts.toStringAsFixed(1)} W',
+          const Offset(160, 62),
+          size: 12,
+          color: palette.accentOrange);
+    }
+    if (additionalInput != null) {
+      final extraColor =
+          dark ? const Color(0xff8bc9ff) : const Color(0xff155c97);
+      cable(
+          canvas,
+          Path()
+            ..moveTo(74, 34)
+            ..cubicTo(119, 34, 117, 130, 125, 156)
+            ..quadraticBezierTo(130, 175, 167, 180),
+          extraColor,
+          flowing: true);
+      text(canvas, 'ALTĂ SURSĂ', const Offset(54, 7), size: 9, color: muted);
+      final box = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(34, 20, 40, 26), const Radius.circular(5));
+      canvas.drawRRect(box, Paint()..color = palette.surface);
+      canvas.drawRRect(
+          box,
+          Paint()
+            ..color = extraColor
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4);
+      canvas.drawPath(
+          Path()
+            ..moveTo(56, 24)
+            ..lineTo(49, 34)
+            ..lineTo(55, 34)
+            ..lineTo(52, 42)
+            ..lineTo(61, 31)
+            ..lineTo(55, 31),
+          Paint()
+            ..color = extraColor
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5);
+      text(canvas, '≈ ${additionalInput.watts.toStringAsFixed(0)} W',
+          const Offset(54, 57),
+          size: 11, color: extraColor);
+      text(canvas, '≈ ${additionalInput.amps.toStringAsFixed(1)} A',
+          const Offset(54, 71),
+          size: 9, color: muted);
+    }
     text(
         canvas,
-        panelWatts == null ? '— W' : '${panelWatts.toStringAsFixed(1)} W',
-        const Offset(160, 62),
-        size: 12,
-        color: palette.accentOrange);
-    text(canvas, snapshot.sourceCount > 1 ? 'CONTROLERE' : 'CONTROLER',
+        snapshot.sourceCount > 1
+            ? 'CONTROLERE'
+            : snapshot.hasDcDc
+                ? (snapshot.hasSolarInput ? 'HIBRID' : 'DC-DC')
+                : 'CONTROLER',
         const Offset(70, 83),
-        size: 9, color: muted);
+        size: 9,
+        color: muted);
     controllerCase(
         canvas, const Rect.fromLTWH(30, 95, 80, 64), snapshot.solarW);
     text(canvas, 'BATERIE', const Offset(264, 83), size: 9, color: muted);

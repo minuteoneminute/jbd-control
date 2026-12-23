@@ -6,6 +6,7 @@ import 'package:jbd_companion/demo_system.dart';
 import 'package:jbd_companion/fleet.dart';
 import 'package:jbd_companion/remote_monitor.dart';
 import 'package:jbd_companion/system_summary.dart';
+import 'package:jbd_companion/solar_configuration.dart';
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
@@ -66,6 +67,20 @@ void main() {
                   demo.solar.sessions.single.device.batteryPort)
             ]),
         isNull);
+    await demo.choose(scenario: DemoScenario.extraInput);
+    expect(demo.snapshot!.additionalCandidate!.amps, greaterThan(20));
+    final solar = demo.solar.sessions.single;
+    final original = solar.device.specifications!;
+    await demo.solar.update(
+        solar,
+        solar.device.copy(
+            specifications: const MpptSpecifications(
+                name: 'DC-DC demo',
+                chargeAmps: 60,
+                kind: ControllerKind.dcDc)));
+    expect(demo.snapshot!.hasSolarInput, isFalse);
+    expect(demo.snapshot!.hasDcDc, isTrue);
+    await demo.solar.update(solar, solar.device.copy(specifications: original));
     await demo.choose(scenario: DemoScenario.night);
     expect(demo.snapshot!.solarW, 0);
     expect(demo.snapshot!.batteryW, lessThan(-280));

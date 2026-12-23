@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'mppt_catalog.dart';
 import 'mppt_controller.dart';
+import 'mppt_models.dart';
 import 'solar_configuration.dart';
 import 'palette.dart';
 
@@ -10,19 +11,37 @@ String equipmentNumber(double? value, [String unit = '']) => value == null
 
 class MpptCatalogPage extends StatefulWidget {
   final bool demonstration;
-  const MpptCatalogPage({super.key, this.demonstration = false});
+  final MpptFamily? connectedFamily;
+  final MpptSetup? initial;
+  final ControllerKind initialKind;
+  const MpptCatalogPage(
+      {super.key,
+      this.demonstration = false,
+      this.connectedFamily,
+      this.initial,
+      this.initialKind = ControllerKind.solar});
   @override
   State<MpptCatalogPage> createState() => _MpptCatalogPageState();
 }
 
 class _MpptCatalogPageState extends State<MpptCatalogPage> {
   String query = '';
+  Iterable<MpptCatalogEntry> get choices => bluetoothMpptCatalog.where((e) =>
+      widget.connectedFamily == null ||
+      e.model == null ||
+      e.model!.family == widget.connectedFamily);
   Future<void> choose(MpptCatalogEntry? entry) async {
     final result = await Navigator.push<MpptSetup>(
         context,
         MaterialPageRoute(
             builder: (_) => MpptProfilePage(
-                entry: entry, demonstration: widget.demonstration)));
+                entry: entry,
+                initialKind: widget.initialKind,
+                initial: entry == null && widget.initial?.catalogId == null
+                    ? widget.initial
+                    : null,
+                editing: true,
+                demonstration: widget.demonstration)));
     if (mounted && result != null) Navigator.pop(context, result);
   }
 
@@ -47,19 +66,20 @@ class _MpptCatalogPageState extends State<MpptCatalogPage> {
             subtitle: const Text('Completează parametrii controlerului tău'),
             onTap: () => choose(null)),
         for (final entry
-            in mpptCatalog.where((e) => e.name.toLowerCase().contains(query)))
+            in choices.where((e) => e.name.toLowerCase().contains(query)))
           ListTile(
               key: ValueKey('catalog-${entry.id}'),
               leading: Icon(entry.bluetooth == CatalogBluetooth.none
                   ? Icons.solar_power_outlined
                   : Icons.bluetooth),
               title: Text(entry.name, style: const TextStyle(fontSize: 14)),
-              subtitle: Text('${entry.summary}\n${entry.bluetooth.label}',
+              subtitle: Text(
+                  '${entry.kind == ControllerKind.hybrid ? 'DC-DC + MPPT · ' : ''}${entry.summary}\n${entry.bluetooth.label}',
                   style: const TextStyle(fontSize: 11)),
               isThreeLine: true,
               trailing: const Icon(Icons.chevron_right),
               onTap: () => choose(entry)),
-        if (!mpptCatalog.any((e) => e.name.toLowerCase().contains(query)))
+        if (!choices.any((e) => e.name.toLowerCase().contains(query)))
           const Padding(
               padding: EdgeInsets.all(24),
               child: Text(
@@ -67,7 +87,7 @@ class _MpptCatalogPageState extends State<MpptCatalogPage> {
         const Padding(
             padding: EdgeInsets.fromLTRB(16, 4, 16, 12),
             child: Text(
-                'Catalog Ronic Energy · decembrie 2026. Conectarea live se confirmă prin citirea controlerului.',
+                'Modele cu Bluetooth inclus sau prin modul opțional. Alege modelul de pe eticheta dispozitivului conectat.',
                 style: TextStyle(fontSize: 11))),
       ])));
 }
@@ -76,12 +96,14 @@ class MpptProfilePage extends StatefulWidget {
   final MpptCatalogEntry? entry;
   final MpptSetup? initial;
   final bool editing;
+  final ControllerKind initialKind;
   final bool demonstration;
   const MpptProfilePage(
       {super.key,
       this.entry,
       this.initial,
       this.editing = false,
+      this.initialKind = ControllerKind.solar,
       this.demonstration = false});
   @override
   State<MpptProfilePage> createState() => _MpptProfilePageState();
@@ -92,12 +114,14 @@ class _MpptProfilePageState extends State<MpptProfilePage> {
   late final TextEditingController name, amps, volts, watts;
   late double systemVoltage;
   late bool manual;
+  late ControllerKind kind;
   String error = '';
   @override
   void initState() {
     super.initState();
     final s =
         widget.initial?.specifications ?? widget.entry?.specifications(12);
+    kind = s?.kind ?? widget.initialKind;
     name = TextEditingController(text: s?.name ?? 'Controlerul meu');
     amps = TextEditingController(
         text: s == null ? '' : equipmentNumber(s.chargeAmps));
@@ -124,16 +148,19 @@ class _MpptProfilePageState extends State<MpptProfilePage> {
       final specs = MpptSpecifications(
           name: name.text.trim(),
           chargeAmps: number(amps.text)!,
-          maxPvVoltage: number(volts.text)!,
+          maxPvVoltage: kind.hasSolar ? number(volts.text) : null,
+          kind: kind,
+          dcDcAmps:
+              widget.entry?.dcDcAmps ?? widget.initial?.specifications.dcDcAmps,
           systemVoltage: systemVoltage,
-          maxPvWatts: number(watts.text));
+          maxPvWatts: kind.hasSolar ? number(watts.text) : null);
       specs.validate();
       Navigator.pop(
           context,
           MpptSetup(specs,
               catalogId: widget.entry?.id ?? widget.initial?.catalogId,
               model: widget.entry?.model ?? widget.initial?.model,
-              manual: manual || widget.demonstration));
+              manual: manual));
     } on FormatException catch (e) {
       setState(() => error = e.message);
     }
@@ -164,10 +191,32 @@ class _MpptProfilePageState extends State<MpptProfilePage> {
                     validator: (v) => v == null || v.trim().isEmpty
                         ? 'Completează denumirea'
                         : null),
-                numericField('Curent maxim de încărcare (A)', amps,
-                    required: true, readOnly: widget.entry != null),
-                numericField('Tensiune solară maximă · Voc (V)', volts,
-                    required: true, readOnly: widget.entry != null),
+                if (widget.entry == null)
+                  DropdownButtonFormField<ControllerKind>(
+                      key: const Key('controller-kind'),
+                      value: kind,
+                      isExpanded: true,
+                      decoration:
+                          const InputDecoration(labelText: 'Tip echipament'),
+                      items: ControllerKind.values
+                          .map((k) =>
+                              DropdownMenuItem(value: k, child: Text(k.label)))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) setState(() => kind = v);
+                      }),
+                if (widget.entry != null)
+                  Text(kind.label, style: const TextStyle(fontSize: 12)),
+                numericField(
+                    kind == ControllerKind.hybrid
+                        ? 'Curent maxim solar (A)'
+                        : 'Curent maxim de încărcare (A)',
+                    amps,
+                    required: true,
+                    readOnly: widget.entry != null),
+                if (kind.hasSolar)
+                  numericField('Tensiune solară maximă · Voc (V)', volts,
+                      required: true, readOnly: widget.entry != null),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<double>(
                     value: systemVoltage,
@@ -190,21 +239,9 @@ class _MpptProfilePageState extends State<MpptProfilePage> {
                         }
                       });
                     }),
-                numericField('Putere solară maximă (W) · opțional', watts,
-                    readOnly: widget.entry != null),
-                if (!widget.editing &&
-                    !widget.demonstration &&
-                    widget.entry?.bluetooth != CatalogBluetooth.none)
-                  SwitchListTile.adaptive(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Conectare Bluetooth',
-                          style: TextStyle(fontSize: 14)),
-                      subtitle: Text(
-                          widget.entry?.bluetooth == CatalogBluetooth.optional
-                              ? 'Necesită modulul Bluetooth al controlerului.'
-                              : 'Date live pentru controlere compatibile.'),
-                      value: !manual,
-                      onChanged: (v) => setState(() => manual = !v)),
+                if (kind.hasSolar)
+                  numericField('Putere solară maximă (W) · opțional', watts,
+                      readOnly: widget.entry != null),
                 if (manual)
                   const Padding(
                       padding: EdgeInsets.symmetric(vertical: 12),
@@ -214,7 +251,7 @@ class _MpptProfilePageState extends State<MpptProfilePage> {
                   const Padding(
                       padding: EdgeInsets.symmetric(vertical: 12),
                       child: Text(
-                          'Modelul se adaugă doar în demo, fără conectare la un dispozitiv real.',
+                          'Alegerea rămâne în demo. Valorile afișate sunt simulate; nu descriu funcțiile modelului real.',
                           style: TextStyle(fontSize: 12))),
                 if (error.isNotEmpty)
                   Text(error, style: TextStyle(color: context.tones.error)),
@@ -222,11 +259,7 @@ class _MpptProfilePageState extends State<MpptProfilePage> {
                 FilledButton(
                     key: const Key('save-mppt-profile'),
                     onPressed: save,
-                    child: Text(widget.demonstration
-                        ? 'Adaugă în demo'
-                        : widget.editing || manual
-                            ? 'Salvează'
-                            : 'Continuă cu Bluetooth')),
+                    child: const Text('Salvează')),
               ]))));
 }
 
@@ -254,6 +287,57 @@ Widget numericField(String label, TextEditingController controller,
               }
               return null;
             }));
+
+/// Assign only after transport identification; nameplate metadata never changes it.
+Future<void> chooseConnectedMpptModel(
+    BuildContext context, MpptController controller, MpptSession session,
+    {bool demonstration = false}) async {
+  final result = await Navigator.push<MpptSetup>(
+      context,
+      MaterialPageRoute(
+          builder: (_) => MpptCatalogPage(
+              demonstration: demonstration,
+              initialKind: session.kind,
+              initial: session.device.specifications == null
+                  ? null
+                  : MpptSetup(session.device.specifications!,
+                      catalogId: session.device.catalogId,
+                      model: session.device.model,
+                      manual: session.device.manual),
+              connectedFamily: session.device.autoDetect || demonstration
+                  ? null
+                  : session.device.family)));
+  if (result == null || !context.mounted) return;
+  try {
+    await assignConnectedMpptModel(controller, session, result);
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'Modelul nu a putut fi salvat. Verifică modelul și reîncearcă.')));
+    }
+  }
+}
+
+Future<void> assignConnectedMpptModel(
+    MpptController controller, MpptSession session, MpptSetup setup) async {
+  setup.specifications.validate();
+  if (session.device.autoDetect) {
+    throw StateError('Conectează dispozitivul înainte de alegerea modelului.');
+  }
+  if (setup.model != null && setup.model!.family != session.device.family) {
+    throw const FormatException(
+        'Modelul nu corespunde dispozitivului identificat.');
+  }
+  await controller.update(
+      session,
+      session.device.copy(
+          specifications: setup.specifications,
+          catalogId: setup.catalogId,
+          clearCatalog: setup.catalogId == null,
+          model: setup.model,
+          clearModel: setup.model == null));
+}
 
 class SolarEquipmentPage extends StatefulWidget {
   final MpptSession session;
@@ -298,24 +382,8 @@ class _SolarEquipmentPageState extends State<SolarEquipmentPage> {
   }
 
   Future<void> profile() async {
-    final d = widget.session.device;
-    final entry = mpptCatalog.where((e) => e.id == d.catalogId).firstOrNull;
-    final result = await Navigator.push<MpptSetup>(
-        context,
-        MaterialPageRoute(
-            builder: (_) => MpptProfilePage(
-                entry: entry,
-                editing: true,
-                initial: d.specifications == null
-                    ? null
-                    : MpptSetup(d.specifications!,
-                        catalogId: d.catalogId,
-                        model: d.model,
-                        manual: d.manual))));
-    if (mounted && result != null) {
-      await store(() => widget.controller.update(widget.session,
-          widget.session.device.copy(specifications: result.specifications)));
-    }
+    await chooseConnectedMpptModel(context, widget.controller, widget.session);
+    if (mounted) setState(() {});
   }
 
   @override
@@ -333,73 +401,81 @@ class _SolarEquipmentPageState extends State<SolarEquipmentPage> {
               if (saving) const LinearProgressIndicator(),
               if (error.isNotEmpty)
                 Text(error, style: TextStyle(color: context.tones.error)),
-              if (p != null) ...[
-                SolarArrayDiagram(array: p),
-                const SizedBox(height: 12),
-                Text(p.name,
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w600)),
-                Text(p.summary, style: const TextStyle(fontSize: 13)),
-                const SizedBox(height: 8),
-                Wrap(spacing: 16, runSpacing: 8, children: [
-                  Text('Vmp total: ${equipmentNumber(p.totalVmp, 'V')}'),
-                  Text('Imp total: ${equipmentNumber(p.totalImp, 'A')}'),
-                  Text('Voc total: ${equipmentNumber(p.totalVoc, 'V')}'),
-                  Text('Isc total: ${equipmentNumber(p.totalIsc, 'A')}'),
-                ]),
-                for (final notice in p.notices(s))
-                  Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(notice,
-                          style: TextStyle(
-                              color: context.tones.warning, fontSize: 12))),
-              ] else
-                const Text('Adaugă panourile conectate la acest controler.',
-                    style: TextStyle(fontSize: 14)),
-              Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                      key: const Key('configure-panels'),
-                      onPressed: saving ? null : panels,
-                      icon: const Icon(Icons.solar_power_outlined),
-                      label: Text(p == null
-                          ? 'Configurează panourile'
-                          : 'Editează panourile'))),
-              const Text(
-                  'Puterea instalată (Wp) este valoarea de pe etichetă. Producția reală se citește din controler.',
-                  style: TextStyle(fontSize: 11)),
-              if (widget.session.fresh && live != null)
-                Card(
-                    child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Din panouri · acum',
-                                  style: TextStyle(fontSize: 12)),
-                              Text(equipmentNumber(live.pvPower, 'W'),
-                                  style: const TextStyle(
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.w600)),
-                              Text(
-                                  '${equipmentNumber(live.pvVoltage, 'V')} · ${equipmentNumber(live.pvCurrent, 'A')}',
-                                  style: const TextStyle(fontSize: 12)),
-                            ]))),
+              if (s?.kind.hasSolar != false) ...[
+                if (p != null) ...[
+                  SolarArrayDiagram(array: p),
+                  const SizedBox(height: 12),
+                  Text(p.name,
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w600)),
+                  Text(p.summary, style: const TextStyle(fontSize: 13)),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 16, runSpacing: 8, children: [
+                    Text('Vmp total: ${equipmentNumber(p.totalVmp, 'V')}'),
+                    Text('Imp total: ${equipmentNumber(p.totalImp, 'A')}'),
+                    Text('Voc total: ${equipmentNumber(p.totalVoc, 'V')}'),
+                    Text('Isc total: ${equipmentNumber(p.totalIsc, 'A')}'),
+                  ]),
+                  for (final notice in p.notices(s))
+                    Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(notice,
+                            style: TextStyle(
+                                color: context.tones.warning, fontSize: 12))),
+                ] else
+                  const Text('Adaugă panourile conectate la acest controler.',
+                      style: TextStyle(fontSize: 14)),
+                Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                        key: const Key('configure-panels'),
+                        onPressed: saving ? null : panels,
+                        icon: const Icon(Icons.solar_power_outlined),
+                        label: Text(p == null
+                            ? 'Configurează panourile'
+                            : 'Editează panourile'))),
+                const Text(
+                    'Puterea instalată (Wp) este valoarea de pe etichetă. Producția reală se citește din controler.',
+                    style: TextStyle(fontSize: 11)),
+                if (widget.session.fresh && live != null)
+                  Card(
+                      child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Din panouri · acum',
+                                    style: TextStyle(fontSize: 12)),
+                                Text(equipmentNumber(live.pvPower, 'W'),
+                                    style: const TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w600)),
+                                Text(
+                                    '${equipmentNumber(live.pvVoltage, 'V')} · ${equipmentNumber(live.pvCurrent, 'A')}',
+                                    style: const TextStyle(fontSize: 12)),
+                              ]))),
+              ],
               const Divider(height: 32),
               Text(s?.name ?? 'Controlerul tău',
                   style: const TextStyle(
                       fontSize: 15, fontWeight: FontWeight.w600)),
-              if (s != null)
+              if (s != null) ...[
+                Text(s.kind.label, style: const TextStyle(fontSize: 12)),
+                if (s.dcDcAmps != null)
+                  Text('DC-DC max. ${equipmentNumber(s.dcDcAmps, 'A')}',
+                      style: const TextStyle(fontSize: 12)),
                 Text(
-                    '${equipmentNumber(s.chargeAmps, 'A')} · solar max. ${equipmentNumber(s.maxPvVoltage, 'V')}\n'
-                    'Baterie ${equipmentNumber(s.systemVoltage, 'V')} · panouri max. ${equipmentNumber(s.maxPvWatts, 'W')}',
+                    '${equipmentNumber(s.chargeAmps, 'A')} · baterie ${equipmentNumber(s.systemVoltage, 'V')}'
+                    '${s.kind.hasSolar ? '\nSolar max. ${equipmentNumber(s.maxPvVoltage, 'V')} · ${equipmentNumber(s.maxPvWatts, 'W')}' : ''}',
                     style: const TextStyle(fontSize: 12)),
+              ],
               Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
                       onPressed: saving ? null : profile,
                       icon: const Icon(Icons.tune),
-                      label: const Text('Datele controlerului'))),
+                      key: const Key('choose-connected-model'),
+                      label: const Text('Alege / schimbă modelul'))),
             ])));
       });
 }

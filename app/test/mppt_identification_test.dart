@@ -3,6 +3,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:jbd_companion/mppt_identification.dart';
 import 'package:jbd_companion/mppt_models.dart';
 import 'package:jbd_companion/mppt_transport.dart';
+import 'package:jbd_companion/solar_configuration.dart';
 
 MpptGattService profile(MpptFamily family,
         {bool writable = true, bool notify = true}) =>
@@ -12,6 +13,24 @@ MpptGattService profile(MpptFamily family,
     ]);
 
 void main() {
+  test(
+      'Reported DC-DC, hybrid and AC identities are distinguished without accepting unsupported telemetry',
+      () {
+    Map<String, Object?> identity(int type) =>
+        {'family': 'chargerConnect', 'deviceType': type};
+    expect(reportedControllerKind(identity(5)), ControllerKind.dcDc);
+    expect(reportedControllerKind(identity(17)), ControllerKind.dcDc);
+    expect(reportedControllerKind(identity(16)), ControllerKind.hybrid);
+    expect(reportedControllerKind(identity(4)), ControllerKind.hybrid);
+    expect(controllerConnectionMessage(identity(5)),
+        contains('DC-DC identificat'));
+    expect(controllerConnectionMessage(identity(6)),
+        contains('AC-DC identificat'));
+    expect(reportedControllerKind({'family': 'solarLife', 'deviceType': 5}),
+        isNull);
+    expect(reportedControllerKind({'name': 'BT10', 'deviceType': 5}), isNull);
+    expect(reportedControllerKind(identity(99)), isNull);
+  });
   test(
       'Physical model survives restart, rename and association; old records remain unknown',
       () {

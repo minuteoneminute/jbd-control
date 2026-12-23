@@ -24,6 +24,8 @@ enum DemoScenario {
   clouds('Nori', 'Producția scade; bateria completează energia necesară.'),
   night('Noapte', 'Bateria alimentează sistemul, iar solarul este în repaus.'),
   demand('Consum ridicat', 'Solarul și bateria lucrează împreună.'),
+  extraInput('Altă sursă',
+      'Bateria primește mai mult decât livrează controlerul; aportul suplimentar este estimat.'),
   alert('Alertă', 'Exemplu de temperatură ridicată și avertizări.');
 
   final String label, description;
@@ -73,6 +75,7 @@ class SystemDemo extends ChangeNotifier {
         DemoScenario.clouds => 160 + _ripple,
         DemoScenario.night => 0,
         DemoScenario.demand => 620 + _ripple,
+        DemoScenario.extraInput => 160 + _ripple,
         DemoScenario.alert => 260 + _ripple,
       };
   double get batteryWatts => switch (scenario) {
@@ -80,6 +83,7 @@ class SystemDemo extends ChangeNotifier {
         DemoScenario.clouds => -180 + _ripple,
         DemoScenario.night => -285 + _ripple,
         DemoScenario.demand => -710 + _ripple,
+        DemoScenario.extraInput => 550 + _ripple,
         DemoScenario.alert => 80 + _ripple,
       };
 
@@ -147,6 +151,8 @@ class SystemDemo extends ChangeNotifier {
         s.device.batteryId != batteryId) return null;
     return SystemSnapshot.simulated(
         time: b.time,
+        hasSolarInput: s.kind.hasSolar,
+        hasDcDc: s.kind != ControllerKind.solar,
         solarW: s.sample!.outputPower!,
         solarA: s.sample!.chargeCurrent!,
         batteryW: b.power,

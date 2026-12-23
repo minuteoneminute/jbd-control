@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'mppt_models.dart';
+import 'mppt_identification.dart';
+import 'solar_configuration.dart';
 import 'mppt_store.dart';
 import 'mppt_transport.dart';
 import 'reading_schedule.dart';
@@ -77,6 +79,11 @@ class MpptSession extends ChangeNotifier {
     _closing = source.close().catchError((Object _) {});
     notifyListeners();
   }
+
+  ControllerKind get kind =>
+      device.specifications?.kind ??
+      reportedControllerKind(diagnostic) ??
+      ControllerKind.solar;
 
   bool get fresh =>
       connected &&

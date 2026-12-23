@@ -13,6 +13,9 @@ import 'package:jbd_companion/solar_setup_page.dart';
 import 'package:jbd_companion/demo_system.dart';
 import 'package:jbd_companion/main.dart';
 import 'package:jbd_companion/energy_flow.dart';
+import 'package:jbd_companion/smart_manager.dart';
+import 'package:jbd_companion/controller.dart';
+import 'controller_test.dart' show MemoryStore;
 import 'mppt_controller_test.dart'
     show MemoryMpptStore, IdentifiedFakeMpptTransport;
 import 'readability_ui_test.dart' show capture;
@@ -80,6 +83,18 @@ void main() {
       () {
     expect(mpptCatalog, hasLength(16));
     expect(mpptCatalog.map((e) => e.id).toSet(), hasLength(16));
+    expect(bluetoothMpptCatalog, hasLength(10));
+    expect(
+        bluetoothMpptCatalog.any((e) => e.bluetooth == CatalogBluetooth.none),
+        isFalse);
+    expect(
+        bluetoothMpptCatalog
+            .firstWhere((e) => e.id == 'bs126030')
+            .specifications(12)
+            .dcDcAmps,
+        60);
+    expect(bluetoothMpptCatalog.firstWhere((e) => e.id == 'm2430').kind,
+        ControllerKind.hybrid);
     for (final e in mpptCatalog) {
       expect(e.source, startsWith('https://www.ronicenergy.com/cumpara/'));
       for (final v in e.voltages) {
@@ -224,8 +239,7 @@ void main() {
     demo.dispose();
   });
 
-  testWidgets(
-      'Custom controller accepts Romanian decimal input and manual mode',
+  testWidgets('Custom connected controller accepts Romanian decimal input',
       (t) async {
     MpptSetup? chosen;
     await t.pumpWidget(MaterialApp(
@@ -246,15 +260,11 @@ void main() {
     await t.enterText(inputs.at(1), '40');
     await t.enterText(inputs.at(2), '95,5');
     await t.enterText(inputs.at(3), '520');
-    await t.ensureVisible(find.byType(SwitchListTile));
-    await t.pumpAndSettle();
-    await t.tap(find.byType(SwitchListTile));
-    await t.pumpAndSettle();
     await t.ensureVisible(find.byKey(const Key('save-mppt-profile')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('save-mppt-profile')));
     await t.pumpAndSettle();
-    expect(chosen!.manual, isTrue);
+    expect(chosen!.manual, isFalse);
     expect(chosen!.specifications.maxPvVoltage, 95.5);
     expect(chosen!.catalogId, isNull);
   });
@@ -350,6 +360,132 @@ void main() {
         (await SharedPreferences.getInstance())
             .getStringList('ronicMpptDevices'),
         isNull);
+  });
+
+  testWidgets(
+      'Only Bluetooth models are offered after connecting and cancellation keeps the live session',
+      (t) async {
+    final b = BmsController(store: MemoryStore(), automaticPolling: false)
+      ..ready = true;
+    final m = MpptController(
+        store: MemoryMpptStore(),
+        automaticPolling: false,
+        factory: (_) async =>
+            IdentifiedFakeMpptTransport(MpptFamily.solarLife));
+    await m.initialize();
+    final session = await m.add(const SavedMppt(
+        'connected', 'Controler', MpptFamily.solarLife,
+        autoDetect: true));
+    await session.start();
+    expect(session.fresh, isTrue);
+    await t.pumpWidget(JbdApp(controller: b, mpptController: m));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(NavigationDestination, 'Dispozitive'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('add-controller')));
+    await t.pumpAndSettle();
+    expect(find.byType(MpptDevicePicker), findsOneWidget);
+    expect(find.byType(MpptCatalogPage), findsNothing);
+    Navigator.of(t.element(find.byType(MpptDevicePicker))).pop(session);
+    await t.pumpAndSettle();
+    expect(find.byType(MpptCatalogPage), findsOneWidget);
+    await t.enterText(find.byKey(const Key('catalog-search')), 'RS48');
+    await t.pumpAndSettle();
+    expect(find.text('RONIC RS48L60'), findsNothing);
+    expect(find.textContaining('Modelul nu este în listă'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(session.fresh, isTrue);
+    expect(session.device.specifications, isNull);
+    expect(m.sessions, hasLength(1));
+    await t.tap(find.byTooltip('Opțiuni controler'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Alege / schimbă modelul'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('catalog-search')), 'WIN40100');
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('catalog-win40100')));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('save-mppt-profile')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('save-mppt-profile')));
+    await t.pumpAndSettle();
+    expect(session.device.model, MpptModel.win40100K);
+    expect(session.device.loadOutputAbsent, isTrue);
+    expect(session.fresh, isTrue);
+    const custom = MpptSetup(MpptSpecifications(
+        name: 'Încărcător propriu', chargeAmps: 30, kind: ControllerKind.dcDc));
+    await assignConnectedMpptModel(m, session, custom);
+    expect(session.device.catalogId, isNull);
+    expect(session.device.model, isNull);
+    expect(session.device.specifications!.kind, ControllerKind.dcDc);
+    expect(session.device.specifications!.maxPvVoltage, isNull);
+    final reloaded =
+        MpptController(store: MemoryMpptStore(), automaticPolling: false);
+    await reloaded.initialize();
+    expect(reloaded.sessions.single.kind, ControllerKind.dcDc);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    b.dispose();
+    m.dispose();
+    reloaded.dispose();
+  });
+
+  test(
+      'Post-connection model assignment rejects foreign family and unconfirmed sessions',
+      () async {
+    final m = MpptController(
+        isolated: true, store: MemoryMpptStore(), automaticPolling: false);
+    await m.initialize();
+    final session = await m.add(const SavedMppt(
+        'M', 'Controler', MpptFamily.solarLife,
+        autoDetect: true));
+    final win = mpptCatalog.firstWhere((e) => e.id == 'win2075');
+    await expectLater(
+        assignConnectedMpptModel(
+            m, session, MpptSetup(win.specifications(12), model: win.model)),
+        throwsStateError);
+    await m.update(session, session.device.copy(autoDetect: false));
+    final foreign = mpptCatalog.firstWhere((e) => e.id == 'ms2420');
+    await expectLater(
+        assignConnectedMpptModel(m, session,
+            MpptSetup(foreign.specifications(12), model: foreign.model)),
+        throwsFormatException);
+    expect(session.device.specifications, isNull);
+    m.dispose();
+  });
+
+  testWidgets('Custom DC-DC needs no invented solar voltage or panel rating',
+      (t) async {
+    MpptSetup? chosen;
+    await t.pumpWidget(MaterialApp(
+        home: Builder(
+            builder: (context) => Scaffold(
+                body: TextButton(
+                    onPressed: () async {
+                      chosen = await Navigator.push<MpptSetup>(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const MpptProfilePage()));
+                    },
+                    child: const Text('Open'))))));
+    await t.tap(find.text('Open'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('controller-kind')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('DC-DC').last);
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextFormField).at(0), 'DC-DC 30 A');
+    await t.enterText(find.byType(TextFormField).at(1), '30');
+    await t.ensureVisible(find.byKey(const Key('save-mppt-profile')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('save-mppt-profile')));
+    await t.pumpAndSettle();
+    expect(chosen!.specifications.kind, ControllerKind.dcDc);
+    expect(chosen!.specifications.maxPvVoltage, isNull);
+    expect(chosen!.specifications.maxPvWatts, isNull);
+    expect(MpptSpecifications.fromJson(chosen!.specifications.toJson()).kind,
+        ControllerKind.dcDc);
   });
 
   testWidgets(

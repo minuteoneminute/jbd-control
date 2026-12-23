@@ -1,12 +1,26 @@
+enum ControllerKind {
+  solar('MPPT'),
+  dcDc('DC-DC'),
+  hybrid('DC-DC + MPPT');
+
+  final String label;
+  const ControllerKind(this.label);
+  bool get hasSolar => this != dcDc;
+}
+
 /// User-entered equipment data, never a source of live telemetry or BLE writes.
 class MpptSpecifications {
   final String name;
-  final double chargeAmps, maxPvVoltage, systemVoltage;
+  final double chargeAmps, systemVoltage;
+  final double? maxPvVoltage, dcDcAmps;
+  final ControllerKind kind;
   final double? maxPvWatts;
   const MpptSpecifications(
       {required this.name,
       required this.chargeAmps,
-      required this.maxPvVoltage,
+      this.maxPvVoltage,
+      this.kind = ControllerKind.solar,
+      this.dcDcAmps,
       this.systemVoltage = 12,
       this.maxPvWatts});
 
@@ -15,12 +29,15 @@ class MpptSpecifications {
         name.length > 80 ||
         [
           chargeAmps,
-          maxPvVoltage,
+          if (maxPvVoltage != null) maxPvVoltage!,
+          if (dcDcAmps != null) dcDcAmps!,
           systemVoltage,
           if (maxPvWatts != null) maxPvWatts!
         ].any((v) => !v.isFinite || v <= 0) ||
         chargeAmps > 1000 ||
-        maxPvVoltage > 2000 ||
+        (kind.hasSolar && maxPvVoltage == null) ||
+        (maxPvVoltage ?? 0) > 2000 ||
+        (dcDcAmps ?? 0) > 1000 ||
         systemVoltage > 200 ||
         (maxPvWatts ?? 0) > 1000000) {
       throw const FormatException('Verifică parametrii controlerului.');
@@ -32,13 +49,20 @@ class MpptSpecifications {
         'chargeAmps': chargeAmps,
         'maxPvVoltage': maxPvVoltage,
         'systemVoltage': systemVoltage,
+        'kind': kind.name,
+        'dcDcAmps': dcDcAmps,
         'maxPvWatts': maxPvWatts
       };
   factory MpptSpecifications.fromJson(Map<String, dynamic> j) {
     final value = MpptSpecifications(
         name: j['name'] as String,
         chargeAmps: (j['chargeAmps'] as num).toDouble(),
-        maxPvVoltage: (j['maxPvVoltage'] as num).toDouble(),
+        maxPvVoltage: (j['maxPvVoltage'] as num?)?.toDouble(),
+        kind: ControllerKind.values
+                .where((k) => k.name == j['kind'])
+                .firstOrNull ??
+            ControllerKind.solar,
+        dcDcAmps: (j['dcDcAmps'] as num?)?.toDouble(),
         systemVoltage: (j['systemVoltage'] as num).toDouble(),
         maxPvWatts: (j['maxPvWatts'] as num?)?.toDouble());
     value.validate();
@@ -91,9 +115,11 @@ class SolarArray {
 
   List<String> notices(MpptSpecifications? controller) => [
         if (controller != null &&
+            controller.kind.hasSolar &&
+            controller.maxPvVoltage != null &&
             totalVoc != null &&
-            totalVoc! >= controller.maxPvVoltage)
-          'Voc total atinge sau depășește limita controlerului (${controller.maxPvVoltage.toStringAsFixed(0)} V).',
+            totalVoc! >= controller.maxPvVoltage!)
+          'Voc total atinge sau depășește limita controlerului (${controller.maxPvVoltage!.toStringAsFixed(0)} V).',
         if (controller?.maxPvWatts != null &&
             totalWatts > controller!.maxPvWatts!)
           'Puterea instalată depășește valoarea declarată pentru acest controler la ${controller.systemVoltage.toStringAsFixed(0)} V.',

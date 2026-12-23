@@ -107,7 +107,8 @@ class SavedMppt {
           String? catalogId,
           MpptSpecifications? specifications,
           SolarArray? panels,
-          bool clearModel = false}) =>
+          bool clearModel = false,
+          bool clearCatalog = false}) =>
       SavedMppt(id, name ?? this.name, family ?? this.family,
           batteryId: unlink ? null : batteryId ?? this.batteryId,
           batteryPort: unlink || (family != null && family != this.family)
@@ -115,7 +116,7 @@ class SavedMppt {
               : batteryPort ?? this.batteryPort,
           autoDetect: autoDetect ?? this.autoDetect,
           manual: manual,
-          catalogId: catalogId ?? this.catalogId,
+          catalogId: clearCatalog ? null : catalogId ?? this.catalogId,
           specifications: specifications ?? this.specifications,
           panels: panels ?? this.panels,
           model: clearModel ||

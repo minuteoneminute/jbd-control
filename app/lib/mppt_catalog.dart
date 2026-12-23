@@ -19,12 +19,16 @@ class MpptCatalogEntry {
   final Map<int, double> pvWatts;
   final CatalogBluetooth bluetooth;
   final MpptModel? model;
+  final ControllerKind kind;
+  final double? dcDcAmps;
   const MpptCatalogEntry(this.id, this.name, this.sourcePath, this.amps,
       this.maxPvV, this.voltages, this.pvWatts, this.bluetooth,
-      {this.model});
+      {this.model, this.kind = ControllerKind.solar, this.dcDcAmps});
   String get source => 'https://www.ronicenergy.com/cumpara/$sourcePath';
   MpptSpecifications specifications(double voltage) => MpptSpecifications(
       name: name,
+      kind: kind,
+      dcDcAmps: dcDcAmps,
       chargeAmps: amps,
       maxPvVoltage: maxPvV,
       systemVoltage: voltage,
@@ -121,7 +125,9 @@ const mpptCatalog = <MpptCatalogEntry>[
       50,
       [12],
       {12: 430},
-      CatalogBluetooth.optional),
+      CatalogBluetooth.optional,
+      kind: ControllerKind.hybrid,
+      dcDcAmps: 60),
   MpptCatalogEntry(
       'm2430',
       'RONIC M2430ND',
@@ -130,7 +136,9 @@ const mpptCatalog = <MpptCatalogEntry>[
       60,
       [12, 24],
       {12: 450, 24: 900},
-      CatalogBluetooth.included),
+      CatalogBluetooth.included,
+      kind: ControllerKind.hybrid,
+      dcDcAmps: 30),
   MpptCatalogEntry(
       'bl912',
       'RONIC BL-912',
@@ -186,6 +194,10 @@ const mpptCatalog = <MpptCatalogEntry>[
       {12: 1120, 24: 2240, 36: 3360, 48: 4480},
       CatalogBluetooth.none),
 ];
+
+// Legacy non-Bluetooth entries remain available for decoding saved profiles only.
+Iterable<MpptCatalogEntry> get bluetoothMpptCatalog =>
+    mpptCatalog.where((e) => e.bluetooth != CatalogBluetooth.none);
 
 class MpptSetup {
   final MpptSpecifications specifications;

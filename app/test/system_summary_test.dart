@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jbd_companion/system_summary.dart';
 import 'package:jbd_companion/mppt_models.dart';
 import 'package:jbd_companion/protocol.dart';
+import 'package:jbd_companion/solar_configuration.dart';
 import 'monitoring_test.dart' show reading;
 
 void main() {
@@ -122,5 +123,82 @@ void main() {
     expect(e.batteryInWh, 0);
     e.add(snapshot(time.add(const Duration(seconds: 20)), 2)!);
     expect(e.batteryInWh, closeTo(26 * 10 / 3600, 1e-10));
+  });
+  test(
+      'Additional input uses every selected battery-side output and a current tolerance, never PV power',
+      () {
+    final combined = snapshot(time, 12, sources: [
+      source('solar', time, current: 4),
+      source('dcdc', time, current: 3)
+    ])!;
+    expect(combined.additionalCandidate!.amps, 5);
+    expect(combined.additionalCandidate!.watts, 65);
+    expect(snapshot(time, 4.9)!.additionalCandidate, isNull);
+    expect(snapshot(time, 0)!.additionalCandidate, isNull);
+    expect(snapshot(time, -4)!.additionalCandidate, isNull);
+    expect(
+        snapshot(time, 105, sources: [source('large', time, current: 100)])!
+            .additionalCandidate,
+        isNull);
+    expect(
+        snapshot(time, 12, sources: [
+          source('old', time.subtract(const Duration(seconds: 4)))
+        ])!
+            .additionalCandidate,
+        isNull);
+    final dual = snapshot(time, 12, sources: [
+      source('dual', time, dual: true, port: MpptBatteryPort.auxiliary)
+    ])!;
+    expect(dual.additionalCandidate!.amps, 10.5);
+  });
+  test(
+      'Additional branch requires distinct sustained readings, and resets on noise, gaps and pause',
+      () {
+    final e = SystemEnergySession('system');
+    SystemSnapshot at(int second, [double current = 12]) =>
+        snapshot(time.add(Duration(seconds: second)), current)!;
+    e.add(at(0));
+    e.add(at(0));
+    e.add(at(6));
+    expect(e.additionalInput, isNull);
+    e.add(at(8));
+    expect(e.additionalInput!.amps, 8);
+    e.add(at(10, 4.5));
+    expect(e.additionalInput, isNull);
+    e.add(at(12));
+    e.add(at(16));
+    e.add(at(18));
+    expect(e.additionalInput, isNotNull);
+    // Even a duplicate aggregate time must clear a newly unsynchronised read.
+    e.add(snapshot(time.add(const Duration(seconds: 22)), 12,
+        sources: [source('solar', time.add(const Duration(seconds: 18)))])!);
+    expect(e.additionalInput, isNull);
+    e.add(at(24));
+    e.add(at(28));
+    e.add(at(30));
+    expect(e.additionalInput, isNotNull);
+    e.add(at(90));
+    expect(e.additionalInput, isNull);
+    e.add(at(94));
+    e.add(at(96));
+    expect(e.additionalInput, isNotNull);
+    e.pause(at: time.add(const Duration(seconds: 97)));
+    expect(e.additionalInput, isNull);
+  });
+  test(
+      'DC-DC and hybrid classification never turns their battery output into PV production',
+      () {
+    final s = SystemSnapshot.combine(
+        battery: battery(time, 12),
+        batteryFresh: true,
+        demo: false,
+        sources: [
+          SystemSolarSource('dc', source('dc', time).sample, true, null,
+              kind: ControllerKind.dcDc)
+        ])!;
+    expect(s.hasSolarInput, isFalse);
+    expect(s.hasDcDc, isTrue);
+    expect(
+        s.solarW, 52); // Legacy field stores monitored controller output only.
   });
 }

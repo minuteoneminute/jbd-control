@@ -1,4 +1,5 @@
 import 'mppt_models.dart';
+import 'solar_configuration.dart';
 
 class MpptGattCharacteristic {
   final String uuid;
@@ -43,4 +44,30 @@ MpptFamily selectMpptGattProfile(Iterable<MpptGattService> services) {
         'Dispozitivul oferă mai multe profiluri cunoscute. Alege manual aplicația/profilul MPPT în selector.');
   }
   return candidates.single;
+}
+
+/// Only a validated protocol identity is used; a BT10 advertisement is not a type.
+ControllerKind? reportedControllerKind(Map<String, Object?> diagnostic) {
+  if (diagnostic['family'] != MpptFamily.chargerConnect.name) return null;
+  return switch (diagnostic['deviceType']) {
+    4 || 16 => ControllerKind.hybrid,
+    5 || 17 => ControllerKind.dcDc,
+    1 || 2 || 3 || 7 => ControllerKind.solar,
+    _ => null,
+  };
+}
+
+String controllerConnectionMessage(Map<String, Object?> diagnostic) {
+  final kind = reportedControllerKind(diagnostic);
+  if (kind == ControllerKind.dcDc) {
+    return 'Încărcător DC-DC identificat. Citirea acestui tip nu este încă disponibilă.';
+  }
+  if (kind == ControllerKind.hybrid && diagnostic['deviceType'] == 4) {
+    return 'Controler hibrid DC-DC + MPPT identificat. Citirea acestui tip nu este încă disponibilă.';
+  }
+  if (diagnostic['family'] == MpptFamily.chargerConnect.name &&
+      diagnostic['deviceType'] == 6) {
+    return 'Încărcător AC-DC identificat. Citirea acestui tip nu este încă disponibilă.';
+  }
+  return 'Conectarea nu a reușit. Verifică dispozitivul și reîncearcă.';
 }

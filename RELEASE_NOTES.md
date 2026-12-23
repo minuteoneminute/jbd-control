@@ -1,3 +1,12 @@
+# Ronic Smart Manager 1.7.0
+
+- Conectare în ordinea scanare → citire validată → alegerea modelului. Poți închide lista și alege ori schimba modelul ulterior, fără a pierde conexiunea.
+- Lista de selecție include doar cele 10 modele cu Bluetooth inclus sau prin modul opțional; configurațiile vechi se păstrează.
+- MPPT, DC-DC și hibrid în aceeași zonă „Controler”, cu tip discret și profil personalizat. Identificarea protocolului rămâne separată de modelul declarat; tipurile încă nesuportate sunt explicate fără măsurători inventate.
+- Ramură grafică „Altă sursă” cu aport suplimentar estimat în A și W când încărcarea netă a bateriei depășește ieșirile monitorizate. Folosește numai surse asociate, valide și apropiate în timp, cu marjă de variație și confirmare repetată. Diferența nu identifică automat un încărcător AC-DC.
+- Scenariu demo „Altă sursă”, păstrând sistemul pe 12 V și toate detaliile bateriei. Etichetele energiei livrate se referă la controlere, pentru a putea include și surse nesolare.
+- Același pachet Android, aceeași semnătură și versiune superioară pentru actualizarea aplicației existente. Verificarea fizică a controlerelor rămâne necesară.
+
 # Ronic Smart Manager 1.6.0
 
 - Butonul Android Înapoi revine prin formularele și paginile demo înainte de a închide simularea.

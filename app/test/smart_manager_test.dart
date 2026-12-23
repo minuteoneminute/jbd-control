@@ -161,9 +161,10 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Construiește-ți sistemul'), findsOneWidget);
     await rootTab(t, 'Dispozitive');
-    await t.tap(find.text('Solar'));
+    await t.tap(find.text('Controler'));
     await t.pumpAndSettle();
-    expect(find.byType(MpptCatalogPage), findsOneWidget);
+    expect(find.byType(MpptDevicePicker), findsOneWidget);
+    expect(find.byType(MpptCatalogPage), findsNothing);
     expect(find.byType(DropdownButtonFormField<String>), findsNothing);
     for (final word in ['OLYS', 'Lumiax', 'ChargePro', 'SolarLife']) {
       expect(find.textContaining(word), findsNothing);
@@ -378,11 +379,12 @@ void main() {
       expect(find.text('27.5 °C'), findsOneWidget);
       expect(find.text('Energie în perioada conectată'), findsNothing);
       await capture(t, key, 'battery_only_${brightness.name}');
-      await t.ensureVisible(find.text('Adaugă MPPT'));
+      await t.ensureVisible(find.text('Adaugă controler'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Adaugă MPPT'));
+      await t.tap(find.text('Adaugă controler'));
       await t.pumpAndSettle();
-      expect(find.byType(MpptCatalogPage), findsOneWidget);
+      expect(find.byType(MpptDevicePicker), findsOneWidget);
+      expect(find.byType(MpptCatalogPage), findsNothing);
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
       expect(find.byType(BatteryFlowDiagram), findsOneWidget);

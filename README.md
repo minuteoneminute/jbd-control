@@ -8,7 +8,11 @@ Integrare Android în română pentru baterii JBD/BMS Monitoring și controlere 
 
 Panoul **Energie** permite folosirea bateriei, a unuia sau mai multor MPPT-uri ori a ambelor. Pagina **Baterie** păstrează funcțiile existente. Dispozitivele sunt asociate explicit după cablarea fizică; sursele și citirile vechi sunt etichetate separat. Compatibilitatea cu MPPT-urile fizice ale utilizatorului este încă în verificare.
 
-La **Dispozitive → Solar**, alegi controlerul din catalogul offline Ronic Energy (16 modele), tensiunea nominală și conectarea Bluetooth sau salvarea fără date live. Pentru alt echipament există **Alt model / model personalizat** cu parametrii de pe etichetă. Alegerea modelului nu înlocuiește identificarea Bluetooth; WIN40100-K și WIN60100-K rămân fără ieșire LOAD.
+La **Dispozitive → Controler**, scanezi și conectezi echipamentul, apoi alegi modelul de pe etichetă din cele **10 modele cu Bluetooth** inclus sau opțional. Poți închide selecția și alege ulterior din opțiunile controlerului. Există și **Alt model / model personalizat** cu parametrii proprii și tip MPPT, DC-DC sau hibrid. Identificarea Bluetooth rămâne independentă de modelul ales; WIN40100-K și WIN60100-K rămân fără ieșire LOAD. Configurațiile vechi fără Bluetooth se păstrează la actualizare.
+
+DC-DC și hibrid folosesc aceeași zonă, cu o etichetă discretă. Tipurile raportate prin Bluetooth sunt recunoscute acolo unde protocolul permite; un tip a cărui citire nu este suportată rămâne explicit indisponibil. Clasificarea și alegerea unui model nu adaugă suport radio sau comenzi.
+
+Când bateria primește mai mult curent decât ieșirile monitorizate și asociate, graficul poate adăuga **Altă sursă · aport suplimentar estimat**. Diferența trebuie să depășească o marjă de variație și să se mențină în citiri apropiate în timp. Se afișează amperi și wați estimați, fără a identifica automat un încărcător AC-DC și fără a inventa consumul sistemului. În demo, scenariul **Altă sursă** arată acest caz.
 
 Atinge panourile din grafică sau intră în detaliile controlerului pentru a configura modelul panoului, puterea, Vmp, Imp, Voc, Isc și legarea serie/paralel. Puterea instalată (Wp) rămâne separată de producția măsurată. Demo-ul și exemplele din ghid sunt pe **12 V**, cu baterie LiFePO4 de **4 celule**. Catalogul poate fi explorat și din scenariile demo, fără acces Bluetooth sau modificarea datelor reale.
 

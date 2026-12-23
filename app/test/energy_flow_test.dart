@@ -6,6 +6,8 @@ import 'package:jbd_companion/system_summary.dart';
 import 'package:jbd_companion/protocol.dart';
 import 'package:jbd_companion/palette.dart';
 import 'monitoring_test.dart' show reading;
+import 'package:flutter/services.dart';
+import 'readability_ui_test.dart' show capture;
 
 SystemSnapshot flow(double current) {
   final time = DateTime.now().subtract(const Duration(seconds: 1));
@@ -25,6 +27,58 @@ SystemSnapshot flow(double current) {
 }
 
 void main() {
+  setUpAll(() async {
+    await (FontLoader('Lato')
+          ..addFont(rootBundle.load('assets/fonts/Lato-Regular.ttf'))
+          ..addFont(rootBundle.load('assets/fonts/Lato-Bold.ttf')))
+        .load();
+  });
+  for (final brightness in Brightness.values) {
+    testWidgets(
+        'Extra input branch is estimated and readable in ${brightness.name}',
+        (t) async {
+      await t.binding.setSurfaceSize(const Size(360, 480));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final semantics = t.ensureSemantics();
+      final key = GlobalKey();
+      final snapshot = flow(12);
+      final energy = SystemEnergySession('extra');
+      for (final seconds in [0, 3, 6]) {
+        energy.add(SystemSnapshot.simulated(
+            time: snapshot.time.add(Duration(seconds: seconds)),
+            solarW: snapshot.solarW,
+            solarA: snapshot.solarA,
+            batteryW: snapshot.batteryW,
+            batteryA: snapshot.batteryA));
+      }
+      await t.pumpWidget(RepaintBoundary(
+          key: key,
+          child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: ronicTheme(brightness: brightness),
+              home: Scaffold(
+                  body: MediaQuery(
+                      data: const MediaQueryData(disableAnimations: true),
+                      child: Center(
+                          child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: EnergyFlowDiagram(
+                                  snapshot: snapshot,
+                                  additionalInput: energy.additionalInput,
+                                  soc: 78,
+                                  panelWatts: 60))))))));
+      await t.pumpAndSettle();
+      expect(
+          find.bySemanticsLabel(RegExp(
+              '.*Aport suplimentar estimat: 104.0 wați, 8.00 amperi.*Sursa nu este identificată.*')),
+          findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('.*AC-DC.*')), findsNothing);
+      expect(t.takeException(), isNull);
+      await capture(t, key, 'extra_input_${brightness.name}');
+      await t.pumpWidget(const SizedBox());
+      semantics.dispose();
+    });
+  }
   testWidgets(
       'Battery-only flow opens battery details and stops on stale readings',
       (t) async {
