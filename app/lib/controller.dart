@@ -82,6 +82,32 @@ class BmsController extends ChangeNotifier {
   Timer? _timer, _reconnect;
   final List<SavedBattery> batteries = [];
   SavedBattery? selected;
+  SavedBattery? get reconnectTarget {
+    if (selected != null && selected!.id != 'demo') return selected;
+    final last = _prefs?.getString('last');
+    return batteries.where((b) => b.id == last && b.id != 'demo').firstOrNull ??
+        (batteries.length == 1 && batteries.single.id != 'demo'
+            ? batteries.single
+            : null);
+  }
+
+  bool get canReconnect =>
+      ready &&
+      !isolated &&
+      !connected &&
+      !connecting &&
+      !busy &&
+      !_opening &&
+      !testingConnection &&
+      reconnectTarget != null;
+
+  Future<void> reconnectLastBattery() async {
+    if (!canReconnect) return;
+    final battery = reconnectTarget!;
+    await connect(battery.id, battery.name,
+        connectionOptions: battery.connectionOptions);
+  }
+
   BatterySample? sample;
   List<BatterySample> history = [];
   List<Map<String, Object?>> events = [];
@@ -175,7 +201,8 @@ class BmsController extends ChangeNotifier {
             AlertSettings.fromJson(Map<String, dynamic>.from(entry.value));
       }
       final last = _prefs?.getString('last');
-      selected = batteries.where((b) => b.id == last).firstOrNull;
+      selected = batteries.where((b) => b.id == last).firstOrNull ??
+          (batteries.length == 1 ? batteries.single : null);
       await store.open();
       if (selected != null) await loadHistory();
     } catch (e) {

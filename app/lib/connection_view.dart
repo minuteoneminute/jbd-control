@@ -61,15 +61,21 @@ Future<void> showDiagnosticDetails(BuildContext context, String detail,
 class ConnectionHeader extends StatelessWidget {
   final BmsController controller;
   final VoidCallback onSelect;
+  final VoidCallback? onReconnect;
   const ConnectionHeader(
-      {super.key, required this.controller, required this.onSelect});
+      {super.key,
+      required this.controller,
+      required this.onSelect,
+      this.onReconnect});
   @override
   Widget build(BuildContext context) {
     final c = controller;
+    final showReconnect = !c.connected && c.reconnectTarget != null;
+    final battery = showReconnect ? c.reconnectTarget : c.selected;
     final captionStyle =
         TextStyle(fontSize: 12, height: 1.35, color: context.tones.muted);
     final label = connectionCaption(
-        hasBattery: c.selected != null,
+        hasBattery: battery != null,
         connected: c.connected,
         connecting: c.connecting,
         reconnecting: c.reconnecting,
@@ -80,53 +86,77 @@ class ConnectionHeader extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 2, 20, 10),
         child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
-            child: Tooltip(
-                message:
-                    '${c.selected?.name ?? "Nicio baterie selectată"}\n$label',
-                child: InkWell(
-                    onTap: onSelect,
-                    borderRadius: BorderRadius.circular(12),
-                    child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Row(children: [
-                          Icon(
-                              c.reconnecting
-                                  ? Icons.sync
-                                  : c.fresh
-                                      ? Icons.bluetooth_connected
-                                      : Icons.bluetooth_disabled,
-                              color: c.fresh
-                                  ? context.tones.accentGreen
-                                  : context.tones.muted,
-                              size: 20),
-                          const SizedBox(width: 10),
-                          Expanded(
-                              child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                Text(
-                                    c.selected?.name ??
-                                        'Nicio baterie selectată',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600)),
-                                Text(label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: captionStyle),
-                              ])),
-                          if (c.connecting)
-                            const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2))
-                          else
-                            Icon(Icons.expand_more_rounded,
-                                color: context.tones.muted),
-                        ]))))));
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [
+                    Expanded(
+                        child: Tooltip(
+                            message: showReconnect
+                                ? 'Reconectează ${c.reconnectTarget!.name}'
+                                : '${battery?.name ?? "Nicio baterie selectată"}\n$label',
+                            child: InkWell(
+                                key: const Key('selected-battery'),
+                                onTap: showReconnect ? onReconnect : onSelect,
+                                borderRadius: BorderRadius.circular(12),
+                                child: Padding(
+                                    padding:
+                                        const EdgeInsets.symmetric(vertical: 6),
+                                    child: Row(children: [
+                                      Icon(
+                                          c.reconnecting
+                                              ? Icons.sync
+                                              : c.fresh
+                                                  ? Icons.bluetooth_connected
+                                                  : Icons.bluetooth_disabled,
+                                          color: c.fresh
+                                              ? context.tones.accentGreen
+                                              : context.tones.muted,
+                                          size: 20),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                          child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                            Text(
+                                                battery?.name ??
+                                                    'Nicio baterie selectată',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                    fontSize: 16,
+                                                    fontWeight:
+                                                        FontWeight.w600)),
+                                            Text(label,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: captionStyle),
+                                          ])),
+                                      if (c.connecting)
+                                        const SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                                strokeWidth: 2))
+                                    ]))))),
+                    IconButton(
+                        tooltip: 'Alege altă baterie',
+                        onPressed: onSelect,
+                        icon: Icon(Icons.expand_more_rounded,
+                            color: context.tones.muted)),
+                  ]),
+                  if (showReconnect) ...[
+                    const SizedBox(height: 6),
+                    FilledButton.icon(
+                        key: const Key('reconnect-battery'),
+                        onPressed: onReconnect,
+                        icon: const Icon(Icons.bluetooth_connected),
+                        label: Text(c.connecting
+                            ? 'Se conectează…'
+                            : 'Reconectează bateria')),
+                  ],
+                ])));
   }
 }
 

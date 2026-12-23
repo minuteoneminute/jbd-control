@@ -585,7 +585,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     : LayoutBuilder(
                         builder: (context, box) => Column(children: [
                               ConnectionHeader(
-                                  controller: c, onSelect: devices),
+                                  controller: c,
+                                  onSelect: devices,
+                                  onReconnect: c.canReconnect
+                                      ? () => run(c.reconnectLastBattery)
+                                      : null),
                               if (c.demo ||
                                   c.storageError.isNotEmpty ||
                                   updater.available ||

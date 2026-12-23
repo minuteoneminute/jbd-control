@@ -9,11 +9,13 @@ import 'system_summary.dart';
 class BatteryFlowDiagram extends StatefulWidget {
   final BatterySample sample;
   final bool fresh;
+  final bool reconnect;
   final VoidCallback onBatteryTap;
   const BatteryFlowDiagram(
       {super.key,
       required this.sample,
       required this.fresh,
+      this.reconnect = false,
       required this.onBatteryTap});
 
   @override
@@ -27,6 +29,7 @@ class _BatteryFlowDiagramState extends State<BatteryFlowDiagram>
 
   void _updateMotion() {
     if (widget.fresh &&
+        widget.sample.power.abs() > .5 &&
         !MediaQuery.disableAnimationsOf(context) &&
         TickerMode.of(context)) {
       if (!motion.isAnimating) motion.repeat();
@@ -63,30 +66,94 @@ class _BatteryFlowDiagramState extends State<BatteryFlowDiagram>
               '${widget.sample.power.abs().toStringAsFixed(1)} wați, '
               '${_batteryDirection(widget.sample.power)}.'
           : 'Baterie: ultima citire, date neactuale.',
-      child: AspectRatio(
-          aspectRatio: 320 / 190,
-          child: Stack(children: [
-            Positioned.fill(
-                child: ExcludeSemantics(
-                    child: AnimatedBuilder(
-                        animation: motion,
-                        builder: (context, _) => CustomPaint(
-                            painter: _BatteryFlowPainter(
-                                widget.sample,
-                                widget.fresh,
-                                motion.value,
-                                context.tones,
-                                Theme.of(context).brightness ==
-                                    Brightness.dark))))),
-            Positioned.fill(
-                child: Semantics(
-                    button: true,
-                    label: 'Deschide bateria',
-                    child: InkWell(
-                        key: const Key('battery-only-target'),
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: widget.onBatteryTap))),
-          ])));
+      child: LayoutBuilder(builder: (context, box) {
+        // The guide embeds a non-interactive preview in a fixed-height slot.
+        // The dashboard keeps natural height and honours enlarged text.
+        final preview = box.hasBoundedHeight;
+        final stacked = !preview &&
+            (box.maxWidth < 260 ||
+                MediaQuery.textScalerOf(context).scale(12) > 17);
+        final color = !widget.fresh
+            ? context.tones.muted
+            : widget.sample.power < -.5
+                ? context.tones.accentRed
+                : context.tones.accentGreen;
+        final temperatures = widget.sample.temperatures
+            .where((v) => v.isFinite)
+            .toList()
+          ..sort();
+        final picture = SizedBox(
+            height: 164,
+            width: stacked ? 170 : null,
+            child: ExcludeSemantics(
+                child: AnimatedBuilder(
+                    animation: motion,
+                    builder: (context, _) => CustomPaint(
+                        painter: _BatteryFlowPainter(
+                            widget.sample,
+                            widget.fresh,
+                            motion.value,
+                            context.tones,
+                            Theme.of(context).brightness ==
+                                Brightness.dark)))));
+        final values = Column(
+            crossAxisAlignment:
+                stacked ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                  widget.fresh
+                      ? _batteryDirection(widget.sample.power)
+                      : 'Ultima citire',
+                  style: TextStyle(fontSize: 12, color: context.tones.muted)),
+              const SizedBox(height: 5),
+              Text('${widget.sample.power.abs().toStringAsFixed(1)} W',
+                  style: TextStyle(
+                      fontSize: 24, fontWeight: FontWeight.w600, color: color)),
+              const SizedBox(height: 5),
+              Text('${widget.sample.current.abs().toStringAsFixed(2)} A',
+                  style: TextStyle(fontSize: 14, color: color)),
+              Text('${widget.sample.voltage.toStringAsFixed(2)} V',
+                  style: TextStyle(fontSize: 12, color: context.tones.muted)),
+              const SizedBox(height: 6),
+              Text(
+                  temperatures.isEmpty
+                      ? '— °C'
+                      : '${temperatures.last.toStringAsFixed(1)} °C',
+                  style: TextStyle(fontSize: 12, color: context.tones.muted)),
+            ]);
+        final content = Semantics(
+            button: true,
+            label:
+                widget.reconnect ? 'Reconectează bateria' : 'Deschide bateria',
+            child: InkWell(
+                key: const Key('battery-only-target'),
+                borderRadius: BorderRadius.circular(16),
+                onTap: widget.onBatteryTap,
+                child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      if (stacked) ...[picture, values] else
+                        Row(children: [
+                          Expanded(child: picture),
+                          const SizedBox(width: 14),
+                          Expanded(child: values)
+                        ]),
+                      const SizedBox(height: 4),
+                      Text(
+                          widget.reconnect
+                              ? 'Atinge pentru reconectare'
+                              : 'Atinge bateria pentru detalii',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontSize: 10, color: context.tones.muted)),
+                    ]))));
+        return preview
+            ? FittedBox(
+                fit: BoxFit.scaleDown,
+                child: SizedBox(width: 320, child: content))
+            : content;
+      }));
 }
 
 String _batteryDirection(double power) => power > .5
@@ -883,55 +950,30 @@ class _BatteryFlowPainter extends _FlowPainter {
   @override
   void paint(Canvas c, Size size) {
     c.save();
-    c.scale(size.width / 320);
+    final scale = math.min(size.width / 168, size.height / 174);
+    c.translate(
+        (size.width - 168 * scale) / 2, (size.height - 174 * scale) / 2);
+    c.scale(scale);
     final color = !fresh
         ? muted
         : sample.power < -.5
             ? palette.accentRed
             : palette.accentGreen;
     c.drawCircle(
-        const Offset(95, 92),
-        85,
+        const Offset(84, 88),
+        80,
         Paint()
-          ..shader = RadialGradient(
-                  colors: [color.withOpacity(.10), color.withOpacity(0)])
-              .createShader(const Rect.fromLTWH(10, 7, 170, 170)));
-    const box = Rect.fromLTWH(31, 27, 120, 120);
-    final positive = positiveTerminal(box), negative = negativeTerminal(box);
-    final wire = Path()
-      ..moveTo(positive.dx, positive.dy)
-      ..cubicTo(13, 30, 7, 67, 13, 121)
-      ..cubicTo(20, 167, 174, 157, 243, 151);
-    final returnWire = Path()
-      ..moveTo(negative.dx, negative.dy)
-      ..cubicTo(154, 31, 163, 45, 163, 66)
-      ..cubicTo(163, 99, 145, 127, 241, 143);
-    // Both open-ended leads are decorative battery connections. Without a
-    // paired controller we cannot identify the external source or the loads.
-    cable(c, returnWire, muted.withOpacity(.4));
-    cable(c, wire, color,
-        flowing: fresh && sample.power.abs() > .5, reverse: sample.power > 0);
-    batteryCase(c, box, sample.soc, fresh: fresh, charging: sample.power > .5);
-    text(c, fresh ? _batteryDirection(sample.power) : 'Ultima citire',
-        const Offset(236, 48),
-        size: 12, color: muted, width: 140);
-    text(c, '${sample.power.abs().toStringAsFixed(1)} W', const Offset(236, 76),
-        size: 23, color: color, width: 140, weight: FontWeight.w600);
-    text(c, '${sample.current.abs().toStringAsFixed(2)} A',
-        const Offset(236, 101),
-        size: 12, color: muted);
-    final temperatures = sample.temperatures.where((v) => v.isFinite).toList()
-      ..sort();
-    text(
-        c,
-        temperatures.isEmpty
-            ? '— °C'
-            : '${temperatures.last.toStringAsFixed(1)} °C',
-        const Offset(236, 121),
-        size: 11,
-        color: muted);
-    text(c, 'Atinge bateria pentru detalii', const Offset(160, 177),
-        size: 10, color: muted, width: 260);
+          ..shader = RadialGradient(colors: [
+            color.withOpacity(fresh && sample.power.abs() > .5
+                ? .08 + .03 * (1 + math.sin(phase * math.pi * 2)) / 2
+                : .06),
+            color.withOpacity(0)
+          ]).createShader(const Rect.fromLTWH(4, 8, 160, 160)));
+    // Same case, terminals, display and SoC rail as the system/demo artwork.
+    // A standalone battery does not imply a known external source or load.
+    batteryCase(c, const Rect.fromLTWH(6, 4, 156, 162.24), sample.soc,
+        fresh: fresh, charging: fresh && sample.power > .5);
+
     c.restore();
   }
 

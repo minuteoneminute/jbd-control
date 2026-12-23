@@ -220,6 +220,63 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                   }));
   }
 
+  bool get _showReconnect =>
+      !battery.isolated &&
+      !battery.connected &&
+      battery.reconnectTarget != null;
+
+  void _openOrReconnectBattery() {
+    if (_showReconnect) {
+      if (battery.canReconnect) unawaited(_run(battery.reconnectLastBattery));
+    } else {
+      _batteryInformation();
+    }
+  }
+
+  Widget _reconnectCard() => Card(
+      key: const Key('quick-reconnect-card'),
+      child: Padding(
+          padding: const EdgeInsets.all(14),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            InkWell(
+                key: const Key('quick-reconnect-name'),
+                onTap: battery.canReconnect ? _openOrReconnectBattery : null,
+                child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(battery.reconnectTarget!.name,
+                              style: const TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 4),
+                          Text(
+                              battery.connecting
+                                  ? 'Se conectează…'
+                                  : 'Deconectată · salvată pe telefon',
+                              style: TextStyle(
+                                  fontSize: 12, color: context.tones.muted)),
+                        ]))),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+                key: const Key('quick-reconnect-battery'),
+                onPressed:
+                    battery.canReconnect ? _openOrReconnectBattery : null,
+                icon: battery.connecting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.bluetooth_connected),
+                label: Text(battery.connecting
+                    ? 'Se conectează…'
+                    : 'Reconectează bateria')),
+            TextButton(
+                onPressed: battery.connecting ? null : _batteryInformation,
+                child: const Text('Vezi ultima citire și detaliile')),
+          ])));
+
   Future<void> _addMppt() async {
     if (widget.demonstration != null) {
       final setup = await Navigator.push<MpptSetup>(
@@ -453,6 +510,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                     ? null
                     : 'Începe prin conectarea bateriei.'),
         if (!battery.ready || !mppt.ready) const LinearProgressIndicator(),
+        if (_showReconnect) _reconnectCard(),
         if (system != null) ...[
           _systemCard(system, associated),
           _batteryInfoCard(),
@@ -467,11 +525,12 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                         child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 400),
                             child: BatteryFlowDiagram(
+                                reconnect: _showReconnect,
                                 sample: battery.sample!,
                                 fresh: battery.fresh &&
                                     (!battery.demo ||
                                         widget.demonstration != null),
-                                onBatteryTap: _batteryInformation))))),
+                                onBatteryTap: _openOrReconnectBattery))))),
             _batteryInfoCard(),
           ] else if (battery.selected != null)
             _batteryCard(),
@@ -655,7 +714,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
           child: Tooltip(
         message: 'Deschide toate funcțiile bateriei',
         child: InkWell(
-          onTap: _batteryInformation,
+          onTap: _openOrReconnectBattery,
           borderRadius: BorderRadius.circular(16),
           child: Padding(
               padding: const EdgeInsets.all(16),
@@ -925,7 +984,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
               : 'Ultima citire · date neactuale',
       icon: Icons.battery_std,
       color: context.tones.accentGreen,
-      onTap: _batteryInformation,
+      onTap: _openOrReconnectBattery,
       metrics: [
         ('Nivel', '${s.soc}%'),
         (

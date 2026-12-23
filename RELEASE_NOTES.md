@@ -1,3 +1,13 @@
+# Ronic Smart Manager 1.7.2
+
+- Reconectare directă pe prima pagină: buton vizibil pentru bateria deconectată. Apăsarea pe numele sau desenul bateriei pornește aceeași reconectare, folosind MAC-ul și profilul Bluetooth salvat, fără o scanare nouă.
+- Ultima citire și detaliile rămân accesibile separat. Butonul este blocat cât timp există o conectare, o operație sau un test în curs.
+- Dacă există o singură baterie salvată, este selectată și la redeschiderea aplicației, inclusiv fără o preferință de ultimă selecție.
+- Desen 3D mai mare și proporționat pentru o singură baterie, folosind aceeași carcasă ca în demo. Valori native, adaptabile la text mărit, lângă baterie; starea deconectată folosește culori neutre și ultima citire este etichetată.
+- Publicarea automată preia numele versiunii din proiect și păstrează codul Android în creștere. Funcțiile Smart Manager din versiunea 1.7.1 sunt incluse.
+
+Verificată prin teste automate, Bluetooth simulat și capturi ale interfeței. Reconectarea pe bateria fizică rămâne de confirmat.
+
 # Ronic Smart Manager 1.7.1
 
 - Scannerul nu mai etichetează toate dispozitivele Bluetooth drept „Controler 1, 2, 3…”.

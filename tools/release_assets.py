@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'Căutare Bluetooth corectată: controlerele posibile sunt separate de celelalte dispozitive, bateriile cunoscute sunt excluse, iar identificatorii rămân stabili. Compatibilitatea se confirmă prin conectare și citire. Datele și configurațiile existente se păstrează.'}
+    'notes': 'Reconectare directă din prima pagină prin buton, numele sau desenul bateriei, cu profilul Bluetooth salvat. Ultima citire și detaliile sunt accesibile separat. Grafică 3D compactă pentru o singură baterie, comună cu demo-ul, cu valori adaptabile și stări deconectate clare. Include funcțiile Smart Manager existente.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'

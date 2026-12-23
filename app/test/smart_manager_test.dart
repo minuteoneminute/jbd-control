@@ -376,7 +376,11 @@ void main() {
       expect(find.byType(EnergyFlowDiagram), findsNothing);
       expect(find.byKey(const Key('flow-solar-target')), findsNothing);
       expect(find.text('Construiește-ți sistemul'), findsNothing);
-      expect(find.text('27.5 °C'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(const Key('battery-summary')),
+              matching: find.text('27.5 °C')),
+          findsOneWidget);
       expect(find.text('Energie în perioada conectată'), findsNothing);
       await capture(t, key, 'battery_only_${brightness.name}');
       await t.ensureVisible(find.text('Adaugă controler'));

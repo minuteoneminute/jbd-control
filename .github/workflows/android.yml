@@ -51,9 +51,10 @@ jobs:
             echo 'A newer commit is queued; only the current main commit is released.'
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
-          echo "name=1.1.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          name=$(python3 -c "from pathlib import Path; print(next(line for line in Path('app/pubspec.yaml').read_text().splitlines() if line.startswith('version:')).split(':', 1)[1].strip().split('+')[0])")
+          echo "name=${name}" >> "$GITHUB_OUTPUT"
           echo "code=$((GITHUB_RUN_NUMBER + 1))" >> "$GITHUB_OUTPUT"
-          published=$(gh release view "v1.1.${GITHUB_RUN_NUMBER}" --json isDraft --jq '.isDraft' 2>/dev/null || true)
+          published=$(gh release view "v${name}" --json isDraft --jq '.isDraft' 2>/dev/null || true)
           if [ "$published" = false ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         if: steps.version.outputs.skip != 'true'
