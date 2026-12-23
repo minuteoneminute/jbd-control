@@ -10,6 +10,7 @@ import 'controller.dart';
 import 'mppt_controller.dart';
 import 'mppt_models.dart';
 import 'mppt_identification.dart';
+import 'controller_scan.dart';
 import 'mppt_store.dart';
 import 'mppt_settings_page.dart';
 import 'palette.dart';
@@ -1514,12 +1515,21 @@ class _MpptDevicePickerState extends State<MpptDevicePicker> {
   List<ScanResult> results = [];
   StreamSubscription<List<ScanResult>>? subscription;
   String error = '';
-  bool scanning = false, joining = false;
+  bool scanning = false, joining = false, searched = false;
+  DateTime? scanStarted;
   @override
   void initState() {
     super.initState();
     subscription = FlutterBluePlus.onScanResults.listen((value) {
-      if (mounted) setState(() => results = value);
+      if (!mounted || !scanning || joining || scanStarted == null) {
+        return;
+      }
+      setState(() => results =
+          value.where((r) => !r.timeStamp.isBefore(scanStarted!)).toList());
+    }, onError: (Object _) {
+      if (mounted) {
+        setState(() => error = 'Căutarea Bluetooth s-a întrerupt. Reîncearcă.');
+      }
     });
   }
 
@@ -1534,6 +1544,8 @@ class _MpptDevicePickerState extends State<MpptDevicePicker> {
     setState(() {
       error = '';
       scanning = true;
+      searched = true;
+      scanStarted = null;
       results = [];
     });
     try {
@@ -1544,6 +1556,9 @@ class _MpptDevicePickerState extends State<MpptDevicePicker> {
           BluetoothAdapterState.on) {
         await FlutterBluePlus.turnOn();
       }
+      await FlutterBluePlus.stopScan();
+      if (!mounted) return;
+      scanStarted = DateTime.now();
       await FlutterBluePlus.startScan(
           timeout: const Duration(seconds: 15), androidUsesFineLocation: false);
       await FlutterBluePlus.isScanning.where((value) => !value).first;
@@ -1557,7 +1572,27 @@ class _MpptDevicePickerState extends State<MpptDevicePicker> {
     }
   }
 
+  Future<void> discardUnconfirmed(
+      MpptSession? session, bool previouslySaved) async {
+    if (previouslySaved || session == null || !session.device.autoDetect) {
+      return;
+    }
+    try {
+      await widget.controller.remove(session);
+    } catch (_) {
+      // Removal rolls back on a persistence failure; never drop existing data.
+    }
+  }
+
   Future<void> connect(ScanResult result) async {
+    if (!result.advertisementData.connectable ||
+        widget.batteryIds.any((id) =>
+            id.toUpperCase() == result.device.remoteId.str.toUpperCase())) {
+      return;
+    }
+    final previouslySaved = widget.controller.sessions.any((s) =>
+        s.device.id.toUpperCase() == result.device.remoteId.str.toUpperCase());
+    MpptSession? attempt;
     setState(() {
       joining = true;
       error = '';
@@ -1574,15 +1609,18 @@ class _MpptDevicePickerState extends State<MpptDevicePicker> {
           'Controler',
           inferred ?? MpptFamily.solarLife,
           autoDetect: true));
+      attempt = session;
       await session.start();
       if (!session.fresh) {
         final message = controllerConnectionMessage(session.diagnostic);
         await session.stop();
+        await discardUnconfirmed(session, previouslySaved);
         if (mounted) setState(() => error = message);
         return;
       }
       if (mounted) Navigator.pop(context, session);
     } catch (e) {
+      await discardUnconfirmed(attempt, previouslySaved);
       if (mounted) {
         setState(() => error = 'Conectarea nu a reușit. Reîncearcă.');
       }
@@ -1615,25 +1653,20 @@ class _MpptDevicePickerState extends State<MpptDevicePicker> {
               const SizedBox(height: 8),
               const Text('Alege dispozitivul pe care vrei să îl conectezi.'),
               Expanded(
-                  child: results.isEmpty
-                      ? const Center(
-                          child: Text(
-                              'Apasă pe căutare pentru a găsi controlerul.'))
-                      : ListView(children: [
-                          for (final r in results)
-                            ListTile(
-                                leading: const Icon(Icons.bluetooth),
-                                title:
-                                    Text('Controler ${results.indexOf(r) + 1}'),
-                                subtitle: Text(widget.batteryIds
-                                        .contains(r.device.remoteId.str)
-                                    ? 'Salvat ca baterie'
-                                    : 'Bluetooth · în apropiere'),
-                                enabled: !joining &&
-                                    !widget.batteryIds
-                                        .contains(r.device.remoteId.str),
-                                onTap: () => connect(r)),
-                        ])),
+                  child: ControllerScanResults(
+                      results: results,
+                      batteryIds: widget.batteryIds,
+                      knownNames: {
+                        for (final session in widget.controller.sessions)
+                          if (!session.device.autoDetect &&
+                              !session.device.manual)
+                            session.device.id:
+                                solarDisplayName(session.device.name)
+                      },
+                      scanning: scanning,
+                      searched: searched,
+                      busy: joining,
+                      onConnect: connect)),
             ])),
       ));
 }

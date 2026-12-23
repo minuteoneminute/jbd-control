@@ -1,3 +1,12 @@
+# Ronic Smart Manager 1.7.1
+
+- Scannerul nu mai etichetează toate dispozitivele Bluetooth drept „Controler 1, 2, 3…”.
+- Controlerele posibile apar separat de celelalte dispozitive, care sunt grupate într-o listă suplimentară închisă implicit. Bateriile deja cunoscute și reclamele neconectabile sunt excluse.
+- Identificatori distincți și ordine stabilă, fără renumerotare la actualizarea rezultatelor. Semnalul este indicat discret; numele producătorilor nu sunt afișate în lista obișnuită.
+- Reclamele sunt indicii; profilul și citirea validă confirmă în continuare compatibilitatea înainte de alegerea modelului. Dispozitivele cu reclame generice rămân accesibile în lista suplimentară.
+- Rezultatele vechi ale altor scanări nu sunt preluate automat. Datele existente se păstrează la actualizare.
+- O încercare nereușită asupra unui dispozitiv nou nu mai lasă un controler neconfirmat în lista salvată. Dispozitivele existente sunt păstrate.
+
 # Ronic Smart Manager 1.7.0
 
 - Conectare în ordinea scanare → citire validată → alegerea modelului. Poți închide lista și alege ori schimba modelul ulterior, fără a pierde conexiunea.

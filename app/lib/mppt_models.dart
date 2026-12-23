@@ -34,8 +34,10 @@ MpptFamily? advertisedMpptFamily(String name, Iterable<String> services) {
   final lower = name.toLowerCase();
   final uuids =
       services.map((s) => s.toLowerCase().replaceAll('-', '')).toList();
-  bool has(String short) =>
-      uuids.any((s) => s == short || s.startsWith('0000$short'));
+  bool has(String short) => uuids.any((s) =>
+      s == short ||
+      s == '0000$short' ||
+      s == '0000${short}00001000800000805f9b34fb');
   if (has('18f0') || lower.startsWith('bt10') || lower.contains('olys')) {
     return MpptFamily.chargerConnect;
   }

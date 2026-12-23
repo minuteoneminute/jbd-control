@@ -148,3 +148,10 @@ La 22 decembrie 2026, utilizatorul a confirmat că nu are momentan niciun contro
 Comenzile și configurările necesită probe distincte de citire. Un răspuns ACK nu confirmă schimbarea fizică; sunt necesare recitirea și observarea stării efective, pe un model care are funcția respectivă.
 
 Nu se ocolește autentificarea dispozitivelor, nu se introduc credențiale ascunse și nu se folosesc comenzi ghicite. Implementarea Ronic este proprie; codul și grafica producătorilor nu sunt redistribuite.
+
+
+### Controller scan presentation (1.7.1)
+
+The controller picker groups connectable advertisements as possible controllers or other Bluetooth devices; it never labels every radio advertisement as a numbered controller. Known battery addresses are excluded before grouping. Previously validated, non-manual saved controllers and advertising hints qualify for the first group; shared FF00/FFE0 services alone remain ambiguous. The other group stays collapsed but can be opened to reach a controller with generic advertising. No advertisement confirms model, protocol or compatibility: the existing GATT and valid-telemetry checks still gate model selection. No automatic connection or probing of all nearby devices is introduced.
+
+Scan entries use stable address suffixes (full addresses on a suffix collision), deduplicate by address using the newest observation, and keep an address-based order independent of signal changes. A short signal indicator helps selection. OEM/protocol names remain out of ordinary scan labels. Inactive scanner events and results timestamped before the current scan are ignored, including cached results from other scan flows. Failed, unconfirmed connection attempts do not count as known validated controllers.
