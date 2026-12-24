@@ -1,3 +1,12 @@
+# Ronic Smart Manager 1.7.3
+
+- Un singur card pentru bateria de pe pagina Sistem: nume, conexiune, desen 3D și valori, urmate de acțiunea principală. Reconectarea prin nume, desen sau buton și accesul separat la ultima citire se păstrează.
+- Stări de conexiune vizibile în text pentru baterie și controlere. Citirea neactuală nu este confundată cu pierderea conexiunii; acțiunea principală rămâne în aceeași poziție când se schimbă starea.
+- Etichete secundare de minimum 12 sp în zonele revizuite, cifre cu lățime constantă și unități mai discrete. Aceeași prezentare a valorilor pentru baterie și controler; verificări pentru contrast și zone de atingere.
+- Intervalul și mărimea aleasă în graficul bateriei, intervalul graficului controlerului și secțiunile de informații deschise se salvează local și se restaurează la repornire. Preferințele din demo sunt izolate și nu se salvează peste cele reale.
+- Intervalele controlerului: 1 oră, 24 ore, 7 zile și 30 zile. Alegerea filtrează numai citirile disponibile, fără completarea golurilor. Poziția în pagină se păstrează la revenirea din detalii.
+- Verificată pe ecrane mici, în mod luminos/întunecat și cu text mărit la 200%, cu teste de persistență, navigare și Bluetooth simulat.
+
 # Ronic Smart Manager 1.7.2
 
 - Reconectare directă pe prima pagină: buton vizibil pentru bateria deconectată. Apăsarea pe numele sau desenul bateriei pornește aceeași reconectare, folosind MAC-ul și profilul Bluetooth salvat, fără o scanare nouă.

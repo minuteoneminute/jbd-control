@@ -34,7 +34,7 @@ class BatteryTimePanel extends StatelessWidget {
       const SizedBox(height: 8),
       Text(
           'Estimări din curentul recent și capacitatea BMS. Încărcarea finală, consumul și protecțiile pot modifica durata.',
-          style: TextStyle(color: context.tones.muted, fontSize: 11)),
+          style: TextStyle(color: context.tones.muted, fontSize: 12)),
     ]);
   }
 }
@@ -82,7 +82,7 @@ class _TimeTile extends StatelessWidget {
                   ])),
           const SizedBox(height: 3),
           Text(estimate.explanation(charging: charging),
-              style: TextStyle(color: context.tones.muted, fontSize: 11)),
+              style: TextStyle(color: context.tones.muted, fontSize: 12)),
         ])),
       ]));
 }

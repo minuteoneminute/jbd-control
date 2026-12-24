@@ -268,6 +268,7 @@ void main() {
     await t.pumpWidget(RepaintBoundary(
         key: key,
         child: MaterialApp(
+            debugShowCheckedModeBanner: false,
             theme: ronicTheme(),
             home: SmartManagerHome(
                 battery: c,

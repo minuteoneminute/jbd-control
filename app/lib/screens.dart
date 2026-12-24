@@ -1,3 +1,4 @@
+import 'display_preferences.dart';
 import 'dart:async';
 import 'dart:math';
 import 'dart:convert';
@@ -506,6 +507,13 @@ class _HistoryPageState extends State<HistoryPage> {
   @override
   Widget build(BuildContext context) {
     final c = widget.c;
+    final preferences = DisplayPreferencesScope.maybeOf(context);
+    hours = preferences
+            ?.integer('battery.history.hours', hours, [1, 24, 168, 720]) ??
+        hours;
+    metricIndex = preferences?.integer('battery.history.metric', metricIndex,
+            List.generate(HistoryMetric.values.length, (index) => index)) ??
+        metricIndex;
     final cutoff = DateTime.now().subtract(Duration(hours: hours));
     final all = <int, BatterySample>{
       for (final s in <BatterySample>[
@@ -521,6 +529,7 @@ class _HistoryPageState extends State<HistoryPage> {
     final data = all.where((s) => s.time.isAfter(cutoff)).toList();
     final metric = HistoryMetric.values[metricIndex];
     return ListView(
+        key: PageStorageKey('battery-history-${c.selected?.id}'),
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 25),
         children: [
           section('Istoricul bateriei', trailing: '${data.length} citiri'),
@@ -538,6 +547,7 @@ class _HistoryPageState extends State<HistoryPage> {
                   selected: hours == h,
                   onSelected: (_) {
                     setState(() => hours = h);
+                    rememberDisplayChoice(context, 'battery.history.hours', h);
                     unawaited(load());
                   })
           ]),
@@ -553,7 +563,11 @@ class _HistoryPageState extends State<HistoryPage> {
                       child: Text('${e.value.label} (${e.value.unit})',
                           maxLines: 1, overflow: TextOverflow.ellipsis)))
                   .toList(),
-              onChanged: (v) => setState(() => metricIndex = v ?? 0)),
+              onChanged: (v) {
+                setState(() => metricIndex = v ?? 0);
+                rememberDisplayChoice(
+                    context, 'battery.history.metric', metricIndex);
+              }),
           Card(
               margin: const EdgeInsets.only(top: 16, bottom: 12),
               child: Padding(

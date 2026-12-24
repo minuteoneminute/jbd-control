@@ -1,3 +1,4 @@
+import 'measurement_value.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'palette.dart' show RonicPalette, RonicThemeContext;
@@ -10,12 +11,15 @@ class BatteryFlowDiagram extends StatefulWidget {
   final BatterySample sample;
   final bool fresh;
   final bool reconnect;
+  final bool showHint, showSoc;
   final VoidCallback onBatteryTap;
   const BatteryFlowDiagram(
       {super.key,
       required this.sample,
       required this.fresh,
       this.reconnect = false,
+      this.showHint = true,
+      this.showSoc = false,
       required this.onBatteryTap});
 
   @override
@@ -101,18 +105,23 @@ class _BatteryFlowDiagramState extends State<BatteryFlowDiagram>
                 stacked ? CrossAxisAlignment.center : CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (widget.showSoc) ...[
+                MeasurementValue('${widget.sample.soc}', '%', size: 28),
+                const SizedBox(height: 6),
+              ],
               Text(
                   widget.fresh
                       ? _batteryDirection(widget.sample.power)
                       : 'Ultima citire',
                   style: TextStyle(fontSize: 12, color: context.tones.muted)),
               const SizedBox(height: 5),
-              Text('${widget.sample.power.abs().toStringAsFixed(1)} W',
-                  style: TextStyle(
-                      fontSize: 24, fontWeight: FontWeight.w600, color: color)),
+              MeasurementValue(
+                  widget.sample.power.abs().toStringAsFixed(1), 'W',
+                  color: color),
               const SizedBox(height: 5),
-              Text('${widget.sample.current.abs().toStringAsFixed(2)} A',
-                  style: TextStyle(fontSize: 14, color: color)),
+              MeasurementValue(
+                  widget.sample.current.abs().toStringAsFixed(2), 'A',
+                  size: 16, color: color),
               Text('${widget.sample.voltage.toStringAsFixed(2)} V',
                   style: TextStyle(fontSize: 12, color: context.tones.muted)),
               const SizedBox(height: 6),
@@ -139,14 +148,16 @@ class _BatteryFlowDiagramState extends State<BatteryFlowDiagram>
                           const SizedBox(width: 14),
                           Expanded(child: values)
                         ]),
-                      const SizedBox(height: 4),
-                      Text(
-                          widget.reconnect
-                              ? 'Atinge pentru reconectare'
-                              : 'Atinge bateria pentru detalii',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              fontSize: 10, color: context.tones.muted)),
+                      if (widget.showHint) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                            widget.reconnect
+                                ? 'Atinge pentru reconectare'
+                                : 'Atinge bateria pentru detalii',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                fontSize: 12, color: context.tones.muted)),
+                      ],
                     ]))));
         return preview
             ? FittedBox(

@@ -110,7 +110,7 @@ class BatteryChargeSummary extends StatelessWidget {
                                   Text('Temperatură',
                                       style: TextStyle(
                                           color: context.tones.muted,
-                                          fontSize: 11,
+                                          fontSize: 12,
                                           height: 1.2)),
                                 ])))));
                 if (stacked) {
@@ -253,7 +253,7 @@ class _MosIndicator extends StatelessWidget {
                             fontWeight: FontWeight.w600)),
                     Text(state,
                         style:
-                            TextStyle(color: color, fontSize: 11, height: 1.2)),
+                            TextStyle(color: color, fontSize: 12, height: 1.2)),
                   ])),
             ]))));
   }

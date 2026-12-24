@@ -122,14 +122,14 @@ class ConnectionHeader extends StatelessWidget {
                                             Text(
                                                 battery?.name ??
                                                     'Nicio baterie selectată',
-                                                maxLines: 1,
+                                                maxLines: 2,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: const TextStyle(
                                                     fontSize: 16,
                                                     fontWeight:
                                                         FontWeight.w600)),
                                             Text(label,
-                                                maxLines: 1,
+                                                maxLines: 2,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: captionStyle),
                                           ])),

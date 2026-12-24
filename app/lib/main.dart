@@ -1,3 +1,4 @@
+import 'display_preferences.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
@@ -75,17 +76,23 @@ class JbdApp extends StatefulWidget {
 
 class _JbdAppState extends State<JbdApp> {
   late final AppearanceSettings appearance;
+  late final DisplayPreferences displayPreferences;
   final _batteryWorkspaceKey = GlobalKey<_HomePageState>();
   @override
   void initState() {
     super.initState();
     appearance = widget.appearance ?? AppearanceSettings();
     unawaited(appearance.initialize());
+    displayPreferences = DisplayPreferences(
+        persistent: widget.demonstration == null &&
+            widget.controller?.isolated != true);
+    unawaited(displayPreferences.initialize());
   }
 
   @override
   void dispose() {
     if (widget.appearance == null) appearance.dispose();
+    displayPreferences.dispose();
     super.dispose();
   }
 
@@ -99,27 +106,31 @@ class _JbdAppState extends State<JbdApp> {
           theme: ronicTheme(brightness: Brightness.light),
           darkTheme: ronicTheme(),
           themeMode: appearance.mode,
-          builder: widget.demonstration == null
-              ? null
-              : (context, child) => ColoredBox(
-                  color: context.tones.backgroundColor,
-                  child: SafeArea(
-                      bottom: false,
-                      child: Column(children: [
-                        Container(
-                            width: double.infinity,
-                            color: context.tones.accentOrange.withOpacity(.10),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 4),
-                            child: Text('MOD DEMO · Date și comenzi simulate',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                    fontFamily: 'Lato',
-                                    fontSize: 10,
-                                    color: context.tones.accentOrange,
-                                    decoration: TextDecoration.none))),
-                        Expanded(child: child!),
-                      ]))),
+          builder: (context, child) => DisplayPreferencesScope(
+              preferences: displayPreferences,
+              child: widget.demonstration == null
+                  ? child!
+                  : ColoredBox(
+                      color: context.tones.backgroundColor,
+                      child: SafeArea(
+                          bottom: false,
+                          child: Column(children: [
+                            Container(
+                                width: double.infinity,
+                                color:
+                                    context.tones.accentOrange.withOpacity(.10),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 4),
+                                child: Text(
+                                    'MOD DEMO · Date și comenzi simulate',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                        fontFamily: 'Lato',
+                                        fontSize: 10,
+                                        color: context.tones.accentOrange,
+                                        decoration: TextDecoration.none))),
+                            Expanded(child: child!),
+                          ])))),
           home: widget.initialBatteryPage
               ? HomePage(controller: widget.controller, appearance: appearance)
               : Builder(builder: _manager)));
@@ -277,25 +288,31 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ManagerBatterySection.settings,
       ManagerBatterySection.commands
     ].contains(_section);
+    final caption = connectionCaption(
+        hasBattery: c.selected != null,
+        connected: c.connected,
+        connecting: c.connecting,
+        reconnecting: c.reconnecting,
+        fresh: c.fresh,
+        hasReading: c.sample != null,
+        demo: c.demo);
     return Column(children: [
       if (isDevice)
         Padding(
             padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
-            child: Row(children: [
-              Expanded(
-                  child: Text(c.selected?.name ?? 'Baterie',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+            child: Align(
+                alignment: Alignment.centerLeft,
+                child: Wrap(spacing: 12, runSpacing: 4, children: [
+                  Text(c.selected?.name ?? 'Baterie',
                       style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w600))),
-              const SizedBox(width: 8),
-              Text(c.fresh ? 'Conectată' : 'Deconectată',
-                  style: TextStyle(
-                      fontSize: 11,
-                      color: c.fresh
-                          ? context.tones.accentGreen
-                          : context.tones.muted)),
-            ])),
+                          fontSize: 13, fontWeight: FontWeight.w600)),
+                  Text(caption,
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: c.fresh
+                              ? context.tones.accentGreen
+                              : context.tones.muted)),
+                ]))),
       if (isDevice)
         Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -747,6 +764,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return RefreshIndicator(
         onRefresh: c.poll,
         child: ListView(
+            key: PageStorageKey('battery-overview-${c.selected?.id}'),
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             children: [
               if (!c.fresh)
@@ -912,7 +930,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Widget menuList(List<Widget> children) => ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), children: children);
+      key: PageStorageKey('battery-menu-${c.selected?.id}-${_section.name}'),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      children: children);
 
   Future<void> openControlSection(String title, Widget Function() body) =>
       Navigator.push<void>(

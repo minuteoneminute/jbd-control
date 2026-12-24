@@ -1,3 +1,5 @@
+import 'measurement_value.dart';
+import 'display_preferences.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -233,49 +235,120 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
     }
   }
 
-  Widget _reconnectCard() => Card(
-      key: const Key('quick-reconnect-card'),
-      child: Padding(
-          padding: const EdgeInsets.all(14),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            InkWell(
-                key: const Key('quick-reconnect-name'),
-                onTap: battery.canReconnect ? _openOrReconnectBattery : null,
-                child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(battery.reconnectTarget!.name,
-                              style: const TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.w600)),
-                          const SizedBox(height: 4),
-                          Text(
-                              battery.connecting
-                                  ? 'Se conectează…'
-                                  : 'Deconectată · salvată pe telefon',
+  String get _batteryConnectionLabel {
+    if (battery.reconnecting) return 'Reconectare…';
+    if (battery.connecting) return 'Se conectează…';
+    if (battery.demo && !_showReconnect) {
+      return widget.demonstration != null ? 'Simulare' : 'DEMO';
+    }
+    if (!battery.connected) return 'Deconectată';
+    return battery.fresh ? 'Conectată' : 'Conectată · aștept citirea';
+  }
+
+  Widget _standaloneBatteryCard() {
+    final fresh =
+        battery.fresh && (!battery.demo || widget.demonstration != null);
+    final target = _showReconnect ? battery.reconnectTarget : battery.selected;
+    final name = target?.name ?? 'Baterie';
+    final reading = _showReconnect && battery.selected?.id != target?.id
+        ? null
+        : battery.sample;
+    return Card(
+        key: const Key('battery-summary'),
+        margin: const EdgeInsets.only(top: 6, bottom: 2),
+        child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  InkWell(
+                      key: Key(_showReconnect
+                          ? 'quick-reconnect-name'
+                          : 'battery-card-name'),
+                      onTap: _showReconnect && !battery.canReconnect
+                          ? null
+                          : _openOrReconnectBattery,
+                      borderRadius: BorderRadius.circular(12),
+                      child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(name,
+                                        style: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600)),
+                                    const SizedBox(height: 4),
+                                    Text(_batteryConnectionLabel,
+                                        key: const Key(
+                                            'battery-connection-status'),
+                                        style: TextStyle(
+                                            fontSize: 12,
+                                            color: fresh
+                                                ? context.tones.accentGreen
+                                                : context.tones.muted)),
+                                  ])))),
+                  if (reading != null) ...[
+                    const SizedBox(height: 10),
+                    Center(
+                        child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 400),
+                            child: BatteryFlowDiagram(
+                                showSoc: true,
+                                showHint: false,
+                                reconnect: _showReconnect,
+                                sample: reading,
+                                fresh: fresh,
+                                onBatteryTap: _openOrReconnectBattery))),
+                    if (reading.alarms.isNotEmpty)
+                      Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                              'Deschide bateria pentru verificarea alertelor.',
                               style: TextStyle(
-                                  fontSize: 12, color: context.tones.muted)),
-                        ]))),
-            const SizedBox(height: 8),
-            FilledButton.icon(
-                key: const Key('quick-reconnect-battery'),
-                onPressed:
-                    battery.canReconnect ? _openOrReconnectBattery : null,
-                icon: battery.connecting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.bluetooth_connected),
-                label: Text(battery.connecting
-                    ? 'Se conectează…'
-                    : 'Reconectează bateria')),
-            TextButton(
-                onPressed: battery.connecting ? null : _batteryInformation,
-                child: const Text('Vezi ultima citire și detaliile')),
-          ])));
+                                  fontSize: 12, color: context.tones.warning))),
+                  ] else
+                    Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: Text('Conectează bateria pentru prima citire.',
+                            style: TextStyle(
+                                fontSize: 12, color: context.tones.muted))),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                      key: Key(_showReconnect
+                          ? 'quick-reconnect-battery'
+                          : 'open-battery'),
+                      onPressed: _showReconnect
+                          ? battery.canReconnect
+                              ? _openOrReconnectBattery
+                              : null
+                          : _batteryInformation,
+                      icon: battery.connecting || battery.reconnecting
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2))
+                          : Icon(
+                              _showReconnect
+                                  ? Icons.bluetooth_connected
+                                  : Icons.battery_std,
+                              size: 18),
+                      label: Text(battery.reconnecting
+                          ? 'Reconectare…'
+                          : battery.connecting
+                              ? 'Se conectează…'
+                              : _showReconnect
+                                  ? 'Reconectează bateria'
+                                  : 'Deschide bateria')),
+                  if (_showReconnect)
+                    TextButton(
+                        onPressed:
+                            battery.connecting ? null : _batteryInformation,
+                        child: const Text('Vezi ultima citire și detaliile')),
+                ])));
+  }
 
   Future<void> _addMppt() async {
     if (widget.demonstration != null) {
@@ -431,7 +504,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                             widget.batteryPage(battery, () => _selectTab(0)),
                             if (_solarOpen != null)
                               SingleChildScrollView(
-                                  key: ValueKey(
+                                  key: PageStorageKey(
                                       'solar-detail-${_solarOpen!.device.id}'),
                                   padding: const EdgeInsets.all(12),
                                   child: _mpptCard(_solarOpen!))
@@ -463,8 +536,10 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
             ));
       });
 
-  Widget _list(List<Widget> children) => ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), children: children);
+  Widget _list(String name, List<Widget> children) => ListView(
+      key: PageStorageKey('manager-$name'),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      children: children);
   Widget _heading(String text, {String? subtitle}) => Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -491,13 +566,13 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                       fontSize: 14, fontWeight: FontWeight.w500)),
               subtitle: subtitle.isEmpty
                   ? null
-                  : Text(subtitle, style: const TextStyle(fontSize: 11)),
+                  : Text(subtitle, style: const TextStyle(fontSize: 12)),
               trailing: const Icon(Icons.chevron_right, size: 20),
               enabled: enabled,
               onTap: enabled ? action : null));
 
   Widget _systemHome(SystemSnapshot? system, List<MpptSession> associated) =>
-      _list([
+      _list('system', [
         _heading(
             system != null
                 ? 'Sistemul tău'
@@ -510,30 +585,16 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                     ? null
                     : 'Începe prin conectarea bateriei.'),
         if (!battery.ready || !mppt.ready) const LinearProgressIndicator(),
-        if (_showReconnect) _reconnectCard(),
         if (system != null) ...[
           _systemCard(system, associated),
           _batteryInfoCard(),
           for (final session in associated) _solarInfoCard(session),
           _energyCard(),
         ] else ...[
-          if (battery.sample != null) ...[
-            Card(
-                child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Center(
-                        child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 400),
-                            child: BatteryFlowDiagram(
-                                reconnect: _showReconnect,
-                                sample: battery.sample!,
-                                fresh: battery.fresh &&
-                                    (!battery.demo ||
-                                        widget.demonstration != null),
-                                onBatteryTap: _openOrReconnectBattery))))),
-            _batteryInfoCard(),
-          ] else if (battery.selected != null)
-            _batteryCard(),
+          if (battery.sample != null ||
+              battery.selected != null ||
+              _showReconnect)
+            _standaloneBatteryCard(),
           if (_sessions.isEmpty &&
               battery.sample == null &&
               battery.selected == null)
@@ -554,7 +615,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
           Padding(
               padding: const EdgeInsets.fromLTRB(4, 10, 4, 12),
               child: Text('Datele dispozitivelor sunt afișate separat.',
-                  style: TextStyle(fontSize: 11, color: context.tones.muted))),
+                  style: TextStyle(fontSize: 12, color: context.tones.muted))),
       ]);
   Widget _welcome() => Card(
       child: Padding(
@@ -588,7 +649,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                   icon: const Icon(Icons.play_circle_outline, size: 18),
                   label: const Text('Explorează modul demo')),
           ])));
-  Widget _devicesPage() => _list([
+  Widget _devicesPage() => _list('devices', [
         _heading('Dispozitivele tale',
             subtitle: 'Conectează, asociază și personalizează.'),
         Row(children: [
@@ -640,7 +701,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
         _solarOpen = session;
       });
 
-  Widget _historyPage() => _list([
+  Widget _historyPage() => _list('history', [
         _heading('Istoricul energiei',
             subtitle: 'Vezi cum evoluează sistemul tău.'),
         _entry(
@@ -660,7 +721,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                       builder: (_) => MpptHistoryPage(
                           device: session.device, store: mppt.store)))),
       ]);
-  Widget _settingsPage() => _list([
+  Widget _settingsPage() => _list('settings', [
         if (widget.onTutorial != null ||
             (widget.demonstration == null && widget.onExploreDemo != null))
           Padding(
@@ -743,7 +804,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                                       ? 'Conectată'
                                       : 'Deconectată',
                           style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               color: battery.fresh && !battery.demo
                                   ? context.tones.accentGreen
                                   : context.tones.muted)),
@@ -751,11 +812,11 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                           battery.sample!.protections != 0)
                         Text('Alertă baterie',
                             style: TextStyle(
-                                fontSize: 11, color: context.tones.warning)),
+                                fontSize: 12, color: context.tones.warning)),
                       if (battery.error.isNotEmpty)
                         Text('Verifică legătura',
                             style: TextStyle(
-                                fontSize: 11, color: context.tones.error)),
+                                fontSize: 12, color: context.tones.error)),
                     ])),
                 if (battery.sample != null) ...[
                   const SizedBox(width: 10),
@@ -797,7 +858,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                                 fontSize: 13, fontWeight: FontWeight.w600))),
                     Text(widget.demonstration == null ? 'Acum' : 'Simulare',
                         style: TextStyle(
-                            fontSize: 10, color: context.tones.muted)),
+                            fontSize: 12, color: context.tones.muted)),
                   ])),
               Center(
                   child: ConstrainedBox(
@@ -833,7 +894,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                         triggerMode: TooltipTriggerMode.tap,
                         child: Text('Aport suplimentar estimat · detalii ⓘ',
                             style: TextStyle(
-                                fontSize: 10, color: context.tones.muted)))),
+                                fontSize: 12, color: context.tones.muted)))),
               if (snapshot.hasSolarInput) _panelStrip(solarSources),
             ])));
   }
@@ -885,103 +946,102 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                       configured
                           ? 'Panouri · ${equipmentNumber(watts)} Wp instalați'
                           : 'Configurează panourile',
-                      style: const TextStyle(fontSize: 11))),
+                      style: const TextStyle(fontSize: 12))),
               const Icon(Icons.chevron_right, size: 17),
             ])));
   }
 
   Widget _deviceInfoCard(
-          {required Key key,
-          required String name,
-          required String status,
-          required IconData icon,
-          required Color color,
-          required VoidCallback onTap,
-          required List<(String, String)> metrics,
-          String? warning}) =>
-      Card(
-        key: key,
-        margin: const EdgeInsets.only(top: 6, bottom: 2),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(children: [
-                      Icon(icon, size: 18, color: color),
-                      const SizedBox(width: 8),
-                      Expanded(
-                          child: Text(name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontSize: 13, fontWeight: FontWeight.w600))),
-                      Tooltip(
-                          message: status,
-                          child: Semantics(
-                              label: status,
-                              child: Icon(Icons.circle,
-                                  size: 6,
+      {required Key key,
+      required String name,
+      required String status,
+      required IconData icon,
+      required Color color,
+      required VoidCallback onTap,
+      required List<(String, String)> metrics,
+      String? warning}) {
+    final inlineStatus = MediaQuery.sizeOf(context).width >= 360 &&
+        MediaQuery.textScalerOf(context).scale(12) <= 14 &&
+        status.length <= 16;
+    return Card(
+      key: key,
+      margin: const EdgeInsets.only(top: 6, bottom: 2),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Icon(icon, size: 18, color: color),
+                        const SizedBox(width: 8),
+                        Expanded(
+                            child: Text(name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600))),
+                        if (inlineStatus) ...[
+                          const SizedBox(width: 8),
+                          Text(status,
+                              style: TextStyle(
+                                  fontSize: 12,
                                   color: status.startsWith('Conectat')
                                       ? color
-                                      : context.tones.muted))),
-                      const SizedBox(width: 8),
-                      Icon(Icons.chevron_right,
-                          size: 18, color: context.tones.muted),
-                    ]),
-                    if (metrics.isNotEmpty) ...[
-                      const SizedBox(height: 7),
-                      Wrap(spacing: 10, runSpacing: 4, children: [
-                        for (final m in metrics)
-                          Tooltip(
-                              message: m.$1,
-                              child: Semantics(
-                                  label: m.$1,
-                                  child: Text(m.$2,
-                                      style: TextStyle(
-                                          fontSize: 12,
-                                          color: context.tones.muted)))),
+                                      : context.tones.muted)),
+                        ],
+                        const SizedBox(width: 8),
+                        Icon(Icons.chevron_right,
+                            size: 18, color: context.tones.muted),
                       ]),
-                    ],
-                    if (!status.startsWith('Conectat')) ...[
-                      const SizedBox(height: 4),
-                      Text(status,
-                          style: TextStyle(
-                              fontSize: 10, color: context.tones.muted)),
-                    ],
-                    if (warning != null) ...[
-                      const SizedBox(height: 6),
-                      Text(warning,
-                          style: TextStyle(
-                              fontSize: 11, color: context.tones.warning)),
-                    ],
-                  ]),
-            )),
-      );
+                      if (metrics.isNotEmpty) ...[
+                        const SizedBox(height: 7),
+                        Wrap(spacing: 10, runSpacing: 4, children: [
+                          for (final m in metrics)
+                            Tooltip(
+                                message: m.$1,
+                                child: Semantics(
+                                    label: m.$1,
+                                    child: Text(m.$2,
+                                        style: TextStyle(
+                                            fontSize: 12,
+                                            color: context.tones.muted)))),
+                        ]),
+                      ],
+                      if (!inlineStatus) ...[
+                        const SizedBox(height: 6),
+                        Text(status,
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: status.startsWith('Conectat')
+                                    ? color
+                                    : context.tones.muted)),
+                      ],
+                      if (warning != null) ...[
+                        const SizedBox(height: 6),
+                        Text(warning,
+                            style: TextStyle(
+                                fontSize: 12, color: context.tones.warning)),
+                      ],
+                    ]),
+              ))),
+    );
+  }
 
   Widget _batteryInfoCard() {
     final s = battery.sample!;
     final temperatures = s.temperatures.where((v) => v.isFinite).toList()
       ..sort();
-    final fresh =
-        battery.fresh && (!battery.demo || widget.demonstration != null);
     return _deviceInfoCard(
       key: const Key('battery-summary'),
       name: battery.selected?.name ?? 'Baterie',
-      status: battery.demo
-          ? widget.demonstration != null && fresh
-              ? 'Conectată · Simulare'
-              : 'DEMO'
-          : fresh
-              ? (s.power > .5
-                  ? 'Conectată · Se încarcă'
-                  : s.power < -.5
-                      ? 'Conectată · Alimentează sistemul'
-                      : 'Conectată · În repaus')
-              : 'Ultima citire · date neactuale',
+      status: _batteryConnectionLabel,
       icon: Icons.battery_std,
       color: context.tones.accentGreen,
       onTap: _openOrReconnectBattery,
@@ -991,7 +1051,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
           s.power < -.5 ? 'Din baterie' : 'Spre baterie',
           mpptValue(s.power.abs(), 'W')
         ),
-        ('Temperatură maximă', mpptValue(temperatures.lastOrNull, '°C')),
+        ('Temperatura bateriei', mpptValue(temperatures.lastOrNull, '°C')),
       ],
       warning: s.alarms.isNotEmpty
           ? 'Deschide bateria pentru verificarea alertelor.'
@@ -1010,12 +1070,14 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
       status: session.device.manual
           ? 'Configurat · fără date live'
           : session.fresh
-              ? 'Conectat${session.device.batteryId == battery.selected?.id && session.device.batteryId != null ? ' · asociat cu bateria' : ''}'
+              ? 'Conectat'
               : session.busy
                   ? 'Se conectează…'
-                  : s == null
-                      ? 'Neconectat'
-                      : 'Ultima citire · date neactuale',
+                  : session.connected
+                      ? 'Conectat · aștept citirea'
+                      : session.enabled
+                          ? 'Reconectare…'
+                          : 'Deconectat',
       icon: Icons.solar_power_outlined,
       color: context.tones.accentOrange,
       onTap: () => _openSolar(session),
@@ -1046,8 +1108,9 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
         : mpptValue(energy.batteryInWh, 'Wh');
     return Card(
         margin: const EdgeInsets.only(top: 6),
-        child: ExpansionTile(
+        child: RememberedExpansionTile(
           key: const PageStorageKey('system-session-energy'),
+          preferenceKey: 'system-session-energy',
           title: Text(
               widget.demonstration == null
                   ? 'Energie în perioada conectată'
@@ -1055,7 +1118,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
               style:
                   const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
           subtitle: Text('Controlere $solar · Baterie $stored',
-              style: const TextStyle(fontSize: 11)),
+              style: const TextStyle(fontSize: 12)),
           children: [
             _metrics([
               ('Livrat de controlere', solar),
@@ -1071,7 +1134,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
             Text(
                 'Estimări din citirile disponibile. Energia bateriei poate include și alte surse.',
                 style: TextStyle(
-                    fontSize: 11, height: 1.35, color: context.tones.muted)),
+                    fontSize: 12, height: 1.35, color: context.tones.muted)),
           ],
         ));
   }
@@ -1092,12 +1155,9 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title,
-                style: TextStyle(
-                    color: context.tones.muted, fontSize: compact ? 10 : 12)),
+                style: TextStyle(color: context.tones.muted, fontSize: 12)),
             const SizedBox(height: 3),
-            Text(value,
-                style: TextStyle(
-                    fontSize: compact ? 15 : 17, fontWeight: FontWeight.w500)),
+            MeasurementValue.formatted(value, size: compact ? 15 : 17),
           ]));
   Future<void> _run(Future<void> Function() task) async {
     try {
@@ -1196,7 +1256,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                           ? context.tones.accentGreen
                           : context.tones.muted)),
               if (session.kind != ControllerKind.solar)
-                Text(session.kind.label, style: const TextStyle(fontSize: 11)),
+                Text(session.kind.label, style: const TextStyle(fontSize: 12)),
               ListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
@@ -1209,7 +1269,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                   subtitle: Text(
                       saved.specifications?.name ??
                           'Panouri și datele controlerului',
-                      style: const TextStyle(fontSize: 11)),
+                      style: const TextStyle(fontSize: 12)),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _openPanels(session)),
               if (sample != null) ...[
@@ -1361,7 +1421,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                     linked
                         ? 'Asociat cu bateria ta'
                         : 'Asociat cu altă baterie',
-                    style: TextStyle(fontSize: 11, color: context.tones.muted)),
+                    style: TextStyle(fontSize: 12, color: context.tones.muted)),
                 if (sample?.hasAuxiliaryOutput == true &&
                     saved.batteryPort == null)
                   const Text('Alege ieșirea conectată la baterie din opțiuni.'),
@@ -1739,8 +1799,9 @@ class MpptHistoryPage extends StatefulWidget {
 }
 
 class _MpptHistoryPageState extends State<MpptHistoryPage> {
+  int hours = 24;
   late final Future<List<MpptSample>> history =
-      widget.store.history(widget.device.id, limit: 5000);
+      widget.store.history(widget.device.id, limit: 100000);
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: RonicAppBar(
@@ -1758,7 +1819,15 @@ class _MpptHistoryPageState extends State<MpptHistoryPage> {
                   if (!snapshot.hasData) {
                     return const Center(child: CircularProgressIndicator());
                   }
-                  final data = snapshot.data!;
+                  final all = snapshot.data!;
+                  final preferences = DisplayPreferencesScope.maybeOf(context);
+                  hours = preferences?.integer('controller.history.hours',
+                          hours, [1, 24, 168, 720]) ??
+                      hours;
+                  final cutoff =
+                      DateTime.now().subtract(Duration(hours: hours));
+                  final data =
+                      all.where((s) => !s.time.isBefore(cutoff)).toList();
                   final output = widget.device.specifications?.kind ==
                           ControllerKind.dcDc ||
                       data.isNotEmpty &&
@@ -1767,55 +1836,88 @@ class _MpptHistoryPageState extends State<MpptHistoryPage> {
                                 'deviceType': data.last.raw['deviceType']
                               }) ==
                               ControllerKind.dcDc;
-                  if (data.isEmpty) {
+                  if (all.isEmpty) {
                     return const Center(
                         child:
                             Text('Istoricul va apărea după primele citiri.'));
                   }
-                  return ListView(padding: const EdgeInsets.all(20), children: [
-                    Text(output ? 'Putere livrată bateriei' : 'Putere solară',
-                        style: Theme.of(context).textTheme.titleLarge),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                        height: 200,
-                        child: Semantics(
-                            label: output
-                                ? 'Putere livrată către baterie în wați'
-                                : 'Putere solară în wați',
-                            child: CustomPaint(
-                                painter: _MpptPowerPainter(
-                                    data, context.tones.accentOrange,
-                                    output: output)))),
-                    const Text(
-                        'Grafic local · golurile dintre conexiuni nu sunt completate.'),
-                    TextButton.icon(
-                        onPressed: () async {
-                          try {
-                            final all = await widget.store
-                                .history(widget.device.id, limit: 100000);
-                            final dir = await getTemporaryDirectory();
-                            final file = File(
-                                '${dir.path}/ronic_mppt_istoric_${DateTime.now().millisecondsSinceEpoch}.csv');
-                            await file.writeAsString(mpptHistoryCsv(all));
-                            await Share.shareXFiles([XFile(file.path)],
-                                text: 'Istoric controler · $appName');
-                          } catch (e) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context)
-                                  .showSnackBar(SnackBar(content: Text('$e')));
-                            }
-                          }
-                        },
-                        icon: const Icon(Icons.download),
-                        label: const Text('Exportă tot istoricul CSV')),
-                    for (final s in data.reversed.take(100))
-                      ListTile(
-                          title: Text(output
-                              ? '${mpptValue(s.outputPower, 'W')} · ${mpptValue(s.chargeCurrent, 'A')} spre baterie'
-                              : '${mpptValue(s.pvPower, 'W')} solar · ${mpptValue(s.chargeCurrent, 'A')} spre bateria principală${s.hasAuxiliaryOutput ? ' · ${mpptValue(s.auxiliaryChargeCurrent, 'A')} spre bateria secundară' : ''}'),
-                          subtitle: Text(
-                              s.time.toLocal().toString().split('.').first)),
-                  ]);
+                  return ListView(
+                      key: PageStorageKey(
+                          'controller-history-${widget.device.id}'),
+                      padding: const EdgeInsets.all(20),
+                      children: [
+                        Wrap(spacing: 8, runSpacing: 4, children: [
+                          for (final h in [1, 24, 168, 720])
+                            ChoiceChip(
+                                label: Text(h == 1
+                                    ? '1 oră'
+                                    : h == 24
+                                        ? '24 ore'
+                                        : h == 168
+                                            ? '7 zile'
+                                            : '30 zile'),
+                                selected: hours == h,
+                                onSelected: (_) {
+                                  setState(() => hours = h);
+                                  rememberDisplayChoice(
+                                      context, 'controller.history.hours', h);
+                                }),
+                        ]),
+                        const SizedBox(height: 12),
+                        if (data.isEmpty)
+                          const Padding(
+                              padding: EdgeInsets.only(bottom: 12),
+                              child:
+                                  Text('Nu există citiri în intervalul ales.')),
+                        Text(
+                            output
+                                ? 'Putere livrată bateriei'
+                                : 'Putere solară',
+                            style: Theme.of(context).textTheme.titleLarge),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                            height: 200,
+                            child: Semantics(
+                                label: output
+                                    ? 'Putere livrată către baterie în wați'
+                                    : 'Putere solară în wați',
+                                child: CustomPaint(
+                                    painter: _MpptPowerPainter(
+                                        data, context.tones.accentOrange,
+                                        output: output)))),
+                        const Text(
+                            'Grafic local · golurile dintre conexiuni nu sunt completate.'),
+                        TextButton.icon(
+                            onPressed: () async {
+                              try {
+                                final all = await widget.store
+                                    .history(widget.device.id, limit: 100000);
+                                final dir = await getTemporaryDirectory();
+                                final file = File(
+                                    '${dir.path}/ronic_mppt_istoric_${DateTime.now().millisecondsSinceEpoch}.csv');
+                                await file.writeAsString(mpptHistoryCsv(all));
+                                await Share.shareXFiles([XFile(file.path)],
+                                    text: 'Istoric controler · $appName');
+                              } catch (e) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text('$e')));
+                                }
+                              }
+                            },
+                            icon: const Icon(Icons.download),
+                            label: const Text('Exportă tot istoricul CSV')),
+                        for (final s in data.reversed.take(100))
+                          ListTile(
+                              title: Text(output
+                                  ? '${mpptValue(s.outputPower, 'W')} · ${mpptValue(s.chargeCurrent, 'A')} spre baterie'
+                                  : '${mpptValue(s.pvPower, 'W')} solar · ${mpptValue(s.chargeCurrent, 'A')} spre bateria principală${s.hasAuxiliaryOutput ? ' · ${mpptValue(s.auxiliaryChargeCurrent, 'A')} spre bateria secundară' : ''}'),
+                              subtitle: Text(s.time
+                                  .toLocal()
+                                  .toString()
+                                  .split('.')
+                                  .first)),
+                      ]);
                 })),
       );
 }

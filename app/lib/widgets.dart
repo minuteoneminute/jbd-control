@@ -1,3 +1,5 @@
+import 'measurement_value.dart';
+import 'display_preferences.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'parameters.dart';
@@ -15,14 +17,14 @@ class InformationGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
-      child: ExpansionTile(
-          key: PageStorageKey('information-group-$title'),
+      child: RememberedExpansionTile(
+          preferenceKey: 'information-group-$title',
           title: Text(title,
               style:
                   const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
           subtitle: subtitle == null
               ? null
-              : Text(subtitle!, style: const TextStyle(fontSize: 11)),
+              : Text(subtitle!, style: const TextStyle(fontSize: 12)),
           children: children));
 }
 
@@ -68,13 +70,15 @@ Widget detail(String label, String value) => Builder(
           Expanded(
               child: Text(value,
                   textAlign: TextAlign.end,
-                  style: const TextStyle(fontSize: 13)))
+                  style: const TextStyle(
+                      fontSize: 13,
+                      fontFeatures: [FontFeature.tabularFigures()])))
         ])));
 Widget status(String title, bool enabled) => Builder(
     builder: (context) =>
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title,
-              style: TextStyle(color: context.tones.muted, fontSize: 11)),
+              style: TextStyle(color: context.tones.muted, fontSize: 12)),
           const SizedBox(height: 6),
           Text(enabled ? 'Activ' : 'Oprit',
               style: TextStyle(
@@ -114,11 +118,8 @@ Widget metric(
                           const SizedBox(height: 8),
                           FittedBox(
                               fit: BoxFit.scaleDown,
-                              child: Text('$value $unit',
-                                  style: TextStyle(
-                                      color: color,
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w700))),
+                              child: MeasurementValue(value, unit,
+                                  size: 20, color: color)),
                         ])))));
 String dateTime(DateTime t) =>
     '${t.day.toString().padLeft(2, '0')}.${t.month.toString().padLeft(2, '0')} ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';

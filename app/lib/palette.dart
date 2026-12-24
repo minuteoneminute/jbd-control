@@ -107,7 +107,7 @@ ThemeData ronicTheme({Brightness brightness = Brightness.dark}) {
               fontSize: 13, fontWeight: FontWeight.w600, color: p.text),
           bodyLarge: TextStyle(fontSize: 13, height: 1.35, color: p.text),
           bodyMedium: TextStyle(fontSize: 12, height: 1.35, color: p.text),
-          bodySmall: TextStyle(fontSize: 11, height: 1.35, color: p.muted),
+          bodySmall: TextStyle(fontSize: 12, height: 1.35, color: p.muted),
           labelLarge: TextStyle(
               fontSize: 12, fontWeight: FontWeight.w600, color: p.text)),
       chipTheme: ChipThemeData(
@@ -155,7 +155,7 @@ ThemeData ronicTheme({Brightness brightness = Brightness.dark}) {
                   : p.muted)),
           height: 60,
           labelTextStyle: const WidgetStatePropertyAll(
-              TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
+              TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
           backgroundColor: p.surface,
           indicatorColor: p.brandTint),
       brightness: brightness,
