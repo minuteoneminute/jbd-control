@@ -1,3 +1,4 @@
+import 'product_ui.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'parameters.dart';
@@ -65,7 +66,15 @@ class _CellsOverviewState extends State<CellsOverview> {
         key: const PageStorageKey('cell-overview'),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
-          section('${s.cellCount} celule'),
+          Row(children: [
+            Expanded(child: section('${s.cellCount} celule')),
+            ContextHelpButton(
+                title: 'Despre celule și scară',
+                text:
+                    'Scară comună: ${scale.low.toStringAsFixed(1)}–${scale.high.toStringAsFixed(1)} V. '
+                    'Toate barele folosesc aceeași scară pentru a compara corect celulele. '
+                    'Aceasta este o scară vizuală; pragurile de protecție se găsesc în parametrii bateriei.'),
+          ]),
           const SizedBox(height: 8),
           Text(
               '${((high - low) * 1000).toStringAsFixed(0)} mV diferență · ${s.sourceProtocol == 'jbd' ? '$balanced în balansare' : 'balansare neraportată'}',
@@ -96,9 +105,6 @@ class _CellsOverviewState extends State<CellsOverview> {
                   onSelected: (_) => setState(() => filter = entry.key)),
           ]),
           const SizedBox(height: 8),
-          Text(
-              'Scară comună: ${scale.low.toStringAsFixed(1)}–${scale.high.toStringAsFixed(1)} V. Este o scară vizuală, nu pragurile de protecție BMS.',
-              style: TextStyle(color: context.tones.muted, fontSize: 12)),
           const SizedBox(height: 12),
           if (indices.isEmpty)
             const Padding(

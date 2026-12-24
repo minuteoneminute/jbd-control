@@ -1,3 +1,4 @@
+import 'product_ui.dart';
 import 'package:flutter/material.dart';
 import 'battery_time.dart';
 import 'palette.dart';
@@ -32,9 +33,13 @@ class BatteryTimePanel extends StatelessWidget {
       const SizedBox(height: 8),
       tiles.last,
       const SizedBox(height: 8),
-      Text(
-          'Estimări din curentul recent și capacitatea BMS. Încărcarea finală, consumul și protecțiile pot modifica durata.',
-          style: TextStyle(color: context.tones.muted, fontSize: 12)),
+      const Align(
+          alignment: Alignment.centerRight,
+          child: ContextHelpButton(
+              title: 'Despre estimările de timp',
+              text:
+                  'Estimări din curentul recent și capacitatea raportată de baterie. '
+                  'Încărcarea finală, consumul și protecțiile pot modifica durata.')),
     ]);
   }
 }
@@ -53,8 +58,8 @@ class _TimeTile extends StatelessWidget {
       key: Key(charging ? 'charging-time' : 'discharging-time'),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-          color: brand.withOpacity(.08),
-          border: Border.all(color: brand.withOpacity(.45)),
+          color: context.tones.surface,
+          border: Border.all(color: context.tones.outline.withOpacity(.3)),
           borderRadius: BorderRadius.circular(16)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(charging ? Icons.battery_charging_full : Icons.battery_std_rounded,

@@ -1,3 +1,4 @@
+import 'connection_view.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'service_access.dart';
@@ -45,7 +46,7 @@ class _ServicePageState extends State<ServicePage> {
       repeat.clear();
       if (mounted) setState(() => changing = false);
     } catch (e) {
-      if (mounted) setState(() => error = '$e');
+      if (mounted) setState(() => error = validationMessage(e));
     }
   }
 

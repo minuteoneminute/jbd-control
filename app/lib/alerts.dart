@@ -46,6 +46,10 @@ class BatteryAlert {
 class AlertEngine {
   final _since = <String, DateTime>{};
   final _active = <String>{};
+  final _messages = <String, String>{};
+  List<BatteryAlert> get activeAlerts => List.unmodifiable([
+        for (final kind in _active) BatteryAlert(kind, _messages[kind] ?? kind),
+      ]);
   final _lastSent = <String, DateTime>{};
   DateTime? _lastConnected;
   bool _armed = false;
@@ -61,6 +65,7 @@ class AlertEngine {
         result.add(BatteryAlert(kind, 'Monitorizare oprită', active: false));
       }
       _active.clear();
+      _messages.clear();
       _since.clear();
       _lastConnected = null;
       _armed = false;
@@ -71,9 +76,12 @@ class AlertEngine {
       if (_active.contains(kind)) {
         if (recovered) {
           _active.remove(kind);
+          _messages.remove(kind);
           _since.remove(kind);
           result.add(BatteryAlert(kind, recoveryText ?? 'Revenire: $text',
               active: false));
+        } else {
+          _messages[kind] = text;
         }
         return;
       }
@@ -88,12 +96,14 @@ class AlertEngine {
         return;
       }
       _active.add(kind);
+      _messages[kind] = text;
       _lastSent[kind] = now;
       result.add(BatteryAlert(kind, text));
     }
 
     if (!settings.fullCharge) {
       _since.remove('fullCharge');
+      _messages.remove('fullCharge');
       if (_active.remove('fullCharge')) {
         result.add(const BatteryAlert('fullCharge',
             'Notificarea de încărcare completă a fost dezactivată.',

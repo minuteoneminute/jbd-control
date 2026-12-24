@@ -111,7 +111,7 @@ void main() {
             .selected,
         true);
     await rootTab(t, 'Istoric');
-    expect(find.text('Istoricul energiei'), findsOneWidget);
+    expect(find.text('Rapoarte și export'), findsOneWidget);
     await rootTab(t, 'Setări');
     await t.tap(find.text('Preferințe'));
     await t.pumpAndSettle();
@@ -120,10 +120,10 @@ void main() {
     expect(find.byType(NavigationBar), findsOneWidget);
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
-    expect(find.text('Setările tale'), findsOneWidget);
-    await t.tap(find.text('Asistență și opțiuni avansate'));
+    expect(find.text('Preferințe'), findsOneWidget);
+    await t.tap(find.text('Asistență'));
     await t.pumpAndSettle();
-    expect(find.text('Verifică legătura cu bateria'), findsOneWidget);
+    expect(find.text('Test conectare baterie'), findsOneWidget);
     expect(find.text('Setări aplicație'), findsNothing);
     expect(find.byType(Scaffold), findsOneWidget);
     await t.binding.handlePopRoute();
@@ -154,7 +154,7 @@ void main() {
     await m.initialize();
     await t.pumpWidget(JbdApp(controller: b, mpptController: m));
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Adaugă dispozitiv'));
+    await t.tap(find.byTooltip('Adaugă baterie'));
     await t.pumpAndSettle();
     expect(find.byType(DeviceSheet), findsOneWidget);
     await t.binding.handlePopRoute();
@@ -506,9 +506,9 @@ void main() {
           t.state<ScrollableState>(find.byType(Scrollable).last).position;
       expect(detailScroll.maxScrollExtent, lessThan(180));
       await capture(t, key, 'compact_battery_details_${brightness.name}');
-      await t.scrollUntilVisible(find.text('Despre baterie'), 120,
+      await t.scrollUntilVisible(find.text('Detalii tehnice'), 120,
           scrollable: find.byType(Scrollable).last);
-      await t.tap(find.text('Despre baterie'));
+      await t.tap(find.text('Detalii tehnice'));
       await t.pumpAndSettle();
       expect(find.text('Cicluri'), findsOneWidget);
       await rootTab(t, 'Sistem');
@@ -527,11 +527,8 @@ void main() {
         await rootTab(t, tab);
         await capture(t, key, 'compact_menu_${tab}_${brightness.name}');
       }
-      for (final title in [
-        'Monitorizare',
-        'Rapoarte și export',
-        'Asistență și opțiuni avansate'
-      ]) {
+      for (final title in ['Monitorizare', 'Rapoarte și export', 'Asistență']) {
+        await rootTab(t, title == 'Rapoarte și export' ? 'Istoric' : 'Setări');
         await t.tap(find.text(title));
         await t.pumpAndSettle();
         expect(find.byType(Scaffold), findsOneWidget);
@@ -611,7 +608,7 @@ void main() {
       await capture(t, key, 'compact_mppt_text_$textScale');
       expect(t.takeException(), isNull);
       await rootTab(t, 'Setări');
-      expect(find.text('Setările tale'), findsOneWidget);
+      expect(find.text('Preferințe'), findsOneWidget);
       await t.pumpWidget(const SizedBox());
       b.dispose();
       m.dispose();

@@ -77,6 +77,8 @@ class BmsController extends ChangeNotifier {
   final Map<String, AlertEngine> _alertEngines = {};
   AlertSettings get alertSettings =>
       _alertSettings[selected?.id] ?? const AlertSettings();
+  List<BatteryAlert> get activeAlerts =>
+      _alertEngines[selected?.id]?.activeAlerts ?? const [];
   BmsTransport? _transport;
   StreamSubscription<BluetoothConnectionState>? _connection;
   Timer? _timer, _reconnect;

@@ -1,3 +1,5 @@
+import 'app_feedback.dart';
+import 'product_ui.dart';
 import 'display_preferences.dart';
 import 'dart:async';
 import 'dart:io';
@@ -266,6 +268,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   late final FleetController fleet;
   late final RemoteMonitor remote;
   late final AppUpdater updater;
+  final localFeedback = AppFeedback();
   ManagerBatterySection _section = ManagerBatterySection.information;
   void showSection(ManagerBatterySection section) {
     setState(() {
@@ -421,6 +424,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    localFeedback.dispose();
     WidgetsBinding.instance.removeObserver(this);
     remote.dispose();
     fleet.dispose();
@@ -434,18 +438,49 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     c.applicationVersion = updater.installedName;
   }
 
+  List<AppProblem> get legacyProblems => localFeedback.visible([
+        if (c.error.isNotEmpty)
+          AppProblem(
+              source: c.selected?.id ?? 'battery',
+              detail: c.error,
+              summary: friendlyBmsError(c.error, connected: c.connected),
+              connection: true,
+              dismissible: true),
+        if (c.storageError.isNotEmpty)
+          AppProblem(
+              source: 'storage',
+              detail: c.storageError,
+              summary: 'Istoricul nu a putut fi salvat pe telefon.',
+              warning: true),
+      ]);
+
   void message(String text) {
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> reportFailure(Object error) async {
+    if (!mounted) return;
+    final feedback = AppFeedbackScope.maybeOf(context) ?? localFeedback;
+    final problem = AppProblem.operation('$error',
+        source: c.selected?.id ?? 'battery', connected: c.connected);
+    if (ModalRoute.of(context)?.isCurrent != false) {
+      feedback.report(problem);
+    } else {
+      await showAppProblems(context, [problem]);
+      if (mounted) feedback.dismiss(problem);
     }
   }
 
   Future<void> run(Future<void> Function() operation, {String? success}) async {
+    (AppFeedbackScope.maybeOf(context) ?? localFeedback).clearOperation();
     try {
       await operation();
       if (success != null) message(success);
     } catch (e) {
-      message('$e');
+      await reportFailure(e);
     }
   }
 
@@ -566,7 +601,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-      animation: Listenable.merge([c, updater, widget.appearance]),
+      animation:
+          Listenable.merge([c, updater, widget.appearance, localFeedback]),
       builder: (context, _) => widget.embedded
           ? _embeddedBody()
           : PopScope(
@@ -610,7 +646,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                               if (c.demo ||
                                   c.storageError.isNotEmpty ||
                                   updater.available ||
-                                  c.error.isNotEmpty)
+                                  legacyProblems.isNotEmpty)
                                 ConstrainedBox(
                                     constraints: BoxConstraints(
                                         maxHeight:
@@ -626,19 +662,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                                 text:
                                                     'MOD DEMO · Date simulate, fără conexiune la baterie.',
                                                 color: context.tones.warning)),
-                                      if (c.storageError.isNotEmpty)
-                                        Padding(
-                                            padding: const EdgeInsets.fromLTRB(
-                                                20, 0, 20, 8),
-                                            child: ConnectionIssue(
-                                                detail: c.storageError,
-                                                summary:
-                                                    'Istoricul nu s-a putut salva.',
-                                                connected: c.connected,
-                                                export: c.selected == null
-                                                    ? null
-                                                    : () => export(
-                                                        diagnostic: true))),
+                                      if (legacyProblems.isNotEmpty)
+                                        AttentionPanel(
+                                            problems: legacyProblems,
+                                            onDismiss: () => localFeedback
+                                                .dismiss(legacyProblems.first),
+                                            retry: c.selected != null &&
+                                                    !c.busy &&
+                                                    !c.connecting
+                                                ? () => run(c.retryReading)
+                                                : null),
                                       if (updater.available)
                                         Padding(
                                             padding: const EdgeInsets.fromLTRB(
@@ -661,22 +694,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                                   },
                                                   child: const Text('Vezi'))
                                             ])),
-                                      if (c.error.isNotEmpty)
-                                        Padding(
-                                            padding: const EdgeInsets.fromLTRB(
-                                                20, 0, 20, 8),
-                                            child: ConnectionIssue(
-                                                detail: c.error,
-                                                connected: c.connected,
-                                                retry: c.selected == null ||
-                                                        c.busy ||
-                                                        c.connecting
-                                                    ? null
-                                                    : () => run(c.retryReading),
-                                                export: c.selected == null
-                                                    ? null
-                                                    : () => export(
-                                                        diagnostic: true))),
                                     ]))),
                               Expanded(
                                   child: IndexedStack(index: tab, children: [
@@ -798,29 +815,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                     fontWeight: FontWeight.w600))),
                       ]))),
               const SizedBox(height: 8),
-              Card(
-                  margin: const EdgeInsets.only(top: 10),
-                  child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                                s.alarms.isEmpty
-                                    ? Icons.check_circle_outline
-                                    : Icons.warning_amber_rounded,
-                                color: s.alarms.isEmpty
-                                    ? context.tones.accentGreen
-                                    : context.tones.warning,
-                                size: 20),
-                            const SizedBox(width: 10),
-                            Expanded(
-                                child: Text(
-                                    s.alarms.isEmpty
-                                        ? 'Fără alerte active'
-                                        : s.alarms.join('\n'),
-                                    style: const TextStyle(fontSize: 13)))
-                          ]))),
+              if (!widget.embedded && s.alarms.isNotEmpty)
+                Notice(
+                    icon: Icons.warning_amber_rounded,
+                    text: s.alarms.join('\n'),
+                    color: context.tones.warning),
               const SizedBox(height: 4),
               InformationGroup(
                   title: 'Autonomie și încărcare',
@@ -830,13 +829,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         sample: s, fresh: c.fresh, average: c.currentAverage)
                   ]),
               InformationGroup(
-                  title: 'Despre baterie',
+                  title: 'Detalii tehnice',
                   subtitle:
                       '${s.cycles} ${s.cycles == 1 ? 'ciclu' : 'cicluri'} · ${s.cellCount} celule',
                   children: [
+                    detail('Model', c.model.isEmpty ? 'Neraportat' : c.model),
+                    detail('MAC Bluetooth', c.selected?.id ?? '—'),
+                    detail('Protocol',
+                        s.sourceProtocol == 'jbd' ? 'JBD' : s.sourceProtocol),
                     detail('Cicluri', '${s.cycles}'),
                     detail('Configurație', '${s.cellCount} celule în serie'),
-                    detail('Firmware', s.firmware),
+                    detail('Firmware',
+                        s.firmware.trim().isEmpty ? 'Neraportat' : s.firmware),
                     detail('Citire', dateTime(s.time)),
                   ]),
             ]));
@@ -913,18 +917,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       return;
     }
     if (await confirm(
-        'Modifică starea MOS',
-        'Încărcare: ${s.chargingEnabled ? 'activă' : 'oprită'} → ${charge ? 'permisă' : 'oprită'}\n'
-            'Descărcare: ${s.dischargingEnabled ? 'activă' : 'oprită'} → ${discharge ? 'permisă' : 'oprită'}\n\n'
+        'Confirmă comanda',
+        'Încărcare: ${s.chargingEnabled ? 'permisă' : 'oprită'} → ${charge ? 'permisă' : 'oprită'}\n'
+            'Descărcare: ${s.dischargingEnabled ? 'permisă' : 'oprită'} → ${discharge ? 'permisă' : 'oprită'}\n\n'
             '${!discharge ? 'Oprirea descărcării poate întrerupe alimentarea echipamentelor conectate.\n\n' : ''}'
             'BMS păstrează controlul protecțiilor. Starea va fi recitită după comandă.')) {
+      if (!mounted) return;
+      (AppFeedbackScope.maybeOf(context) ?? localFeedback).clearOperation();
       try {
         await c.setMos(charge, discharge);
-        message('Starea MOS a fost confirmată de BMS.');
+        message('Comanda a fost confirmată de baterie.');
       } on DischargeStopBlocked {
         if (mounted) await explainDischargeStop();
       } catch (e) {
-        message('$e');
+        await reportFailure(e);
       }
     }
   }
@@ -948,16 +954,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Widget controlEntry(String title, String subtitle, IconData icon,
           Widget Function() body) =>
-      Card(
-          margin: const EdgeInsets.only(bottom: 12),
-          child: ListTile(
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-              leading: Icon(icon, color: context.tones.accentGreen),
-              title: Text(title),
-              subtitle: Text(subtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => unawaited(openControlSection(title, body))));
+      ActionGroup(children: [
+        ActionRow(
+            title: title,
+            subtitle: subtitle,
+            icon: icon,
+            onTap: () => openControlSection(title, body))
+      ]);
 
   Future<void> openConnectionTest() async {
     if (c.isolated) {
@@ -1004,16 +1007,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Widget supportPage() => menuList([
-        Card(
-            child: ListTile(
-                leading: const Icon(Icons.bluetooth_searching),
-                title: const Text('Verifică legătura cu bateria'),
-                subtitle:
-                    const Text('Test de conectare și raport pentru asistență'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: openConnectionTest)),
-        controlEntry('Diagnostic și date', 'Exportă un raport pentru asistență',
-            Icons.description_outlined, reportsPage),
+        ActionGroup(children: [
+          ActionRow(
+              title: 'Test conectare baterie',
+              subtitle: 'Verifică legătura și salvează un raport',
+              icon: Icons.bluetooth_searching,
+              onTap: openConnectionTest),
+          ActionRow(
+              title: 'Trimite raportul BMS',
+              subtitle: 'Identificare și diagnostic pentru asistență',
+              icon: Icons.description_outlined,
+              enabled: c.selected != null && !c.busy && !c.connecting,
+              onTap: sendBmsReport),
+        ]),
       ]);
 
   Widget settings() => menuList([
@@ -1069,7 +1075,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget commandsPage() {
     final s = c.sample;
     return menuList([
-      section('Controlul bateriei'),
+      Row(children: [
+        Expanded(child: section('Controlul bateriei')),
+        const ContextHelpButton(
+            title: 'Despre comenzile bateriei',
+            text:
+                'Permisă înseamnă că bateria permite încărcarea sau descărcarea. Curentul arată dacă se încarcă ori alimentează echipamentele în acel moment. După o comandă, aplicația recitește starea pentru confirmare.'),
+      ]),
       if (c.monitoringOnly)
         Notice(
             color: context.tones.accentGreen,
@@ -1078,8 +1090,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 'Această generație permite monitorizarea. Comenzile MOS și parametrii Service nu sunt încă disponibili.'),
       const SizedBox(height: 8),
       if (!c.monitoringOnly)
-        Text(
-            'Comenzile sunt disponibile doar cu o citire recentă. Eticheta arată acțiunea, iar comutatorul arată starea raportată de BMS.',
+        Text('Comenzile sunt disponibile când bateria transmite date actuale.',
             style: TextStyle(color: context.tones.muted, fontSize: 12)),
       const SizedBox(height: 12),
       Card(
@@ -1094,8 +1105,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 subtitle: Text(s == null
                     ? 'Necunoscută'
                     : s.chargingEnabled
-                        ? 'MOS activ'
-                        : 'MOS oprit'),
+                        ? 'Permisă'
+                        : 'Oprită'),
                 value: s?.chargingEnabled ?? false,
                 onChanged: c.canControl
                     ? (v) => toggleMos(v, s!.dischargingEnabled)
@@ -1109,8 +1120,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 subtitle: Text(s == null
                     ? 'Necunoscută'
                     : s.dischargingEnabled
-                        ? 'MOS activ'
-                        : 'MOS oprit'),
+                        ? 'Permisă'
+                        : 'Oprită'),
                 value: s?.dischargingEnabled ?? false,
                 onChanged: c.canControl
                     ? (v) => toggleMos(s!.chargingEnabled, v)
@@ -1120,12 +1131,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Widget configuration() => menuList([
-        section('Configurația bateriei'),
+        Row(children: [
+          Expanded(child: section('Configurația bateriei')),
+          const ContextHelpButton(
+              title: 'Despre configurare și Service',
+              text:
+                  'Parametrii se pot citi fără parolă. Modificarea și restaurarea lor necesită deblocarea Service. Chimia și afișarea încălzirii sunt preferințe locale, separate pentru fiecare baterie.'),
+        ]),
         const SizedBox(height: 12),
         Card(
             child: ListTile(
-                leading:
-                    Icon(Icons.edit_outlined, color: context.tones.accentGreen),
+                leading: Icon(Icons.edit_outlined, color: context.tones.muted),
                 title: const Text('Redenumește bateria'),
                 subtitle: Text(c.selected?.name ?? 'Selectează o baterie'),
                 trailing: const Icon(Icons.chevron_right),
@@ -1135,20 +1151,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         const SizedBox(height: 8),
         if (c.monitoringOnly)
           Notice(
-              color: context.tones.accentGreen,
+              color: context.tones.muted,
               icon: Icons.bluetooth,
               text: 'Pentru această baterie este disponibilă monitorizarea.'),
-        if (!c.monitoringOnly)
-          Text(
-              'Citire fără parolă. Modificarea și restaurarea parametrilor necesită deblocarea Service.',
-              style: TextStyle(color: context.tones.muted, fontSize: 12)),
         const SizedBox(height: 12),
         if (!c.monitoringOnly)
           Card(
               child: ListTile(
                   leading: Icon(
                       c.service.unlocked ? Icons.lock_open : Icons.lock_outline,
-                      color: context.tones.accentGreen),
+                      color: context.tones.muted),
                   title: const Text('Mod Service'),
                   subtitle: Text(c.service.unlocked
                       ? 'Deblocat · modificare și restaurare parametri'
@@ -1158,13 +1170,25 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       context,
                       MaterialPageRoute<void>(
                           builder: (_) => ServicePage(service: c.service))))),
+        if (widget.embedded)
+          ActionGroup(children: [
+            ActionRow(
+                title: 'Fișe de intervenție Service',
+                icon: Icons.assignment_outlined,
+                enabled: c.selected != null,
+                onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                        builder: (_) => InterventionsPage(c: c))))
+          ]),
         Card(
             margin: const EdgeInsets.only(top: 12),
             child: Column(children: [
               ListTile(
-                  leading: Icon(Icons.tune_rounded,
-                      color: context.tones.accentGreen),
-                  title: const Text('Parametri și protecții V12'),
+                  leading: Icon(Icons.tune_rounded, color: context.tones.muted),
+                  title: Text(widget.embedded
+                      ? 'Parametrii bateriei'
+                      : 'Parametri și protecții V12'),
                   subtitle: Text(c.monitoringOnly
                       ? 'Indisponibili pentru această generație'
                       : 'Citire, modificări și verificare după salvare'),
@@ -1181,17 +1205,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         }
                       })),
               ListTile(
-                  leading: Icon(Icons.memory_rounded,
-                      color: context.tones.accentGreen),
-                  title: const Text('Model'),
-                  subtitle: Text(c.model.isNotEmpty
-                      ? c.model
-                      : c.monitoringOnly
-                          ? 'Neraportat'
-                          : 'Va fi citit la conectare')),
-              ListTile(
                   leading: Icon(Icons.battery_std_rounded,
-                      color: context.tones.accentGreen),
+                      color: context.tones.muted),
                   title: const Text('Chimia bateriei'),
                   subtitle: Text(chemistryName(c.chemistry)),
                   trailing: const Icon(Icons.chevron_right),
@@ -1293,21 +1308,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   subtitle: const Text('Măsurători, celule și temperaturi'),
                   enabled: c.selected != null,
                   onTap: () => export()),
-              ListTile(
-                  leading: const Icon(Icons.description_outlined),
-                  title: const Text('Trimite raportul BMS'),
-                  subtitle: const Text(
-                      'Identificare, funcții confirmate și diagnostic'),
-                  enabled: c.selected != null && !c.busy && !c.connecting,
-                  onTap: sendBmsReport),
-              if (c.busy &&
-                  c.reportCollection == 'Citire pentru raport în curs…')
-                const ListTile(
-                    leading: SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(strokeWidth: 2)),
-                    title: Text('Citesc informațiile pentru raport…')),
+              if (!widget.embedded) ...[
+                ListTile(
+                    leading: const Icon(Icons.description_outlined),
+                    title: const Text('Trimite raportul BMS'),
+                    subtitle: const Text(
+                        'Identificare, funcții confirmate și diagnostic'),
+                    enabled: c.selected != null && !c.busy && !c.connecting,
+                    onTap: sendBmsReport),
+                if (c.busy &&
+                    c.reportCollection == 'Citire pentru raport în curs…')
+                  const ListTile(
+                      leading: SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2)),
+                      title: Text('Citesc informațiile pentru raport…')),
+              ],
               ListTile(
                   leading: const Icon(Icons.picture_as_pdf_outlined),
                   title: const Text('Raport PDF RONIC'),
@@ -1323,14 +1340,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       context,
                       MaterialPageRoute<void>(
                           builder: (_) => DailyStatisticsPage(c: c)))),
-              ListTile(
-                  leading: const Icon(Icons.assignment_outlined),
-                  title: const Text('Fișe de intervenție Service'),
-                  enabled: c.selected != null,
-                  onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                          builder: (_) => InterventionsPage(c: c)))),
+              if (!widget.embedded) ...[
+                ListTile(
+                    leading: const Icon(Icons.assignment_outlined),
+                    title: const Text('Fișe de intervenție Service'),
+                    enabled: c.selected != null,
+                    onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) => InterventionsPage(c: c)))),
+              ],
               ListTile(
                   leading: const Icon(Icons.delete_outline),
                   title: const Text('Șterge istoricul acestei baterii'),
@@ -1365,18 +1384,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         unawaited(run(() => widget.appearance.setMode(value)));
                       }
                     }))),
-        controlEntry(
-            'Actualizări',
-            'Versiune și instalare',
-            Icons.system_update_outlined,
-            () => menuList([UpdateCard(updater: updater)])),
-        controlEntry(
-            'Conexiune și citiri',
-            'Bluetooth și monitorizare în fundal',
-            Icons.bluetooth_outlined,
-            connectionPreferences),
-        controlEntry('Despre aplicație', 'Prezentare și versiune',
-            Icons.info_outline, aboutPage),
+        ActionGroup(children: [
+          ActionRow(
+              title: 'Actualizări',
+              icon: Icons.system_update_outlined,
+              onTap: () => openControlSection('Actualizări',
+                  () => menuList([UpdateCard(updater: updater)]))),
+          ActionRow(
+              title: 'Conexiune și citiri',
+              icon: Icons.bluetooth_outlined,
+              onTap: () => openControlSection(
+                  'Conexiune și citiri', connectionPreferences)),
+          ActionRow(
+              title: 'Despre aplicație',
+              icon: Icons.info_outline,
+              onTap: () => openControlSection('Despre aplicație', aboutPage)),
+        ]),
       ]);
 
   Widget connectionPreferences() => menuList([

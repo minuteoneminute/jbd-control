@@ -1,3 +1,13 @@
+# Ronic Smart Manager 1.7.4
+
+- Organizare clară: rapoarte PDF, CSV și statistici în Istoric; diagnostic și test de conectare în Setări → Asistență. Fișele Service sunt lângă configurarea bateriei. Scurtăturile de conectare și navigarea Înapoi se păstrează.
+- Fundaluri neutre, liste grupate, iconițe și ferestre unitare. Verdele și roșul rămân pentru sensul fluxului și stările relevante; sigla RONIC apare și în antetul paginilor secundare.
+- Identificarea bateriei, modelul, firmware-ul, protocolul și MAC-ul sunt în Detalii tehnice, accesibile fără parolă. Explicațiile despre scara celulelor, istoricul local și estimările de timp se deschid la cerere.
+- Limbaj clar pentru utilizator: permisiunea de încărcare/descărcare este distinctă de fluxul efectiv; confirmările și validările nu mai afișează prefixele excepțiilor Dart.
+- O singură zonă pentru erori și alerte pe ecranele principale. Aceeași eroare nu mai este repetată în mesaje temporare și carduri; detaliile brute se deschid separat. Reîncercarea unei citiri nu repetă comenzile de scriere.
+- Alertele afișate folosesc episoadele confirmate și revenirea la normal din motorul existent de notificări. Pragurile, notificarea la 100%, protecția Service și copiile parametrilor se păstrează.
+- Verificări pentru navigare, comenzi respinse, lipsa duplicatelor, accesul la informații fără parolă, ecrane mici și text la 200%, în ambele teme.
+
 # Ronic Smart Manager 1.7.3
 
 - Un singur card pentru bateria de pe pagina Sistem: nume, conexiune, desen 3D și valori, urmate de acțiunea principală. Reconectarea prin nume, desen sau buton și accesul separat la ultima citire se păstrează.

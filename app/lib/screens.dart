@@ -1,3 +1,5 @@
+import 'product_ui.dart';
+import 'connection_view.dart';
 import 'display_preferences.dart';
 import 'dart:async';
 import 'dart:math';
@@ -532,7 +534,15 @@ class _HistoryPageState extends State<HistoryPage> {
         key: PageStorageKey('battery-history-${c.selected?.id}'),
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 25),
         children: [
-          section('Istoricul bateriei', trailing: '${data.length} citiri'),
+          Row(children: [
+            Expanded(
+                child: section('Istoricul bateriei',
+                    trailing: '${data.length} citiri')),
+            const ContextHelpButton(
+                title: 'Despre înregistrarea istoricului',
+                text:
+                    'Se înregistrează cât timp aplicația comunică cu bateria. Întreruperile nu sunt completate cu date inventate. Exportul include citirile salvate pe telefon.'),
+          ]),
           const SizedBox(height: 12),
           Wrap(spacing: 8, children: [
             for (final h in [1, 24, 168, 720])
@@ -590,9 +600,6 @@ class _HistoryPageState extends State<HistoryPage> {
                 icon: const Icon(Icons.ios_share))
           ]),
           const SizedBox(height: 10),
-          Text(
-              'Se înregistrează cât timp aplicația comunică cu bateria. Întreruperile nu sunt completate cu date inventate.',
-              style: TextStyle(color: context.tones.muted, fontSize: 12)),
           const SizedBox(height: 22),
           section('Jurnal de evenimente'),
           const SizedBox(height: 10),
@@ -674,7 +681,7 @@ class _ParameterPageState extends State<ParameterPage> {
         error = '';
       });
     } catch (e) {
-      if (mounted) setState(() => error = '$e');
+      if (mounted) setState(() => error = validationMessage(e));
     }
   }
 
@@ -774,7 +781,7 @@ class _ParameterPageState extends State<ParameterPage> {
         error = '';
       });
     } catch (e) {
-      if (mounted) setState(() => error = '$e');
+      if (mounted) setState(() => error = validationMessage(e));
     }
   }
 
@@ -841,7 +848,7 @@ class _ParameterPageState extends State<ParameterPage> {
         Navigator.pop(context);
       }
     } catch (e) {
-      if (mounted) setState(() => error = '$e');
+      if (mounted) setState(() => error = validationMessage(e));
     } finally {
       if (mounted) setState(() => saving = false);
     }

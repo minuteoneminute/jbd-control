@@ -50,13 +50,12 @@ class RonicAppBar extends StatelessWidget implements PreferredSizeWidget {
         leading: leading,
         automaticallyImplyLeading: automaticallyImplyLeading,
         title: Row(children: [
-          if (showBrand) const RonicLogo(width: 80, height: 32),
-          if (showBrand)
-            Container(
-                width: 1,
-                height: 22,
-                margin: const EdgeInsets.symmetric(horizontal: 12),
-                color: context.tones.outline.withOpacity(.4)),
+          RonicLogo(width: showBrand ? 80 : 56, height: 32),
+          Container(
+              width: 1,
+              height: 22,
+              margin: EdgeInsets.symmetric(horizontal: showBrand ? 12 : 8),
+              color: context.tones.outline.withOpacity(.4)),
           Expanded(
               child: Text(title == appName ? 'Smart Manager' : title,
                   maxLines: 1,

@@ -114,7 +114,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bateria se încarcă'), findsOneWidget);
     expect(find.text(DischargeStopBlocked.message), findsOneWidget);
-    expect(find.text('Modifică starea MOS'), findsNothing);
+    expect(find.text('Confirmă comanda'), findsNothing);
     expect(transport.writes, isEmpty);
     expect(c.sample!.fet, 3);
     expect(c.error, isEmpty);
@@ -148,7 +148,7 @@ void main() {
     await openCommands(tester, c);
     await tester.tap(find.text('Oprește descărcarea'));
     await tester.pumpAndSettle();
-    expect(find.text('Modifică starea MOS'), findsOneWidget);
+    expect(find.text('Confirmă comanda'), findsOneWidget);
     expect(find.text('Bateria se încarcă'), findsNothing);
     await tester.runAsync(() async {
       transport.current = 35.61;

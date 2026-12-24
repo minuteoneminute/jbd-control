@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'Finisaje de interfață: card unic pentru baterie, cu stare de conexiune vizibilă și acțiune stabilă; valori aliniate, unități discrete și etichete mai lizibile. Intervalul și mărimea din graficul bateriei, intervalul graficului controlerului și secțiunile de informații deschise se păstrează la repornire. Revenirea din detalii păstrează poziția în pagină. Demo-ul are preferințe separate. Verificat pe ecrane mici, în ambele teme și cu text mărit.'}
+    'notes': 'Interfață unitară, cu fundaluri neutre, liste grupate și sigla RONIC în paginile secundare. Rapoartele sunt în Istoric, iar diagnosticul în Setări → Asistență. Detalii tehnice și explicații deschise la cerere. Limbaj simplificat pentru comenzi și o singură zonă pentru erori și alerte, cu detalii separate și fără repetarea comenzilor la reîncercarea citirii. Protecția Service, pragurile și notificările existente se păstrează.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'

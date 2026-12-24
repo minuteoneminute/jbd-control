@@ -21,6 +21,27 @@ String connectionCaption(
 
 String friendlyBmsError(String detail, {required bool connected}) {
   final text = detail.toLowerCase();
+  if (text.contains('starea recitită diferă') ||
+      text.contains('nu a confirmat') ||
+      text.contains('confirmarea comenzii')) {
+    return 'Comanda nu a fost confirmată de baterie.';
+  }
+  if (text.contains('filesystemexception') ||
+      text.contains('disk full') ||
+      text.contains('nu s-a putut salva') ||
+      text.contains('stocare')) {
+    return 'Datele nu au putut fi salvate pe telefon.';
+  }
+  if (text.contains('parolă service incorectă')) {
+    return 'Parola Service este incorectă.';
+  }
+  if (text.contains('prea multe încercări')) {
+    return 'Prea multe încercări. Așteaptă 30 de secunde.';
+  }
+  if (text.contains('service') &&
+      (text.contains('blocat') || text.contains('debloc'))) {
+    return 'Deblochează modul Service pentru a modifica parametrii.';
+  }
   if (text.contains('permisi') || text.contains('permission')) {
     return 'Verifică permisiunile Bluetooth ale aplicației.';
   }
@@ -36,8 +57,33 @@ String friendlyBmsError(String detail, {required bool connected}) {
     return 'Nu am putut actualiza citirea bateriei.';
   }
   return connected
-      ? 'Operația nu a reușit. Vezi detaliile.'
+      ? 'Operația nu a putut fi finalizată.'
       : 'Conexiunea cu bateria nu a reușit.';
+}
+
+bool isConnectionProblem(String detail, {required bool connected}) {
+  final text = detail.toLowerCase();
+  if (text.contains('starea recitită diferă') ||
+      text.contains('confirmarea comenzii')) return false;
+  return !connected ||
+      text.contains('citire nereușită') ||
+      text.contains('timeout') ||
+      text.contains('bluetooth') ||
+      text.contains('conexiun');
+}
+
+/// Keep useful form validation, without Dart exception prefixes.
+String validationMessage(Object error) {
+  if (error is ArgumentError) return '${error.message}';
+  if (error is FormatException) return error.message;
+  if (error is StateError) {
+    final message = error.message;
+    if (message.toLowerCase().contains('starea recitită diferă')) {
+      return friendlyBmsError(message, connected: true);
+    }
+    return message;
+  }
+  return friendlyBmsError('$error', connected: true);
 }
 
 Future<void> showDiagnosticDetails(BuildContext context, String detail,

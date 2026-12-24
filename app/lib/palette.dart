@@ -5,10 +5,10 @@ const ronicGreen = Color(0xff3ca500), ronicOrange = Color(0xffed5d18);
 // Dark defaults retained for non-widget painters and external callers.
 const accentGreen = Color(0xff8bd34b),
     accentOrange = Color(0xffff9a5c),
-    muted = Color(0xffa7afa3),
-    surface = Color(0xff1a211a),
-    backgroundColor = Color(0xff101610),
-    outline = Color(0xff34402e),
+    muted = Color(0xffaeb5bc),
+    surface = Color(0xff1d2023),
+    backgroundColor = Color(0xff111315),
+    outline = Color(0xff4c555e),
     brandTint = Color(0xff2e4320);
 
 class RonicPalette {
@@ -39,26 +39,26 @@ class RonicPalette {
       accentGreen: Color(0xff8bd34b),
       accentOrange: Color(0xffff9a5c),
       accentRed: Color(0xffff8a80),
-      muted: Color(0xffa7afa3),
-      surface: Color(0xff1a211a),
-      backgroundColor: Color(0xff101610),
-      outline: Color(0xff526149),
+      muted: Color(0xffaeb5bc),
+      surface: Color(0xff1d2023),
+      backgroundColor: Color(0xff111315),
+      outline: Color(0xff68727c),
       brandTint: Color(0xff2e4320),
       warning: Color(0xffffc36a),
       error: Color(0xffffaaa0),
-      text: Color(0xffeff2ea));
+      text: Color(0xffeef0f2));
   static const light = RonicPalette(
       accentGreen: Color(0xff286900),
       accentOrange: Color(0xffa4400b),
       accentRed: Color(0xffb3261e),
-      muted: Color(0xff4f5c50),
+      muted: Color(0xff515b65),
       surface: Color(0xffffffff),
-      backgroundColor: Color(0xfff4f7f1),
-      outline: Color(0xff78886f),
+      backgroundColor: Color(0xfff5f6f7),
+      outline: Color(0xff78838e),
       brandTint: Color(0xffe1efd5),
       warning: Color(0xff835000),
       error: Color(0xffb3261e),
-      text: Color(0xff1b281b));
+      text: Color(0xff20262c));
 }
 
 extension RonicThemeContext on BuildContext {
@@ -123,6 +123,7 @@ ThemeData ronicTheme({Brightness brightness = Brightness.dark}) {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
       dialogTheme: DialogTheme(
+          backgroundColor: p.surface,
           titleTextStyle: TextStyle(
               fontFamily: 'Lato',
               fontSize: 16,
@@ -132,12 +133,30 @@ ThemeData ronicTheme({Brightness brightness = Brightness.dark}) {
               TextStyle(fontFamily: 'Lato', fontSize: 13, color: p.text),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+      bottomSheetTheme: BottomSheetThemeData(
+          backgroundColor: p.surface,
+          modalBackgroundColor: p.surface,
+          shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)))),
+      popupMenuTheme: PopupMenuThemeData(
+          color: p.surface,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+      snackBarTheme: SnackBarThemeData(
+          backgroundColor: p.surface,
+          contentTextStyle:
+              TextStyle(color: p.text, fontFamily: 'Lato', fontSize: 13),
+          actionTextColor: p.accentGreen,
+          behavior: SnackBarBehavior.floating,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
       expansionTileTheme: const ExpansionTileThemeData(
           tilePadding: EdgeInsets.symmetric(horizontal: 14),
           childrenPadding: EdgeInsets.fromLTRB(14, 0, 14, 14),
           shape: Border(),
           collapsedShape: Border()),
       listTileTheme: ListTileThemeData(
+          iconColor: p.muted,
           contentPadding: const EdgeInsets.symmetric(horizontal: 14),
           minVerticalPadding: 8,
           titleTextStyle: TextStyle(
@@ -176,14 +195,10 @@ ThemeData ronicTheme({Brightness brightness = Brightness.dark}) {
               backgroundColor: ronicGreen,
               foregroundColor: backgroundColor,
               minimumSize: const Size(48, 48))),
-      textButtonTheme: TextButtonThemeData(
-          style: TextButton.styleFrom(minimumSize: const Size(48, 48))),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-          style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48))),
-      iconButtonTheme: IconButtonThemeData(
-          style: IconButton.styleFrom(minimumSize: const Size(48, 48))),
-      segmentedButtonTheme: const SegmentedButtonThemeData(
-          style: ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(48, 48)), tapTargetSize: MaterialTapTargetSize.padded)),
+      textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(minimumSize: const Size(48, 48))),
+      outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48))),
+      iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(minimumSize: const Size(48, 48))),
+      segmentedButtonTheme: const SegmentedButtonThemeData(style: ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(48, 48)), tapTargetSize: MaterialTapTargetSize.padded)),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: p.accentGreen, linearTrackColor: p.outline.withOpacity(.25)),
       dividerTheme: DividerThemeData(color: p.outline.withOpacity(.4)),
       inputDecorationTheme: InputDecorationTheme(filled: true, contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12), fillColor: p.backgroundColor, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none)));

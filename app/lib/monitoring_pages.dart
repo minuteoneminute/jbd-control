@@ -1,3 +1,4 @@
+import 'connection_view.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -78,7 +79,7 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
           lostSeconds: number(lost, 10, 300).round()));
       if (mounted) Navigator.pop(context);
     } catch (e) {
-      if (mounted) setState(() => error = '$e');
+      if (mounted) setState(() => error = validationMessage(e));
     } finally {
       if (mounted) setState(() => saving = false);
     }

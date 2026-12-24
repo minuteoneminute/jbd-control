@@ -236,7 +236,7 @@ void main() {
   });
 
   testWidgets(
-      'Overview keeps healthy and active protections without duplicate MOS cards',
+      'Overview shows active protections without a redundant normal-status card',
       (tester) async {
     await fonts(tester);
     for (final protections in [0, 1 | (1 << 10)]) {
@@ -248,12 +248,14 @@ void main() {
             {...sample().toJson(), 'protections': protections});
       await tester.pumpWidget(JbdApp(initialBatteryPage: true, controller: c));
       await tester.pumpAndSettle();
-      final label = protections == 0
-          ? 'Fără alerte active'
-          : 'Supratensiune celulă\nScurtcircuit';
-      await tester.scrollUntilVisible(find.text(label), 200,
-          scrollable: find.byType(Scrollable).first);
-      expect(find.text(label), findsOneWidget);
+      if (protections == 0) {
+        expect(find.text('Fără alerte active'), findsNothing);
+      } else {
+        const label = 'Supratensiune celulă\nScurtcircuit';
+        await tester.scrollUntilVisible(find.text(label), 200,
+            scrollable: find.byType(Scrollable).first);
+        expect(find.text(label), findsOneWidget);
+      }
       expect(find.text('MOS încărcare'), findsNothing);
       expect(find.text('MOS descărcare'), findsNothing);
       expect(find.text('Temperatură maximă'), findsNothing);

@@ -18,6 +18,6 @@ enum ManagerBatterySection {
         preferences => 'Preferințe',
         monitoring => 'Monitorizare',
         reports => 'Rapoarte',
-        support => 'Asistență și opțiuni avansate',
+        support => 'Asistență',
       };
 }
