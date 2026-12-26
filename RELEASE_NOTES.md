@@ -1,3 +1,11 @@
+# Ronic Smart Manager 1.7.9
+
+- Valorile primei configurații salvate pe telefon apar ca reper „Inițial” lângă fiecare parametru. Reperul este separat pe baterie și rămâne neschimbat după modificări, recitire sau restaurare; data este disponibilă în explicații. Sunt valori citite la acel moment, fără presupunerea că reprezintă setările din fabrică.
+- Revenire individuală la valoarea inițială și buton „Încarcă valorile inițiale” pentru întregul formular. Încărcarea nu scrie în BMS: sunt necesare sesiunea Service, validarea, revizuirea și confirmarea. Copiile incompatibile cu bateria, modelul sau unitățile curente nu sunt folosite ca reper.
+- Service organizat pe categorii, câmpuri modificate evidențiate, număr de modificări și comparație Actuală/Nouă la confirmare. Erorile de introducere deschid categoria și indică valoarea de corectat.
+- Înapoi, Recitire, blocarea manuală și înlocuirea formularului cer confirmare când există editări nesalvate. Schimbarea bateriei sau configurației în timpul revizuirii oprește scrierea vechiului formular.
+- Dispozitive afișează toate bateriile salvate, cu conectare/deschidere directă și identificatorul Bluetooth în Detalii. Alertele afișează compact bifa și pragul; configurarea unui prag se extinde la cerere, păstrând valorile și opțiunile fiecărei baterii.
+
 # Ronic Smart Manager 1.7.8
 
 - Modul Service afișează direct parametrii editabili ai bateriei după verificarea parolei și citirea configurației. Dispare pasul „Continuă” și revenirea la meniul anterior pentru acces la parametri.

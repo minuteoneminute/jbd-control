@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'service_access.dart';
 import 'controller.dart';
-import 'screens.dart' show ParameterPage;
+import 'parameter_page.dart';
 import 'widgets.dart';
 import 'branding.dart';
 

@@ -28,7 +28,7 @@ import 'demo_system.dart';
 import 'mppt_catalog.dart';
 import 'solar_setup_page.dart';
 import 'solar_configuration.dart';
-import 'widgets.dart' show InformationGroup;
+import 'widgets.dart' show InformationGroup, chemistryName;
 
 String solarDisplayName(String name) =>
     RegExp(r'olys|lumiax|solarlife|chargepro|helios|chargerconnect|win[0-9]|ms[0-9]',
@@ -764,16 +764,11 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                   label: const Text('Controler'))),
         ]),
         const SizedBox(height: 16),
-        if (battery.selected != null ||
-            battery.batteries.isNotEmpty ||
-            battery.sample != null)
-          _batteryCard(),
-        if (battery.selected != null)
-          Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                  onPressed: _connectBattery,
-                  child: const Text('Schimbă bateria'))),
+        for (final saved in {
+          for (final saved in battery.batteries) saved.id: saved,
+          if (battery.selected != null) battery.selected!.id: battery.selected!,
+        }.values)
+          _savedBatteryCard(saved),
         for (final session in _sessions) _solarEntry(session),
         if (battery.selected == null &&
             battery.batteries.isEmpty &&
@@ -875,52 +870,96 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
               () => _showBattery(ManagerBatterySection.support)),
         ]),
       ]);
-  Widget _batteryCard() => Card(
-          child: Tooltip(
-        message: 'Deschide toate funcțiile bateriei',
-        child: InkWell(
-          onTap: _openOrReconnectBattery,
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(children: [
-                Icon(Icons.battery_std,
-                    size: 20, color: context.tones.accentGreen),
-                const SizedBox(width: 10),
-                Expanded(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                      Text(battery.selected?.name ?? 'Baterie',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 15,
-                              height: 1.2,
-                              fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 4),
-                      Text(_batteryConnectionLabel,
-                          style: TextStyle(
-                              fontSize: 12,
-                              color: battery.fresh && !battery.demo
-                                  ? context.tones.accentGreen
-                                  : context.tones.muted)),
-                    ])),
-                if (battery.sample != null) ...[
-                  const SizedBox(width: 10),
-                  Text('${battery.sample!.soc}%',
-                      style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                          color: battery.fresh
-                              ? context.tones.text
-                              : context.tones.muted)),
-                ],
-                const SizedBox(width: 10),
-                Icon(Icons.chevron_right, size: 20, color: context.tones.muted),
-              ])),
-        ),
-      ));
+  Widget _savedBatteryCard(SavedBattery saved) {
+    final selected = battery.selected?.id == saved.id;
+    final open = selected && (battery.connected || battery.isolated);
+    final pending = battery.connectionTarget == saved.id && battery.connecting;
+    final available = battery.ready &&
+        !battery.busy &&
+        !battery.connecting &&
+        !battery.testingConnection;
+    Future<void> activate() async {
+      if (open) {
+        _batteryInformation();
+      } else if (available && !battery.isolated) {
+        await _run(selected && battery.reconnectTarget?.id == saved.id
+            ? battery.reconnectLastBattery
+            : () => battery.connect(saved.id, saved.name));
+        if (mounted &&
+            _tab == 1 &&
+            !_batteryOpen &&
+            _solarOpen == null &&
+            battery.selected?.id == saved.id &&
+            battery.connected) {
+          _batteryInformation();
+        }
+      }
+    }
+
+    final label = open
+        ? 'Deschide'
+        : pending
+            ? 'Se conectează…'
+            : selected
+                ? 'Reconectează'
+                : 'Conectează';
+    return Card(
+        key: Key('saved-battery-${saved.id}'),
+        child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [
+                    Icon(Icons.battery_std,
+                        size: 20, color: context.tones.muted),
+                    const SizedBox(width: 10),
+                    Expanded(
+                        child: InkWell(
+                            onTap: open || available ? activate : null,
+                            child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 10),
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(saved.name,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.w600)),
+                                      Text(
+                                          selected
+                                              ? _batteryConnectionLabel
+                                              : 'Salvată',
+                                          style: TextStyle(
+                                              fontSize: 12,
+                                              color: context.tones.muted)),
+                                    ])))),
+                    IconButton(
+                        key: Key('battery-details-${saved.id}'),
+                        tooltip: 'Detalii baterie',
+                        icon: const Icon(Icons.info_outline, size: 20),
+                        onPressed: () => showContextHelp(context,
+                            title: saved.name,
+                            text:
+                                'Identificator Bluetooth: ${saved.id}\nChimie: ${chemistryName(saved.chemistry)}')),
+                  ]),
+                  Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                          key: Key('battery-connect-${saved.id}'),
+                          onPressed: open || available && !battery.isolated
+                              ? activate
+                              : null,
+                          icon: Icon(
+                              open ? Icons.chevron_right : Icons.bluetooth,
+                              size: 18),
+                          label: Text(label))),
+                ])));
+  }
+
   Widget _systemCard(SystemSnapshot snapshot, List<MpptSession> associated) {
     final solarSources = associated.where((s) => s.kind.hasSolar).toList();
     final temperatures =

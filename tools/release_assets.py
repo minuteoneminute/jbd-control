@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'Modul Service afișează direct parametrii editabili după verificarea parolei. Salvarea, copiile și restaurarea rămân în același ecran, cu revizuire și verificare prin recitire. Citirea fără parolă rămâne disponibilă separat. Blocarea sesiunii ascunde formularul editabil.'}
+    'notes': 'Reper Inițial pe fiecare parametru, din prima configurație salvată separat pentru fiecare baterie. Revenire individuală sau încărcarea valorilor inițiale, urmată de revizuire și confirmare înainte de scriere. Service pe categorii, protecția editărilor nesalvate și comparație Actuală/Nouă. Toate bateriile salvate în Dispozitive și alerte compacte cu prag configurabil la cerere.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'

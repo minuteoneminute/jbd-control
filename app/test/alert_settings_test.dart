@@ -8,6 +8,7 @@ import 'package:jbd_companion/controller.dart';
 import 'package:jbd_companion/monitoring_pages.dart';
 import 'package:jbd_companion/palette.dart';
 import 'controller_test.dart' show MemoryStore;
+import 'refinement_ui_test.dart' show editSoc;
 
 void main() {
   testWidgets(
@@ -59,11 +60,16 @@ void main() {
     await tester.tap(fullCharge);
     await tester.pumpAndSettle();
     expect(tester.widget<CheckboxListTile>(fullCharge).value, true);
-    final soc = find.byKey(const Key('alert-low-soc'));
     final cold = find.byKey(const Key('alert-low-temperature'));
-    await tester.ensureVisible(soc);
-    await tester.enterText(soc, '25');
+    await editSoc(tester, '25');
     tester.view.viewInsets = const FakeViewPadding(bottom: 560);
+    await tester.pumpAndSettle();
+    final configureCold =
+        find.byKey(const Key('alert-configure-low-temperature'));
+    await tester.scrollUntilVisible(configureCold, 120,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    await tester.tap(configureCold);
     await tester.pumpAndSettle();
     await tester.ensureVisible(cold);
     await tester.enterText(cold, '3,5');

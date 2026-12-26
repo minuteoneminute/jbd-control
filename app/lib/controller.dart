@@ -687,16 +687,19 @@ class BmsController extends ChangeNotifier {
     }
   }
 
+  bool configCompatible(ConfigSnapshot snapshot) =>
+      snapshot.device == selected?.id &&
+      model.isNotEmpty &&
+      snapshot.model == model &&
+      snapshot.cellCount == sample?.cellCount &&
+      (snapshot.chemistry == 0 || snapshot.chemistry == chemistry.index) &&
+      snapshot.values.length == 32 &&
+      snapshot.values[31] == sample?.cellCount &&
+      ((snapshot.values[29] ?? 0) & 0x1000 != 0) ==
+          ((sample?.fet ?? 0) & 128 != 0);
+
   void _checkSnapshot(ConfigSnapshot snapshot) {
-    if (snapshot.device != selected?.id ||
-        model.isEmpty ||
-        snapshot.model != model ||
-        snapshot.cellCount != sample?.cellCount ||
-        (snapshot.chemistry != 0 && snapshot.chemistry != chemistry.index) ||
-        snapshot.values.length != 32 ||
-        snapshot.values[31] != sample?.cellCount ||
-        ((snapshot.values[29] ?? 0) & 0x1000 != 0) !=
-            ((sample?.fet ?? 0) & 128 != 0)) {
+    if (!configCompatible(snapshot)) {
       throw StateError(
           'Copia nu corespunde bateriei, modelului, chimiei sau unităților curente.');
     }

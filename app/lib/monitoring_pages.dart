@@ -50,6 +50,7 @@ class _AlertSettingsPageState extends State<AlertSettingsPage>
       asking = false;
   int accessRevision = 0;
   String notificationMessage = '';
+  String? editingThreshold;
   String get form => jsonEncode([
         enabled,
         fullCharge,
@@ -274,22 +275,34 @@ class _AlertSettingsPageState extends State<AlertSettingsPage>
         CheckboxListTile(
             key: Key('alert-enable-$id'),
             title: Text(title),
+            subtitle: Text('${field.text} $unit'),
+            secondary: IconButton(
+                key: Key('alert-configure-$id'),
+                tooltip: 'Configurează pragul',
+                onPressed: saving || !checked
+                    ? null
+                    : () => setState(() =>
+                        editingThreshold = editingThreshold == id ? null : id),
+                icon: Icon(
+                    editingThreshold == id ? Icons.expand_less : Icons.tune,
+                    size: 20)),
             value: checked,
             onChanged:
                 saving ? null : (v) => setState(() => onChanged(v ?? false))),
-        Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
-            child: TextField(
-                key: fieldKey ?? Key('alert-threshold-$id'),
-                controller: field,
-                enabled: !saving && checked,
-                keyboardType: TextInputType.numberWithOptions(
-                    decimal: unit != '%', signed: unit == '°C'),
-                decoration: InputDecoration(
-                    labelText: 'Prag de notificare',
-                    suffixText: unit,
-                    helperText: help,
-                    helperMaxLines: 3))),
+        if (editingThreshold == id)
+          Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+              child: TextField(
+                  key: fieldKey ?? Key('alert-threshold-$id'),
+                  controller: field,
+                  enabled: !saving && checked,
+                  keyboardType: TextInputType.numberWithOptions(
+                      decimal: unit != '%', signed: unit == '°C'),
+                  decoration: InputDecoration(
+                      labelText: 'Prag de notificare',
+                      suffixText: unit,
+                      helperText: help,
+                      helperMaxLines: 3))),
       ]);
 
   @override

@@ -101,6 +101,16 @@ Future<void> openAlerts(
 
 Future<void> editSoc(WidgetTester tester, String value) async {
   final field = find.byKey(const Key('alert-low-soc'));
+  if (field.evaluate().isEmpty) {
+    final configure = find.byKey(const Key('alert-configure-soc'));
+    await tester.scrollUntilVisible(configure, 180,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(configure);
+    await tester.pumpAndSettle();
+    await tester.tap(configure);
+    await tester.pumpAndSettle();
+  }
   await tester.scrollUntilVisible(field, 180,
       scrollable: find.byType(Scrollable).first);
   await tester.enterText(field, value);

@@ -195,14 +195,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<CheckboxListTile>(checkbox).value, true);
       expect(tester.getSize(checkbox).height, greaterThanOrEqualTo(48));
-      await tester.tap(checkbox);
-      await tester.pumpAndSettle();
-      expect(tester.widget<CheckboxListTile>(checkbox).value, false);
       final key = id == 'soc'
           ? 'alert-low-soc'
           : id == 'low-temperature'
               ? 'alert-low-temperature'
               : 'alert-threshold-$id';
+      if (find.byKey(Key(key)).evaluate().isEmpty) {
+        await tester.tap(find.byKey(Key('alert-configure-$id')));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(checkbox);
+      await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(checkbox).value, false);
       expect(tester.widget<TextField>(find.byKey(Key(key))).enabled, false);
     }
     await tester.tap(find.widgetWithText(FilledButton, 'Salvează alertele'));
@@ -269,6 +273,29 @@ void main() {
     expect(find.byType(AlertSettingsPage), findsNothing);
     expect(c.alertSettings.notifyLowSoc, false);
     expect(c.alertSettings.lowSoc, 20);
+    await tester.pumpWidget(const SizedBox());
+    c.dispose();
+  });
+
+  testWidgets(
+      'Compact alert rows open one threshold at a time and preserve edited values',
+      (tester) async {
+    final c = await battery();
+    await openAlerts(tester, c, TestNotifications());
+    expect(find.byType(TextField), findsNothing);
+    await editSoc(tester, '28');
+    final other = find.byKey(const Key('alert-configure-low-temperature'));
+    await tester.scrollUntilVisible(other, 120,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    await tester.tap(other);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('alert-low-soc')), findsNothing);
+    expect(find.byKey(const Key('alert-low-temperature')), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Salvează alertele'));
+    await tester.pumpAndSettle();
+    expect(c.alertSettings.lowSoc, 28);
+    expect(c.alertSettings.notifyLowSoc, true);
     await tester.pumpWidget(const SizedBox());
     c.dispose();
   });
