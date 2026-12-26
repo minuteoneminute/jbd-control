@@ -679,12 +679,13 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
       ]));
   Widget _entry(
           String title, String subtitle, IconData icon, VoidCallback action,
-          {bool enabled = true}) =>
+          {bool enabled = true, String? disabledReason}) =>
       ActionRow(
           title: title,
           subtitle: subtitle,
           icon: icon,
           onTap: action,
+          disabledReason: disabledReason,
           enabled: enabled);
 
   Widget _systemHome(SystemSnapshot? system, List<MpptSession> associated) =>
@@ -795,11 +796,11 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
         if (battery.selected == null &&
             battery.batteries.isEmpty &&
             _sessions.isEmpty)
-          Padding(
-              padding: const EdgeInsets.symmetric(vertical: 30),
-              child: Text('Niciun dispozitiv adăugat.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: context.tones.muted))),
+          const EmptyStateCard(
+              icon: Icons.devices_other_outlined,
+              title: 'Adaugă primul dispozitiv',
+              message:
+                  'Alege Baterie sau Controler pentru a începe conectarea.'),
       ]);
   Widget _solarEntry(MpptSession session) => _entry(
       solarDisplayName(session.device.name),
@@ -815,7 +816,9 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
         ActionGroup(children: [
           _entry('Baterie', 'Grafice și jurnal', Icons.battery_std_outlined,
               () => _showBattery(ManagerBatterySection.history),
-              enabled: battery.selected != null),
+              enabled: battery.selected != null,
+              disabledReason:
+                  'Adaugă sau selectează o baterie pentru a vedea istoricul.'),
           for (final session in _sessions)
             _entry(
                 solarDisplayName(session.device.name),
@@ -833,7 +836,9 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
               'PDF, CSV și statistici',
               Icons.folder_open_outlined,
               () => _showBattery(ManagerBatterySection.reports),
-              enabled: battery.selected != null),
+              enabled: battery.selected != null,
+              disabledReason:
+                  'Selectează o baterie pentru rapoarte și export.'),
         ]),
       ]);
 
@@ -871,7 +876,9 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
               battery.selected?.name ?? 'Selectează o baterie',
               Icons.notifications_none,
               widget.onAlerts ?? () {},
-              enabled: battery.selected != null && widget.onAlerts != null),
+              enabled: battery.selected != null && widget.onAlerts != null,
+              disabledReason:
+                  'Selectează o baterie pentru a configura alertele.'),
           _entry(
               'Monitorizare',
               'Mai multe baterii și acces la distanță',
@@ -1878,8 +1885,15 @@ class MpptHistoryPage extends StatefulWidget {
 
 class _MpptHistoryPageState extends State<MpptHistoryPage> {
   int hours = 24;
-  late final Future<List<MpptSample>> history =
+  late Future<List<MpptSample>> history =
       widget.store.history(widget.device.id, limit: 100000);
+  Future<void> changePeriod() async {
+    final chosen = await chooseHistoryPeriod(context, hours);
+    if (!mounted || chosen == null) return;
+    setState(() => hours = chosen);
+    rememberDisplayChoice(context, 'controller.history.hours', chosen);
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: RonicAppBar(
@@ -1890,9 +1904,21 @@ class _MpptHistoryPageState extends State<MpptHistoryPage> {
                 future: history,
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
-                    return Center(
-                        child: Text(
-                            'Istoricul nu s-a încărcat: ${snapshot.error}'));
+                    return ListView(
+                        padding: const EdgeInsets.all(20),
+                        children: [
+                          EmptyStateCard(
+                              icon: Icons.error_outline,
+                              title: 'Istoric indisponibil',
+                              message:
+                                  'Citirile salvate pe telefon nu au putut fi încărcate.',
+                              actionLabel: 'Reîncearcă',
+                              onAction: () => setState(() {
+                                    history = widget.store.history(
+                                        widget.device.id,
+                                        limit: 100000);
+                                  }))
+                        ]);
                   }
                   if (!snapshot.hasData) {
                     return const Center(child: CircularProgressIndicator());
@@ -1914,11 +1940,6 @@ class _MpptHistoryPageState extends State<MpptHistoryPage> {
                                 'deviceType': all.last.raw['deviceType']
                               }) ==
                               ControllerKind.dcDc;
-                  if (all.isEmpty) {
-                    return const Center(
-                        child:
-                            Text('Istoricul va apărea după primele citiri.'));
-                  }
                   return ListView(
                       key: PageStorageKey(
                           'controller-history-${widget.device.id}'),
@@ -1943,26 +1964,37 @@ class _MpptHistoryPageState extends State<MpptHistoryPage> {
                         ]),
                         const SizedBox(height: 12),
                         if (data.isEmpty)
-                          const Padding(
-                              padding: EdgeInsets.only(bottom: 12),
-                              child:
-                                  Text('Nu există citiri în intervalul ales.')),
-                        Text(
-                            output
-                                ? 'Putere livrată bateriei'
-                                : 'Putere solară',
-                            style: Theme.of(context).textTheme.titleLarge),
+                          EmptyStateCard(
+                              icon: Icons.show_chart,
+                              title: all.isEmpty
+                                  ? 'Nu există încă măsurători'
+                                  : 'Nu există măsurători în perioada aleasă',
+                              message: all.isEmpty
+                                  ? 'Conectează controlerul din pagina Dispozitive pentru a începe înregistrarea.'
+                                  : 'Alege o altă perioadă pentru a vedea citirile salvate.',
+                              actionLabel:
+                                  all.isEmpty ? 'Înapoi' : 'Schimbă perioada',
+                              onAction: all.isEmpty
+                                  ? () => Navigator.maybePop(context)
+                                  : changePeriod),
+                        if (data.isNotEmpty)
+                          Text(
+                              output
+                                  ? 'Putere livrată bateriei'
+                                  : 'Putere solară',
+                              style: Theme.of(context).textTheme.titleLarge),
                         const SizedBox(height: 12),
-                        SizedBox(
-                            height: 200,
-                            child: Semantics(
-                                label: output
-                                    ? 'Putere livrată către baterie în wați'
-                                    : 'Putere solară în wați',
-                                child: CustomPaint(
-                                    painter: _MpptPowerPainter(
-                                        data, context.tones.accentOrange,
-                                        output: output)))),
+                        if (data.isNotEmpty)
+                          SizedBox(
+                              height: 200,
+                              child: Semantics(
+                                  label: output
+                                      ? 'Putere livrată către baterie în wați'
+                                      : 'Putere solară în wați',
+                                  child: CustomPaint(
+                                      painter: _MpptPowerPainter(
+                                          data, context.tones.accentOrange,
+                                          output: output)))),
                         const Align(
                             alignment: Alignment.centerRight,
                             child: ContextHelpButton(
@@ -1970,23 +2002,31 @@ class _MpptHistoryPageState extends State<MpptHistoryPage> {
                                 text:
                                     'Grafic local. Sunt afișate numai citirile salvate, iar golurile dintre conexiuni nu sunt completate. Exportul CSV include toate citirile disponibile.')),
                         TextButton.icon(
-                            onPressed: () async {
-                              try {
-                                final all = await widget.store
-                                    .history(widget.device.id, limit: 100000);
-                                final dir = await getTemporaryDirectory();
-                                final file = File(
-                                    '${dir.path}/ronic_mppt_istoric_${DateTime.now().millisecondsSinceEpoch}.csv');
-                                await file.writeAsString(mpptHistoryCsv(all));
-                                await Share.shareXFiles([XFile(file.path)],
-                                    text: 'Istoric controler · $appName');
-                              } catch (e) {
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(content: Text('$e')));
-                                }
-                              }
-                            },
+                            onPressed: all.isEmpty
+                                ? null
+                                : () async {
+                                    try {
+                                      final all = await widget.store.history(
+                                          widget.device.id,
+                                          limit: 100000);
+                                      final dir = await getTemporaryDirectory();
+                                      final file = File(
+                                          '${dir.path}/ronic_mppt_istoric_${DateTime.now().millisecondsSinceEpoch}.csv');
+                                      await file
+                                          .writeAsString(mpptHistoryCsv(all));
+                                      await Share.shareXFiles(
+                                          [XFile(file.path)],
+                                          text: 'Istoric controler · $appName');
+                                    } catch (e) {
+                                      if (context.mounted) {
+                                        await showAppProblems(context, [
+                                          AppProblem.operation('$e',
+                                              source: solarDisplayName(
+                                                  widget.device.name))
+                                        ]);
+                                      }
+                                    }
+                                  },
                             icon: const Icon(Icons.download),
                             label: const Text('Exportă tot istoricul CSV')),
                         for (final s in data.reversed.take(100))

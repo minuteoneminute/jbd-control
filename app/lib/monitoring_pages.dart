@@ -1,6 +1,7 @@
 import 'connection_view.dart';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -12,15 +13,19 @@ import 'parameters.dart';
 import 'service_intervention.dart';
 import 'widgets.dart';
 import 'reading_schedule.dart';
+import 'battery_notifications.dart';
+import 'product_ui.dart';
 
 class AlertSettingsPage extends StatefulWidget {
   final BmsController c;
-  const AlertSettingsPage({super.key, required this.c});
+  final BatteryNotifications? notifications;
+  const AlertSettingsPage({super.key, required this.c, this.notifications});
   @override
   State<AlertSettingsPage> createState() => _AlertSettingsPageState();
 }
 
-class _AlertSettingsPageState extends State<AlertSettingsPage> {
+class _AlertSettingsPageState extends State<AlertSettingsPage>
+    with WidgetsBindingObserver {
   late final String device;
   late bool enabled, fullCharge;
   late final TextEditingController soc,
@@ -30,6 +35,128 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
       lost;
   bool saving = false;
   String error = '';
+  late final BatteryNotifications notifications;
+  late final String initialForm, batteryName;
+  NotificationAccess? access;
+  bool testing = false,
+      openingSettings = false,
+      leaving = false,
+      asking = false;
+  int accessRevision = 0;
+  String notificationMessage = '';
+  String get form => jsonEncode([
+        enabled,
+        fullCharge,
+        soc.text,
+        lowTemperature.text,
+        temperature.text,
+        delta.text,
+        lost.text
+      ]);
+  bool get dirty => form != initialForm;
+  void changed() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> refreshAccess() async {
+    final revision = ++accessRevision;
+    try {
+      final value = await notifications.access();
+      if (mounted && revision == accessRevision) setState(() => access = value);
+    } catch (_) {
+      if (mounted && revision == accessRevision) {
+        setState(() => access = NotificationAccess.unavailable);
+      }
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !testing) {
+      unawaited(refreshAccess());
+    }
+  }
+
+  Future<void> testNotification() async {
+    if (testing) return;
+    setState(() {
+      testing = true;
+      notificationMessage = '';
+    });
+    ++accessRevision;
+    try {
+      final value = await notifications.access(request: true);
+      if (!mounted) return;
+      setState(() => access = value);
+      if (value == NotificationAccess.allowed) {
+        final posted = await notifications.test(device, batteryName);
+        if (!mounted) return;
+        setState(() {
+          if (!posted) access = NotificationAccess.blocked;
+          notificationMessage = posted
+              ? 'Test trimis. Verifică notificările telefonului.'
+              : 'Notificarea nu a fost trimisă. Verifică permisiunea din Android.';
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          notificationMessage = 'Testul nu a putut fi trimis. Reîncearcă.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => testing = false);
+    }
+  }
+
+  Future<void> openNotificationSettings() async {
+    if (openingSettings) return;
+    setState(() => openingSettings = true);
+    try {
+      await notifications.openSettings();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          notificationMessage =
+              'Deschide setările telefonului → Aplicații → Ronic Smart Manager → Notificări.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => openingSettings = false);
+    }
+  }
+
+  Future<void> requestLeave() async {
+    if (saving || asking || leaving) return;
+    asking = true;
+    final choice = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+                title: const Text('Modificări nesalvate'),
+                content: const SingleChildScrollView(
+                    child: Text(
+                        'Ai modificat alertele. Vrei să le salvezi înainte să ieși?')),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Continuă editarea')),
+                  TextButton(
+                      onPressed: () => Navigator.pop(context, 'discard'),
+                      child: const Text('Renunță')),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(context, 'save'),
+                      child: const Text('Salvează')),
+                ]));
+    asking = false;
+    if (!mounted) return;
+    if (choice == 'save') {
+      await save();
+    } else if (choice == 'discard') {
+      setState(() => leaving = true);
+      Navigator.pop(context);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -42,10 +169,20 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
     temperature = TextEditingController(text: '${s.highTemperature}');
     delta = TextEditingController(text: '${s.cellDeltaMv}');
     lost = TextEditingController(text: '${s.lostSeconds}');
+    batteryName = widget.c.selected!.name;
+    initialForm = form;
+    for (final field in [soc, lowTemperature, temperature, delta, lost]) {
+      field.addListener(changed);
+    }
+    notifications = widget.notifications ??
+        BatteryNotifications(simulated: widget.c.isolated || widget.c.demo);
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(refreshAccess());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     for (final c in [soc, lowTemperature, temperature, delta, lost]) {
       c.dispose();
     }
@@ -53,6 +190,7 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
   }
 
   Future<void> save() async {
+    if (saving) return;
     setState(() {
       saving = true;
       error = '';
@@ -77,7 +215,10 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
           highTemperature: number(temperature, 0, 100),
           cellDeltaMv: number(delta, 10, 1000),
           lostSeconds: number(lost, 10, 300).round()));
-      if (mounted) Navigator.pop(context);
+      if (mounted) {
+        setState(() => leaving = true);
+        Navigator.pop(context);
+      }
     } catch (e) {
       if (mounted) setState(() => error = validationMessage(e));
     } finally {
@@ -86,89 +227,149 @@ class _AlertSettingsPageState extends State<AlertSettingsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-      appBar: RonicAppBar(
-          textScaler: MediaQuery.textScalerOf(context), title: 'Alerte'),
-      bottomNavigationBar: Padding(
-          padding:
-              EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-          child: SafeArea(
-              top: false,
-              child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: FilledButton(
-                      onPressed: saving ? null : save,
-                      child: Text(
-                          saving ? 'Se salvează…' : 'Salvează alertele'))))),
-      body: ListView(padding: const EdgeInsets.all(20), children: [
-        Text(widget.c.selected?.name ?? ''),
-        SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Notificări pentru această baterie'),
-            value: enabled,
-            onChanged: saving ? null : (v) => setState(() => enabled = v)),
-        const Text(
-            'Primești notificări cât timp monitorizezi bateria. Cu ecranul închis, activează „Monitorizare în fundal” din Setări aplicație.'),
-        const SizedBox(height: 20),
-        CheckboxListTile(
-            key: const Key('alert-full-charge'),
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Baterie încărcată la 100%'),
-            subtitle: const Text(
-                'Când BMS-ul raportează 100%, în încărcare sau repaus. O notificare până când nivelul scade la 97%.'),
-            value: fullCharge,
-            onChanged:
-                saving ? null : (v) => setState(() => fullCharge = v ?? false)),
-        const SizedBox(height: 20),
-        TextField(
-            key: const Key('alert-low-soc'),
-            controller: soc,
-            enabled: !saving,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-                labelText: 'Procent minim la descărcare',
-                suffixText: '%',
-                helperText:
-                    'La sau sub acest procent, numai în descărcare. Implicit: 20%.',
-                helperMaxLines: 3)),
-        const SizedBox(height: 16),
-        TextField(
-            key: const Key('alert-low-temperature'),
-            controller: lowTemperature,
-            enabled: !saving,
-            keyboardType: const TextInputType.numberWithOptions(
-                decimal: true, signed: true),
-            decoration: const InputDecoration(
-                labelText: 'Temperatură scăzută',
-                suffixText: '°C',
-                helperText:
-                    'Sub prag, la cel mai rece senzor BMS. Implicit: 5 °C. Interval: −40…50 °C.',
-                helperMaxLines: 3)),
-        const SizedBox(height: 20),
-        section('Alte alerte'),
-        const SizedBox(height: 16),
-        for (final f in [
-          (temperature, 'Temperatură ridicată (°C) · 0–100'),
-          (delta, 'Diferență celule (mV) · 10–1000'),
-          (lost, 'Lipsă citiri (secunde) · 10–300')
-        ])
-          Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: TextField(
-                  controller: f.$1,
-                  enabled: !saving,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(labelText: f.$2))),
-        Text(
-            'Condițiile de procent, temperatură și diferență între celule trebuie să persiste 5 secunde. Se trimite o notificare pe episod, cu minimum 10 minute între episoade. Temperatura scăzută se rearmează la 2 °C peste prag. Procentul se rearmează la 3 puncte peste prag; începerea încărcării închide alerta de procent. Pentru lipsa citirilor se așteaptă și intervalul de citire plus o marjă. Deconectarea manuală oprește alertele de conexiune.',
-            style: TextStyle(color: context.tones.muted)),
-        if (error.isNotEmpty)
-          Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child:
-                  Text(error, style: TextStyle(color: context.tones.warning))),
-      ]));
+  Widget build(BuildContext context) => PopScope(
+      canPop: leaving || (!dirty && !saving),
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && dirty) unawaited(requestLeave());
+      },
+      child: Scaffold(
+          appBar: RonicAppBar(
+              textScaler: MediaQuery.textScalerOf(context), title: 'Alerte'),
+          bottomNavigationBar: Padding(
+              padding: EdgeInsets.only(
+                  bottom: MediaQuery.viewInsetsOf(context).bottom),
+              child: SafeArea(
+                  top: false,
+                  child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (error.isNotEmpty)
+                              Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: Semantics(
+                                      liveRegion: true,
+                                      child: Text(error,
+                                          style: TextStyle(
+                                              color: context.tones.warning)))),
+                            FilledButton(
+                                onPressed: saving ? null : save,
+                                child: Text(saving
+                                    ? 'Se salvează…'
+                                    : 'Salvează alertele')),
+                          ])))),
+          body: ListView(padding: const EdgeInsets.all(20), children: [
+            Text(batteryName),
+            SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Notificări pentru această baterie'),
+                value: enabled,
+                onChanged: saving ? null : (v) => setState(() => enabled = v)),
+            const Text(
+                'Primești notificări cât timp monitorizezi bateria. Cu ecranul închis, activează „Monitorizare în fundal” din Setări aplicație.'),
+            const SizedBox(height: 20),
+            ActionGroup(children: [
+              ListTile(
+                  leading: const Icon(Icons.notifications_outlined),
+                  title: const Text('Notificări pe telefon'),
+                  subtitle: Text(switch (access) {
+                    NotificationAccess.allowed => 'Permise în Android',
+                    NotificationAccess.blocked => 'Blocate în Android',
+                    NotificationAccess.simulated =>
+                      'Testul pe telefon este disponibil în afara modului demo.',
+                    NotificationAccess.unavailable =>
+                      'Verificarea notificărilor nu este disponibilă.',
+                    null => 'Se verifică permisiunea…',
+                  })),
+              Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        OutlinedButton.icon(
+                            key: const Key('test-notification'),
+                            onPressed: testing ||
+                                    saving ||
+                                    access == null ||
+                                    access == NotificationAccess.simulated ||
+                                    access == NotificationAccess.unavailable
+                                ? null
+                                : testNotification,
+                            icon: const Icon(Icons.notification_add_outlined),
+                            label: Text(testing
+                                ? 'Se trimite testul…'
+                                : 'Testează notificarea')),
+                        if (access == NotificationAccess.blocked)
+                          TextButton(
+                              onPressed: openingSettings
+                                  ? null
+                                  : openNotificationSettings,
+                              child: const Text('Deschide setările Android')),
+                        if (notificationMessage.isNotEmpty)
+                          Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(notificationMessage)),
+                      ])),
+            ]),
+            const SizedBox(height: 20),
+            CheckboxListTile(
+                key: const Key('alert-full-charge'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Baterie încărcată la 100%'),
+                subtitle:
+                    const Text('O notificare când bateria ajunge la 100%.'),
+                value: fullCharge,
+                onChanged: saving
+                    ? null
+                    : (v) => setState(() => fullCharge = v ?? false)),
+            const SizedBox(height: 20),
+            TextField(
+                key: const Key('alert-low-soc'),
+                controller: soc,
+                enabled: !saving,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                    labelText: 'Procent minim la descărcare',
+                    suffixText: '%',
+                    helperText: 'Numai în descărcare. Implicit: 20%.',
+                    helperMaxLines: 3)),
+            const SizedBox(height: 16),
+            TextField(
+                key: const Key('alert-low-temperature'),
+                controller: lowTemperature,
+                enabled: !saving,
+                keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true, signed: true),
+                decoration: const InputDecoration(
+                    labelText: 'Temperatură scăzută',
+                    suffixText: '°C',
+                    helperText: 'Implicit: 5 °C. Interval: −40…50 °C.',
+                    helperMaxLines: 3)),
+            const SizedBox(height: 20),
+            section('Alte alerte'),
+            const SizedBox(height: 16),
+            for (final f in [
+              (temperature, 'Temperatură ridicată (°C) · 0–100'),
+              (delta, 'Diferență celule (mV) · 10–1000'),
+              (lost, 'Lipsă citiri (secunde) · 10–300')
+            ])
+              Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: TextField(
+                      controller: f.$1,
+                      enabled: !saving,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(labelText: f.$2))),
+            const Align(
+                alignment: Alignment.centerRight,
+                child: ContextHelpButton(
+                    title: 'Cum funcționează alertele',
+                    text:
+                        'Notificările necesită monitorizarea bateriei. Cu ecranul închis, activează monitorizarea în fundal. Pragul de procent se aplică la sau sub valoarea aleasă, numai în descărcare. Pentru temperatura scăzută se folosește cel mai rece senzor BMS. Condițiile de procent, temperatură și diferență între celule trebuie să persiste 5 secunde. Se trimite o notificare pe episod, cu minimum 10 minute între episoade. Temperatura scăzută se rearmează la 2 °C peste prag; procentul la 3 puncte peste prag. Începerea încărcării închide alerta de procent. Alerta de 100% se aplică în încărcare sau repaus și se rearmează când nivelul scade la 97%. Pentru lipsa citirilor se așteaptă și intervalul de citire plus o marjă. Deconectarea manuală oprește alertele de conexiune.')),
+          ])));
 }
 
 class DailyStatisticsPage extends StatelessWidget {

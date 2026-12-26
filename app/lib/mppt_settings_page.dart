@@ -43,9 +43,15 @@ class MpptSettingsPage extends StatelessWidget {
                                       },
                                 icon: const Icon(Icons.refresh),
                                 label: const Text('Citește setările'))),
-                        if (!session.fresh)
-                          const Text(
-                              'Conectează controlerul pentru a vedea setările.'),
+                        if (!session.canReadSettings &&
+                            !session.readingSettings)
+                          Text(!session.connected
+                              ? 'Conectează controlerul pentru a citi setările.'
+                              : !session.fresh
+                                  ? 'Așteaptă o citire recentă a controlerului.'
+                                  : session.busy
+                                      ? 'Așteaptă finalizarea operației curente.'
+                                      : 'Acest controler nu permite citirea setărilor prin conexiunea curentă.'),
                       ] else ...[
                         const SizedBox(height: 16),
                         Text(session.device.autoDetect

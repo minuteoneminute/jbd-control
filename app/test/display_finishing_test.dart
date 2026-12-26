@@ -104,6 +104,7 @@ void main() {
       'Graph period, metric and expanded details survive app recreation',
       (t) async {
     final b = connectedBattery();
+    b.history.add(b.sample!);
     Widget page(DisplayPreferences p) => DisplayPreferencesScope(
         preferences: p,
         child: MaterialApp(

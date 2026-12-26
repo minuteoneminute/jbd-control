@@ -452,8 +452,13 @@ class HistoryPage extends StatefulWidget {
   final BmsController c;
   final VoidCallback export;
   final bool active;
+  final VoidCallback? onConnect;
   const HistoryPage(
-      {super.key, required this.c, required this.export, this.active = true});
+      {super.key,
+      required this.c,
+      required this.export,
+      this.active = true,
+      this.onConnect});
   @override
   State<HistoryPage> createState() => _HistoryPageState();
 }
@@ -480,11 +485,23 @@ class _HistoryPageState extends State<HistoryPage> {
   String? loadedDevice;
   int loadedRevision = -1;
   bool loading = false;
+  String loadError = '';
+  Future<void> changePeriod() async {
+    final chosen = await chooseHistoryPeriod(context, hours);
+    if (!mounted || chosen == null) return;
+    setState(() => hours = chosen);
+    rememberDisplayChoice(context, 'battery.history.hours', chosen);
+  }
+
   Future<void> load() async {
+    if (loading) return;
     final id = widget.c.selected?.id;
     final revision = widget.c.historyRevision;
     if (id == null) return;
-    setState(() => loading = true);
+    setState(() {
+      loading = true;
+      loadError = '';
+    });
     try {
       final values = await widget.c.store.samples(id, limit: 100000);
       if (mounted &&
@@ -497,9 +514,9 @@ class _HistoryPageState extends State<HistoryPage> {
         });
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Istoricul nu s-a putut încărca: $e')));
+      if (mounted && widget.c.selected?.id == id) {
+        setState(() =>
+            loadError = 'Istoricul nu a putut fi încărcat de pe telefon.');
       }
     } finally {
       if (mounted) setState(() => loading = false);
@@ -578,14 +595,43 @@ class _HistoryPageState extends State<HistoryPage> {
                 rememberDisplayChoice(
                     context, 'battery.history.metric', metricIndex);
               }),
-          Card(
-              margin: const EdgeInsets.only(top: 16, bottom: 12),
-              child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: InteractiveHistoryChart(
-                      key: ValueKey('${c.selected?.id}:${metric.name}'),
-                      samples: data,
-                      metric: metric))),
+          if (loadError.isNotEmpty)
+            EmptyStateCard(
+                icon: Icons.error_outline,
+                title: 'Istoric indisponibil',
+                message: loadError,
+                actionLabel: 'Reîncearcă',
+                onAction: loading ? null : load),
+          if (loading && all.isEmpty) const LinearProgressIndicator(),
+          if (!loading && loadError.isEmpty && data.isEmpty)
+            EmptyStateCard(
+                icon: Icons.show_chart,
+                title: c.selected == null
+                    ? 'Alege o baterie'
+                    : all.isEmpty
+                        ? 'Nu există încă măsurători'
+                        : 'Nu există măsurători în perioada aleasă',
+                message: c.selected == null || (!c.connected && all.isEmpty)
+                    ? 'Conectează bateria pentru a începe înregistrarea istoricului.'
+                    : all.isEmpty
+                        ? 'Măsurătorile se salvează cât timp aplicația comunică cu bateria.'
+                        : 'Alege o altă perioadă pentru a vedea citirile salvate.',
+                actionLabel:
+                    all.isNotEmpty ? 'Schimbă perioada' : 'Conectează bateria',
+                onAction: all.isNotEmpty
+                    ? changePeriod
+                    : !c.connected
+                        ? widget.onConnect
+                        : null),
+          if (data.isNotEmpty)
+            Card(
+                margin: const EdgeInsets.only(top: 16, bottom: 12),
+                child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: InteractiveHistoryChart(
+                        key: ValueKey('${c.selected?.id}:${metric.name}'),
+                        samples: data,
+                        metric: metric))),
           Row(children: [
             Expanded(
                 child: OutlinedButton.icon(

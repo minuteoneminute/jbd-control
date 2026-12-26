@@ -17,6 +17,15 @@ import 'controller_test.dart' show MemoryStore;
 import 'monitoring_test.dart' show reading;
 
 void main() {
+  setUpAll(() async {
+    await (FontLoader('Lato')
+          ..addFont(rootBundle.load('assets/fonts/Lato-Regular.ttf'))
+          ..addFont(rootBundle.load('assets/fonts/Lato-Bold.ttf')))
+        .load();
+    await (FontLoader('MaterialIcons')
+          ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf')))
+        .load();
+  });
   testWidgets(
       'Fleet control button scrolls fully above Android navigation with enlarged text',
       (tester) async {

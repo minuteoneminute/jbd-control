@@ -878,6 +878,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               key: ValueKey('history:${c.selected?.id}'),
               c: c,
               export: () => export(),
+              onConnect: devices,
               active: tab == 1 && cellsTab == 1),
         ])),
       ]);
@@ -1018,6 +1019,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               subtitle: 'Identificare și diagnostic pentru asistență',
               icon: Icons.description_outlined,
               enabled: c.selected != null && !c.busy && !c.connecting,
+              disabledReason: c.selected == null
+                  ? 'Selectează o baterie pentru a genera raportul.'
+                  : 'Așteaptă finalizarea conexiunii sau operației curente.',
               onTap: sendBmsReport),
         ]),
       ]);
@@ -1090,7 +1094,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 'Această generație permite monitorizarea. Comenzile MOS și parametrii Service nu sunt încă disponibili.'),
       const SizedBox(height: 8),
       if (!c.monitoringOnly)
-        Text('Comenzile sunt disponibile când bateria transmite date actuale.',
+        Text(
+            c.controlUnavailableReason ??
+                'Comenzile sunt disponibile când bateria transmite date actuale.',
             style: TextStyle(color: context.tones.muted, fontSize: 12)),
       const SizedBox(height: 12),
       Card(
@@ -1189,21 +1195,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   title: Text(widget.embedded
                       ? 'Parametrii bateriei'
                       : 'Parametri și protecții V12'),
-                  subtitle: Text(c.monitoringOnly
-                      ? 'Indisponibili pentru această generație'
-                      : 'Citire, modificări și verificare după salvare'),
+                  subtitle: Text(c.controlUnavailableReason ??
+                      'Citire, modificări și verificare după salvare'),
                   trailing: const Icon(Icons.chevron_right),
                   enabled: c.canControl,
-                  onTap: () => run(() async {
-                        final device = c.selected?.id;
-                        await c.readParameters();
-                        if (mounted && tab == 2 && c.selected?.id == device) {
-                          await Navigator.push(
-                              context,
-                              MaterialPageRoute<void>(
-                                  builder: (_) => ParameterPage(c: c)));
-                        }
-                      })),
+                  onTap: !c.canControl
+                      ? null
+                      : () => run(() async {
+                            final device = c.selected?.id;
+                            await c.readParameters();
+                            if (mounted &&
+                                tab == 2 &&
+                                c.selected?.id == device) {
+                              await Navigator.push(
+                                  context,
+                                  MaterialPageRoute<void>(
+                                      builder: (_) => ParameterPage(c: c)));
+                            }
+                          })),
               ListTile(
                   leading: Icon(Icons.battery_std_rounded,
                       color: context.tones.muted),
@@ -1328,8 +1337,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               ListTile(
                   leading: const Icon(Icons.picture_as_pdf_outlined),
                   title: const Text('Raport PDF RONIC'),
-                  subtitle: const Text(
-                      'Ultima citire, identificare Bluetooth și fișe Service'),
+                  subtitle: Text(c.sample == null
+                      ? 'Conectează bateria și așteaptă o citire pentru a genera raportul.'
+                      : 'Ultima citire, identificare Bluetooth și fișe Service'),
                   enabled: c.selected != null && c.sample != null,
                   onTap: exportPdf),
               ListTile(

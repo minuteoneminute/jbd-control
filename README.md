@@ -1,6 +1,6 @@
 # Ronic Smart Manager
 
-Interfața 1.7.4: **Istoric → Rapoarte și export**, **Setări → Asistență** pentru diagnostic și teste; fișele Service sunt în configurarea bateriei. Detaliile tehnice sunt accesibile la cerere, fără parolă. Fundaluri neutre și liste grupate; comenzile și alertele folosesc mesaje clare, afișate într-o singură zonă. Scrierile și restaurările parametrilor cer în continuare deblocarea Service.
+Interfața 1.7.5: test de notificare și acces la permisiunile Android în **Setări → Alerte baterie**, protejarea modificărilor nesalvate și explicații pentru acțiunile indisponibile. Panoul bateriilor afișează compact informațiile esențiale, iar detaliile se extind la cerere. Istoricul fără date oferă schimbarea perioadei sau reîncercarea încărcării. **Istoric → Rapoarte și export**, **Setări → Asistență** pentru diagnostic și teste; fișele Service sunt în configurarea bateriei. Scrierile și restaurările parametrilor cer deblocarea Service.
 
 Interfața 1.7.3: pagina Sistem folosește un card unic pentru baterie, cu conexiunea explicită și acțiune de deschidere/reconectare. Preferințele graficelor (baterie: interval și mărime; controler: interval) și secțiunile de informații deschise se păstrează local la repornire; poziția în pagină se păstrează la revenirea din detalii. Demo-ul are preferințe separate, temporare. Etichetele secundare din zonele revizuite au minimum 12 sp, iar valorile folosesc cifre aliniate și unități discrete.
 

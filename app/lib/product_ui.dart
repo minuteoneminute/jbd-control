@@ -19,24 +19,97 @@ class ActionRow extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onTap;
   final bool enabled;
+  final String? disabledReason;
   const ActionRow(
       {super.key,
       required this.title,
       this.subtitle,
       required this.icon,
       this.onTap,
-      this.enabled = true});
+      this.enabled = true,
+      this.disabledReason});
   @override
   Widget build(BuildContext context) => ListTile(
       minVerticalPadding: 12,
       leading: Icon(icon, size: 22, color: context.tones.muted),
       title: Text(title),
-      subtitle: subtitle == null || subtitle!.isEmpty ? null : Text(subtitle!),
+      subtitle: (!enabled && disabledReason != null)
+          ? Text(disabledReason!)
+          : subtitle == null || subtitle!.isEmpty
+              ? null
+              : Text(subtitle!),
       trailing:
           onTap == null ? null : const Icon(Icons.chevron_right, size: 20),
       enabled: enabled,
       onTap: enabled ? onTap : null);
 }
+
+class EmptyStateCard extends StatelessWidget {
+  final IconData icon;
+  final String title, message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  const EmptyStateCard(
+      {super.key,
+      required this.icon,
+      required this.title,
+      required this.message,
+      this.actionLabel,
+      this.onAction});
+  @override
+  Widget build(BuildContext context) => Card(
+      child: Padding(
+          padding: const EdgeInsets.all(20),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Icon(icon, size: 28, color: context.tones.muted),
+            const SizedBox(height: 12),
+            Text(title,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Text(message,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: context.tones.muted)),
+            if (onAction != null && actionLabel != null) ...[
+              const SizedBox(height: 16),
+              OutlinedButton(
+                  onPressed: onAction,
+                  child: Text(actionLabel!, textAlign: TextAlign.center)),
+            ],
+          ])));
+}
+
+String historyPeriodLabel(int hours) => switch (hours) {
+      1 => '1 oră',
+      24 => '24 ore',
+      168 => '7 zile',
+      _ => '30 zile',
+    };
+
+Future<int?> chooseHistoryPeriod(BuildContext context, int current) =>
+    showModalBottomSheet<int>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (context) => SafeArea(
+            child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text('Alege perioada',
+                          style: Theme.of(context).textTheme.titleLarge),
+                      const SizedBox(height: 12),
+                      for (final hours in [1, 24, 168, 720])
+                        ListTile(
+                            title: Text(historyPeriodLabel(hours)),
+                            trailing: hours == current
+                                ? const Icon(Icons.check)
+                                : null,
+                            onTap: () => Navigator.pop(context, hours)),
+                    ]))));
 
 Future<void> showContextHelp(BuildContext context,
         {required String title, required String text}) =>

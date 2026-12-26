@@ -1,3 +1,12 @@
+# Ronic Smart Manager 1.7.5
+
+- Buton „Testează notificarea” în Alerte, cu verificarea permisiunii Android și acces direct la setările aplicației sau ale categoriei „Alerte baterii”. Starea se recitește la revenirea în aplicație. Testul este marcat explicit și nu modifică pragurile, istoricul sau episoadele alertelor reale; în demo nu trimite notificări pe telefon.
+- Modificările nesalvate ale alertelor sunt protejate la Înapoi: Salvează, Renunță sau Continuă editarea. Erorile de validare și salvare rămân vizibile lângă buton; schimbarea bateriei nu redirecționează salvarea către alt dispozitiv.
+- Acțiunile indisponibile explică motivul: lipsă conexiune sau citire recentă, operație în curs, limitări BMS, lipsa datelor pentru PDF și setări de controler indisponibile. Citirea fără parolă și protecția Service pentru scriere/restaurare se păstrează.
+- Panou baterii compact: nume, procent, conexiune și deschidere pentru control; MAC, model, măsurători și estimări în Detalii. Comparația se deschide la cerere. Erorile sunt prezentate într-o singură zonă, cu limbaj clar și diagnostic separat.
+- Pagini fără date mai clare pentru Dispozitive și Istoric. Graficele fără citiri în interval oferă „Schimbă perioada”; eșecurile de încărcare oferă reîncercare, iar istoricul gol explică înregistrarea. Exportul controlerului este dezactivat dacă nu există date.
+- Verificări pentru navigare, salvare separată pe baterie, permisiuni de notificare, izolare demo, recuperarea istoricului și ecrane mici cu text mărit, în ambele teme.
+
 # Ronic Smart Manager 1.7.4
 
 - Organizare clară: rapoarte PDF, CSV și statistici în Istoric; diagnostic și test de conectare în Setări → Asistență. Fișele Service sunt lângă configurarea bateriei. Scurtăturile de conectare și navigarea Înapoi se păstrează.
