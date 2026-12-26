@@ -28,6 +28,12 @@ class _AlertSettingsPageState extends State<AlertSettingsPage>
     with WidgetsBindingObserver {
   late final String device;
   late bool enabled, fullCharge;
+  late bool notifyLowSoc,
+      notifyLowTemperature,
+      notifyHighTemperature,
+      notifyCellDelta,
+      notifyConnectionLoss;
+  late final AlertSettings initialSettings;
   late final TextEditingController soc,
       lowTemperature,
       temperature,
@@ -47,6 +53,11 @@ class _AlertSettingsPageState extends State<AlertSettingsPage>
   String get form => jsonEncode([
         enabled,
         fullCharge,
+        notifyLowSoc,
+        notifyLowTemperature,
+        notifyHighTemperature,
+        notifyCellDelta,
+        notifyConnectionLoss,
         soc.text,
         lowTemperature.text,
         temperature.text,
@@ -162,8 +173,14 @@ class _AlertSettingsPageState extends State<AlertSettingsPage>
     super.initState();
     device = widget.c.selected!.id;
     final s = widget.c.alertSettings;
+    initialSettings = s;
     enabled = s.enabled;
     fullCharge = s.fullCharge;
+    notifyLowSoc = s.notifyLowSoc;
+    notifyLowTemperature = s.notifyLowTemperature;
+    notifyHighTemperature = s.notifyHighTemperature;
+    notifyCellDelta = s.notifyCellDelta;
+    notifyConnectionLoss = s.notifyConnectionLoss;
     soc = TextEditingController(text: '${s.lowSoc}');
     lowTemperature = TextEditingController(text: '${s.lowTemperature}');
     temperature = TextEditingController(text: '${s.highTemperature}');
@@ -199,9 +216,11 @@ class _AlertSettingsPageState extends State<AlertSettingsPage>
       if (device != widget.c.selected?.id) {
         throw StateError('Bateria selectată s-a schimbat.');
       }
-      double number(TextEditingController c, double min, double max) {
+      double number(TextEditingController c, double min, double max,
+          {required bool notify, required double fallback}) {
         final v = double.tryParse(c.text.replaceAll(',', '.'));
         if (v == null || !v.isFinite || v < min || v > max) {
+          if (!notify) return fallback;
           throw ArgumentError('Introdu o valoare între $min și $max.');
         }
         return v;
@@ -210,11 +229,27 @@ class _AlertSettingsPageState extends State<AlertSettingsPage>
       await widget.c.setAlertSettings(AlertSettings(
           enabled: enabled,
           fullCharge: fullCharge,
-          lowSoc: number(soc, 1, 99).round(),
-          lowTemperature: number(lowTemperature, -40, 50),
-          highTemperature: number(temperature, 0, 100),
-          cellDeltaMv: number(delta, 10, 1000),
-          lostSeconds: number(lost, 10, 300).round()));
+          notifyLowSoc: notifyLowSoc,
+          notifyLowTemperature: notifyLowTemperature,
+          notifyHighTemperature: notifyHighTemperature,
+          notifyCellDelta: notifyCellDelta,
+          notifyConnectionLoss: notifyConnectionLoss,
+          lowSoc: number(soc, 1, 99,
+                  notify: notifyLowSoc,
+                  fallback: initialSettings.lowSoc.toDouble())
+              .round(),
+          lowTemperature: number(lowTemperature, -40, 50,
+              notify: notifyLowTemperature,
+              fallback: initialSettings.lowTemperature),
+          highTemperature: number(temperature, 0, 100,
+              notify: notifyHighTemperature,
+              fallback: initialSettings.highTemperature),
+          cellDeltaMv: number(delta, 10, 1000,
+              notify: notifyCellDelta, fallback: initialSettings.cellDeltaMv),
+          lostSeconds: number(lost, 10, 300,
+                  notify: notifyConnectionLoss,
+                  fallback: initialSettings.lostSeconds.toDouble())
+              .round()));
       if (mounted) {
         setState(() => leaving = true);
         Navigator.pop(context);
@@ -225,6 +260,37 @@ class _AlertSettingsPageState extends State<AlertSettingsPage>
       if (mounted) setState(() => saving = false);
     }
   }
+
+  Widget thresholdNotification(
+          {required String id,
+          required String title,
+          required bool checked,
+          required ValueChanged<bool> onChanged,
+          required TextEditingController field,
+          required String unit,
+          required String help,
+          Key? fieldKey}) =>
+      ActionGroup(children: [
+        CheckboxListTile(
+            key: Key('alert-enable-$id'),
+            title: Text(title),
+            value: checked,
+            onChanged:
+                saving ? null : (v) => setState(() => onChanged(v ?? false))),
+        Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+            child: TextField(
+                key: fieldKey ?? Key('alert-threshold-$id'),
+                controller: field,
+                enabled: !saving && checked,
+                keyboardType: TextInputType.numberWithOptions(
+                    decimal: unit != '%', signed: unit == '°C'),
+                decoration: InputDecoration(
+                    labelText: 'Prag de notificare',
+                    suffixText: unit,
+                    helperText: help,
+                    helperMaxLines: 3))),
+      ]);
 
   @override
   Widget build(BuildContext context) => PopScope(
@@ -314,61 +380,67 @@ class _AlertSettingsPageState extends State<AlertSettingsPage>
                       ])),
             ]),
             const SizedBox(height: 20),
-            CheckboxListTile(
-                key: const Key('alert-full-charge'),
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Baterie încărcată la 100%'),
-                subtitle:
-                    const Text('O notificare când bateria ajunge la 100%.'),
-                value: fullCharge,
-                onChanged: saving
-                    ? null
-                    : (v) => setState(() => fullCharge = v ?? false)),
-            const SizedBox(height: 20),
-            TextField(
-                key: const Key('alert-low-soc'),
-                controller: soc,
-                enabled: !saving,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                    labelText: 'Procent minim la descărcare',
-                    suffixText: '%',
-                    helperText: 'Numai în descărcare. Implicit: 20%.',
-                    helperMaxLines: 3)),
-            const SizedBox(height: 16),
-            TextField(
-                key: const Key('alert-low-temperature'),
-                controller: lowTemperature,
-                enabled: !saving,
-                keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true, signed: true),
-                decoration: const InputDecoration(
-                    labelText: 'Temperatură scăzută',
-                    suffixText: '°C',
-                    helperText: 'Implicit: 5 °C. Interval: −40…50 °C.',
-                    helperMaxLines: 3)),
-            const SizedBox(height: 20),
-            section('Alte alerte'),
-            const SizedBox(height: 16),
-            for (final f in [
-              (temperature, 'Temperatură ridicată (°C) · 0–100'),
-              (delta, 'Diferență celule (mV) · 10–1000'),
-              (lost, 'Lipsă citiri (secunde) · 10–300')
-            ])
-              Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: TextField(
-                      controller: f.$1,
-                      enabled: !saving,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(labelText: f.$2))),
+            const Text('Bifează alertele pentru care dorești notificări.'),
+            const SizedBox(height: 8),
+            ActionGroup(children: [
+              CheckboxListTile(
+                  key: const Key('alert-full-charge'),
+                  title: const Text('Baterie încărcată la 100%'),
+                  subtitle:
+                      const Text('O notificare când bateria ajunge la 100%.'),
+                  value: fullCharge,
+                  onChanged: saving
+                      ? null
+                      : (v) => setState(() => fullCharge = v ?? false))
+            ]),
+            thresholdNotification(
+                id: 'soc',
+                title: 'Procent scăzut la descărcare',
+                checked: notifyLowSoc,
+                onChanged: (v) => notifyLowSoc = v,
+                field: soc,
+                fieldKey: const Key('alert-low-soc'),
+                unit: '%',
+                help: 'Numai în descărcare. Implicit: 20%. Interval: 1–99%.'),
+            thresholdNotification(
+                id: 'low-temperature',
+                title: 'Temperatură scăzută',
+                checked: notifyLowTemperature,
+                onChanged: (v) => notifyLowTemperature = v,
+                field: lowTemperature,
+                fieldKey: const Key('alert-low-temperature'),
+                unit: '°C',
+                help: 'Implicit: 5 °C. Interval: −40…50 °C.'),
+            thresholdNotification(
+                id: 'temperature',
+                title: 'Temperatură ridicată',
+                checked: notifyHighTemperature,
+                onChanged: (v) => notifyHighTemperature = v,
+                field: temperature,
+                unit: '°C',
+                help: 'Implicit: 55 °C. Interval: 0–100 °C.'),
+            thresholdNotification(
+                id: 'delta',
+                title: 'Diferență mare între celule',
+                checked: notifyCellDelta,
+                onChanged: (v) => notifyCellDelta = v,
+                field: delta,
+                unit: 'mV',
+                help: 'Implicit: 100 mV. Interval: 10–1000 mV.'),
+            thresholdNotification(
+                id: 'connection',
+                title: 'Lipsă citiri de la baterie',
+                checked: notifyConnectionLoss,
+                onChanged: (v) => notifyConnectionLoss = v,
+                field: lost,
+                unit: 's',
+                help: 'Implicit: 30 s. Interval: 10–300 s.'),
             const Align(
                 alignment: Alignment.centerRight,
                 child: ContextHelpButton(
                     title: 'Cum funcționează alertele',
                     text:
-                        'Notificările necesită monitorizarea bateriei. Cu ecranul închis, activează monitorizarea în fundal. Pragul de procent se aplică la sau sub valoarea aleasă, numai în descărcare. Pentru temperatura scăzută se folosește cel mai rece senzor BMS. Condițiile de procent, temperatură și diferență între celule trebuie să persiste 5 secunde. Se trimite o notificare pe episod, cu minimum 10 minute între episoade. Temperatura scăzută se rearmează la 2 °C peste prag; procentul la 3 puncte peste prag. Începerea încărcării închide alerta de procent. Alerta de 100% se aplică în încărcare sau repaus și se rearmează când nivelul scade la 97%. Pentru lipsa citirilor se așteaptă și intervalul de citire plus o marjă. Deconectarea manuală oprește alertele de conexiune.')),
+                        'Se trimit doar alertele bifate, când notificările pentru această baterie sunt activate și bateria este monitorizată. Debifarea unei alerte oprește notificarea ei și păstrează pragul salvat. Protecțiile hardware ale bateriei nu sunt modificate. Cu ecranul închis, activează monitorizarea în fundal. Pragul de procent se aplică la sau sub valoarea aleasă, numai în descărcare. Pentru temperatura scăzută se folosește cel mai rece senzor BMS. Condițiile de procent, temperatură și diferență între celule trebuie să persiste 5 secunde. Se trimite o notificare pe episod, cu minimum 10 minute între episoade. Temperatura scăzută se rearmează la 2 °C peste prag; procentul la 3 puncte peste prag. Începerea încărcării închide alerta de procent. Alerta de 100% se aplică în încărcare sau repaus și se rearmează când nivelul scade la 97%. Pentru lipsa citirilor se așteaptă și intervalul de citire plus o marjă. Deconectarea manuală oprește alertele de conexiune.')),
           ])));
 }
 

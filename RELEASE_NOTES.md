@@ -1,3 +1,10 @@
+# Ronic Smart Manager 1.7.6
+
+- Bifă separată pentru fiecare notificare: încărcare la 100%, procent scăzut în descărcare, temperatură scăzută, temperatură ridicată, diferență între celule și lipsă citiri. Comutatorul general permite oprirea tuturor notificărilor bateriei.
+- Pragurile rămân salvate când o alertă este debifată; câmpul ei devine inactiv. Un prag nevalid al unei alerte debifate nu blochează salvarea, fiind păstrată ultima valoare validă. Opțiunile sunt independente și separate pentru fiecare baterie.
+- Debifarea anulează notificarea activă a acelui tip și oprește declanșările ulterioare, fără a afecta alertele rămase bifate. Se păstrează confirmarea modificărilor nesalvate, temporizările și protecția împotriva notificărilor repetate.
+- Setările din versiunile anterioare sunt păstrate la actualizare. Bifele controlează notificările aplicației și nu modifică protecțiile hardware ale BMS-ului.
+
 # Ronic Smart Manager 1.7.5
 
 - Buton „Testează notificarea” în Alerte, cu verificarea permisiunii Android și acces direct la setările aplicației sau ale categoriei „Alerte baterii”. Starea se recitește la revenirea în aplicație. Testul este marcat explicit și nu modifică pragurile, istoricul sau episoadele alertelor reale; în demo nu trimite notificări pe telefon.

@@ -3,11 +3,21 @@ import 'protocol.dart';
 
 class AlertSettings {
   final bool enabled, fullCharge;
+  final bool notifyLowSoc,
+      notifyLowTemperature,
+      notifyHighTemperature,
+      notifyCellDelta,
+      notifyConnectionLoss;
   final int lowSoc, lostSeconds;
   final double lowTemperature, highTemperature, cellDeltaMv;
   const AlertSettings(
       {this.enabled = false,
       this.fullCharge = false,
+      this.notifyLowSoc = true,
+      this.notifyLowTemperature = true,
+      this.notifyHighTemperature = true,
+      this.notifyCellDelta = true,
+      this.notifyConnectionLoss = true,
       this.lowSoc = 20,
       this.lowTemperature = 5,
       this.highTemperature = 55,
@@ -17,6 +27,11 @@ class AlertSettings {
   Map<String, Object> toJson() => {
         'enabled': enabled,
         'fullCharge': fullCharge,
+        'notifyLowSoc': notifyLowSoc,
+        'notifyLowTemperature': notifyLowTemperature,
+        'notifyHighTemperature': notifyHighTemperature,
+        'notifyCellDelta': notifyCellDelta,
+        'notifyConnectionLoss': notifyConnectionLoss,
         'lowSoc': lowSoc,
         'lowTemperature': lowTemperature,
         'highTemperature': highTemperature,
@@ -26,6 +41,11 @@ class AlertSettings {
   factory AlertSettings.fromJson(Map<String, dynamic> j) => AlertSettings(
       enabled: j['enabled'] == true,
       fullCharge: j['fullCharge'] == true,
+      notifyLowSoc: j['notifyLowSoc'] != false,
+      notifyLowTemperature: j['notifyLowTemperature'] != false,
+      notifyHighTemperature: j['notifyHighTemperature'] != false,
+      notifyCellDelta: j['notifyCellDelta'] != false,
+      notifyConnectionLoss: j['notifyConnectionLoss'] != false,
       lowSoc: (j['lowSoc'] as int? ?? 20).clamp(1, 99),
       lowTemperature:
           (j['lowTemperature'] as num? ?? 5).toDouble().clamp(-40, 50),
@@ -33,6 +53,24 @@ class AlertSettings {
           (j['highTemperature'] as num? ?? 55).toDouble().clamp(0, 100),
       cellDeltaMv: (j['cellDeltaMv'] as num? ?? 100).toDouble().clamp(10, 1000),
       lostSeconds: (j['lostSeconds'] as int? ?? 30).clamp(10, 300));
+
+  bool get hasNotifications =>
+      fullCharge ||
+      notifyLowSoc ||
+      notifyLowTemperature ||
+      notifyHighTemperature ||
+      notifyCellDelta ||
+      notifyConnectionLoss;
+
+  bool notifies(String kind) => switch (kind) {
+        'fullCharge' => fullCharge,
+        'soc' => notifyLowSoc,
+        'lowTemperature' => notifyLowTemperature,
+        'temperature' => notifyHighTemperature,
+        'delta' => notifyCellDelta,
+        'connection' => notifyConnectionLoss,
+        _ => false,
+      };
 }
 
 class BatteryAlert {
@@ -73,6 +111,7 @@ class AlertEngine {
     }
     void check(String kind, bool trigger, bool recovered, String text,
         {Duration delay = const Duration(seconds: 5), String? recoveryText}) {
+      if (!settings.notifies(kind)) return;
       if (_active.contains(kind)) {
         if (recovered) {
           _active.remove(kind);
@@ -101,13 +140,22 @@ class AlertEngine {
       result.add(BatteryAlert(kind, text));
     }
 
-    if (!settings.fullCharge) {
-      _since.remove('fullCharge');
-      _messages.remove('fullCharge');
-      if (_active.remove('fullCharge')) {
-        result.add(const BatteryAlert('fullCharge',
-            'Notificarea de încărcare completă a fost dezactivată.',
-            active: false));
+    for (final kind in [
+      'fullCharge',
+      'soc',
+      'lowTemperature',
+      'temperature',
+      'delta',
+      'connection'
+    ]) {
+      if (!settings.notifies(kind)) {
+        _since.remove(kind);
+        _messages.remove(kind);
+        if (_active.remove(kind)) {
+          result.add(BatteryAlert(kind,
+              'Notificarea pentru acest tip de alertă a fost dezactivată.',
+              active: false));
+        }
       }
     }
 

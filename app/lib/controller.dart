@@ -864,7 +864,10 @@ class BmsController extends ChangeNotifier {
   Future<void> setAlertSettings(AlertSettings value) async {
     final id = selected?.id;
     if (id == null) throw StateError('Alege bateria.');
-    if (value.enabled && Platform.isAndroid && !isolated) {
+    if (value.enabled &&
+        value.hasNotifications &&
+        Platform.isAndroid &&
+        !isolated) {
       final allowed =
           await _platform.invokeMethod<bool>('requestAlertPermission') ?? false;
       if (!allowed) {

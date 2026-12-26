@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'Testează notificările din meniul Alerte și deschide setările Android dacă sunt blocate. Modificările nesalvate sunt protejate la Înapoi. Acțiunile indisponibile explică motivul. Panou baterii compact, cu detalii la cerere și erori clare. Istoricul fără date oferă schimbarea perioadei sau reîncercarea încărcării. Protecția Service și alertele existente se păstrează.'}
+    'notes': 'Alege separat fiecare notificare din Setări → Alerte baterie: 100%, procent scăzut, temperatură scăzută/ridicată, diferență între celule și lipsă citiri. Debifarea oprește notificarea și păstrează pragul. Opțiunile se salvează pentru fiecare baterie, iar setările existente sunt păstrate la actualizare. Protecțiile hardware ale bateriei nu sunt modificate.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'
