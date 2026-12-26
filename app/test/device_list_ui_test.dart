@@ -45,11 +45,16 @@ void main() {
     SharedPreferences.setMockInitialValues(
         {'automaticUpdates': false, 'ronicGuideSeenVersion': 1});
     FlutterSecureStorage.setMockInitialValues({});
+    binding.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
     binding.defaultBinaryMessenger.setMockMethodCallHandler(
         const MethodChannel('flutter_blue_plus/methods'), (call) async => true);
   });
-  tearDown(() => binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('flutter_blue_plus/methods'), null));
+  tearDown(() {
+    binding.platformDispatcher.clearAccessibilityFeaturesTestValue();
+    binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('flutter_blue_plus/methods'), null);
+  });
 
   testWidgets(
       'Devices lists every saved battery and connects to the selected row MAC',
