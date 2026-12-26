@@ -31,6 +31,8 @@ import 'appearance.dart';
 import 'cells_view.dart';
 import 'connection_view.dart';
 import 'battery_name.dart';
+import 'connection_help.dart';
+import 'field_check_page.dart';
 import 'reading_schedule.dart';
 import 'heating.dart';
 import 'connection_test.dart';
@@ -677,6 +679,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                                 color: context.tones.warning)),
                                       if (legacyProblems.isNotEmpty)
                                         AttentionPanel(
+                                            deviceSettingsEnabled:
+                                                !c.isolated && !c.demo,
                                             problems: legacyProblems,
                                             onDismiss: () => localFeedback
                                                 .dismiss(legacyProblems.first),
@@ -1026,6 +1030,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Widget supportPage() => menuList([
         ActionGroup(children: [
+          ActionRow(
+              title: 'Ajutor pentru conectare',
+              subtitle: 'Bluetooth, permisiuni și scanarea etichetei',
+              icon: Icons.help_outline,
+              onTap: () => showConnectionHelp(context,
+                  deviceSettingsEnabled: !c.isolated && !c.demo)),
+          ActionRow(
+              title: 'Verificare în teren',
+              subtitle: 'Probe lângă baterie și exportul rezultatelor',
+              icon: Icons.fact_check_outlined,
+              enabled: c.selected != null,
+              disabledReason: 'Selectează o baterie pentru verificare.',
+              onTap: c.selected == null
+                  ? null
+                  : () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                          builder: (_) => FieldCheckPage(c: c)))),
           ActionRow(
               title: 'Test conectare baterie',
               subtitle: 'Verifică legătura și salvează un raport',

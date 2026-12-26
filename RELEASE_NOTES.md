@@ -1,3 +1,11 @@
+# Ronic Smart Manager 1.7.11
+
+- Atingerea unei notificări deschide bateria și mesajul exact, inclusiv la pornirea aplicației. Sunt afișate numai măsurătorile acelei baterii. Conexiunea curentă și formularele nesalvate sunt păstrate; schimbarea unei baterii conectate cere confirmare, iar modul Service deblocat împiedică schimbarea din alertă.
+- Ajutor pentru conectare în Asistență, în lista de scanare și lângă erorile de conexiune: Bluetooth, permisiuni, apropierea telefonului, scanarea etichetei și reîncercare. Setările telefonului se deschid numai la apăsare; detaliile tehnice sunt disponibile separat.
+- Bateriile salvate pot avea locație și o singură preferată. Dispozitive oferă căutare după nume, locație sau MAC, filtru de locație și preferata prima în listă. Organizarea se păstrează local, separat de parametrii BMS și de redenumire.
+- Verificare în teren în Asistență: opt probe confirmate manual, măsurători și evenimente înregistrate separat, salvare locală, istoric și export JSON. Aplicația nu marchează automat probele fizice ca reușite; acestea se efectuează lângă bateriile reale. Fișa Service PDF pentru client rămâne pentru viitor.
+- Verificări automate pentru notificări, formulare nesalvate, baterii eliminate, organizare, export și ecrane mici cu text mărit la 200%, în ambele teme.
+
 # Ronic Smart Manager 1.7.10
 
 - Aspect unitar în întreaga aplicație: font Lato, dimensiuni comune pentru titluri, texte și valori, butoane și câmpuri aliniate, margini și colțuri consecvente. Textele mici au minimum 12 sp, iar zonele de atingere păstrează minimum 48 dp.

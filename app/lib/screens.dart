@@ -1,6 +1,7 @@
 export 'parameter_page.dart';
 import 'product_ui.dart';
 import 'connection_view.dart';
+import 'connection_help.dart';
 import 'display_preferences.dart';
 import 'dart:async';
 import 'dart:math';
@@ -391,8 +392,18 @@ class _DeviceSheetState extends State<DeviceSheet> {
                                 padding: const EdgeInsets.only(top: 12),
                                 child: Notice(
                                     icon: Icons.info_outline,
-                                    text: error,
+                                    text: connectionHelpMessage(error),
                                     color: context.tones.warning)),
+                          TextButton.icon(
+                              onPressed: locked
+                                  ? null
+                                  : () => showConnectionHelp(context,
+                                      detail: error,
+                                      deviceSettingsEnabled:
+                                          !c.isolated && !c.demo,
+                                      retry: () => scan()),
+                              icon: const Icon(Icons.help_outline),
+                              label: const Text('Ajutor pentru conectare')),
                           const SizedBox(height: 12),
                           Text(
                               'Închide conexiunea din alte aplicații înainte de conectare. Lista poate include și alte dispozitive Bluetooth.',

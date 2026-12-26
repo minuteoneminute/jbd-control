@@ -234,6 +234,7 @@ class _FleetPageState extends State<FleetPage> {
                 child: Column(children: [
                   if (visible.isNotEmpty)
                     AttentionPanel(
+                        deviceSettingsEnabled: !fleet.primary.isolated,
                         problems: visible,
                         onDismiss: () => feedback.dismiss(visible.first),
                         retry: retry == null

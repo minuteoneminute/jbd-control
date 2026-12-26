@@ -1,4 +1,7 @@
 import 'app_feedback.dart';
+import 'notification_links.dart';
+import 'notification_page.dart';
+import 'battery_organization.dart';
 import 'connection_view.dart' show friendlyBmsError, isConnectionProblem;
 import 'product_ui.dart';
 import 'measurement_value.dart';
@@ -28,7 +31,7 @@ import 'demo_system.dart';
 import 'mppt_catalog.dart';
 import 'solar_setup_page.dart';
 import 'solar_configuration.dart';
-import 'widgets.dart' show InformationGroup, chemistryName;
+import 'widgets.dart' show InformationGroup;
 
 String solarDisplayName(String name) =>
     RegExp(r'olys|lumiax|solarlife|chargepro|helios|chargerconnect|win[0-9]|ms[0-9]',
@@ -56,6 +59,7 @@ class SmartManagerHome extends StatefulWidget {
   final VoidCallback? onBatteryInformation;
   final VoidCallback? onAlerts;
   final ValueChanged<ManagerBatterySection>? onBatterySection;
+  final NotificationLinks? notificationLinks;
   final Widget Function(BmsController battery, VoidCallback onManager)
       batteryPage;
   const SmartManagerHome(
@@ -69,6 +73,7 @@ class SmartManagerHome extends StatefulWidget {
       this.onBatteryInformation,
       this.onAlerts,
       this.onBatterySection,
+      this.notificationLinks,
       required this.batteryPage});
   @override
   State<SmartManagerHome> createState() => _SmartManagerHomeState();
@@ -77,15 +82,52 @@ class SmartManagerHome extends StatefulWidget {
 class _SmartManagerHomeState extends State<SmartManagerHome> {
   late final BmsController battery = widget.battery ?? BmsController();
   late final MpptController mppt = widget.mppt ?? MpptController();
+  late final NotificationLinks links =
+      widget.notificationLinks ?? NotificationLinks();
+  bool _linkScheduled = false;
+  final _batterySearchController = TextEditingController();
+  String _batterySearch = '', _batteryLocation = 'all';
+  void _notificationChanged() {
+    if (!mounted ||
+        !battery.ready ||
+        links.pending == null ||
+        _linkScheduled ||
+        battery.isolated ||
+        widget.demonstration != null) return;
+    _linkScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _linkScheduled = false;
+      if (!mounted || !battery.ready) return;
+      final target = links.pending;
+      if (target == null) return;
+      Navigator.of(context).push(MaterialPageRoute<void>(
+          settings: RouteSettings(
+              name: 'battery-alert/${target.device}/${target.kind}'),
+          builder: (_) => BatteryNotificationPage(c: battery, target: target)));
+      unawaited(links.handled(target));
+      _notificationChanged();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   @override
   void initState() {
     super.initState();
 
     if (!mppt.ready) unawaited(mppt.initialize());
+    if (!battery.isolated && widget.demonstration == null) {
+      links.addListener(_notificationChanged);
+      battery.addListener(_notificationChanged);
+      unawaited(links.start());
+    }
   }
 
   @override
   void dispose() {
+    _batterySearchController.dispose();
+    links.removeListener(_notificationChanged);
+    battery.removeListener(_notificationChanged);
+    if (widget.notificationLinks == null) links.dispose();
     feedback.dispose();
     if (widget.battery == null) battery.dispose();
     if (widget.mppt == null) mppt.dispose();
@@ -492,6 +534,9 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                                       child: SingleChildScrollView(
                                           key: const Key('attention-scroll'),
                                           child: AttentionPanel(
+                                              deviceSettingsEnabled: !battery
+                                                      .isolated &&
+                                                  widget.demonstration == null,
                                               retryLabel: battery.connected
                                                   ? 'Recitește starea'
                                                   : 'Reconectează',
@@ -768,37 +813,97 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
             ])));
   }
 
-  Widget _devicesPage() => _list('devices', [
-        Row(children: [
-          Expanded(
-              child: OutlinedButton.icon(
-                  onPressed: battery.ready ? _connectBattery : null,
-                  icon: const Icon(Icons.battery_charging_full, size: 18),
-                  label: const Text('Baterie'))),
-          const SizedBox(width: 10),
-          Expanded(
-              child: OutlinedButton.icon(
-                  key: const Key('add-controller'),
-                  onPressed: mppt.ready ? _addMppt : null,
-                  icon: const Icon(Icons.solar_power_outlined, size: 18),
-                  label: const Text('Controler'))),
-        ]),
-        const SizedBox(height: 16),
-        for (final saved in {
-          for (final saved in battery.batteries) saved.id: saved,
-          if (battery.selected != null) battery.selected!.id: battery.selected!,
-        }.values)
-          _savedBatteryCard(saved),
-        for (final session in _sessions) _solarEntry(session),
-        if (battery.selected == null &&
-            battery.batteries.isEmpty &&
-            _sessions.isEmpty)
+  Widget _devicesPage() {
+    final saved = {
+      for (final saved in battery.batteries) saved.id: saved,
+      if (battery.selected != null) battery.selected!.id: battery.selected!,
+    }.values.toList();
+    final locations = saved
+        .map((b) => b.location)
+        .where((v) => v.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    final filter = _batteryLocation == 'none' ||
+            _batteryLocation == 'all' ||
+            locations.any((v) => 'loc:$v' == _batteryLocation)
+        ? _batteryLocation
+        : 'all';
+    final visible =
+        organizedBatteries(saved, query: _batterySearch, location: filter);
+    return _list('devices', [
+      Row(children: [
+        Expanded(
+            child: OutlinedButton.icon(
+                onPressed: battery.ready ? _connectBattery : null,
+                icon: const Icon(Icons.battery_charging_full, size: 18),
+                label: const Text('Baterie'))),
+        const SizedBox(width: 10),
+        Expanded(
+            child: OutlinedButton.icon(
+                key: const Key('add-controller'),
+                onPressed: mppt.ready ? _addMppt : null,
+                icon: const Icon(Icons.solar_power_outlined, size: 18),
+                label: const Text('Controler'))),
+      ]),
+      const SizedBox(height: 16),
+      if (saved.isNotEmpty) ...[
+        TextField(
+            key: const Key('battery-search'),
+            controller: _batterySearchController,
+            onChanged: (v) => setState(() => _batterySearch = v),
+            decoration: InputDecoration(
+                labelText: 'Caută bateria',
+                hintText: 'Nume, locație sau MAC',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _batterySearch.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Șterge căutarea',
+                        onPressed: () {
+                          _batterySearchController.clear();
+                          setState(() => _batterySearch = '');
+                        },
+                        icon: const Icon(Icons.close)))),
+        if (locations.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+              key: const Key('battery-location-filter'),
+              value: filter,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Locație'),
+              items: [
+                const DropdownMenuItem(
+                    value: 'all', child: Text('Toate locațiile')),
+                const DropdownMenuItem(
+                    value: 'none', child: Text('Fără locație')),
+                for (final location in locations)
+                  DropdownMenuItem(
+                      value: 'loc:$location',
+                      child: Text(location,
+                          maxLines: 1, overflow: TextOverflow.ellipsis))
+              ],
+              onChanged: (v) => setState(() => _batteryLocation = v ?? 'all')),
+        ],
+        const SizedBox(height: 8),
+        if (visible.isEmpty)
           const EmptyStateCard(
-              icon: Icons.devices_other_outlined,
-              title: 'Adaugă primul dispozitiv',
-              message:
-                  'Alege Baterie sau Controler pentru a începe conectarea.'),
-      ]);
+              icon: Icons.search_off,
+              title: 'Nicio baterie găsită',
+              message: 'Schimbă numele căutat sau locația aleasă.'),
+      ],
+      for (final saved in visible) _savedBatteryCard(saved),
+      for (final session in _sessions) _solarEntry(session),
+      if (battery.selected == null &&
+          battery.batteries.isEmpty &&
+          _sessions.isEmpty)
+        const EmptyStateCard(
+            icon: Icons.devices_other_outlined,
+            title: 'Adaugă primul dispozitiv',
+            message: 'Alege Baterie sau Controler pentru a începe conectarea.'),
+    ]);
+  }
+
   Widget _solarEntry(MpptSession session) => _entry(
       solarDisplayName(session.device.name),
       controllerConnectionLabel(session),
@@ -931,8 +1036,12 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(children: [
-                    Icon(Icons.battery_std,
-                        size: 20, color: context.tones.muted),
+                    Icon(
+                        saved.favorite ? Icons.star_rounded : Icons.battery_std,
+                        size: 20,
+                        color: saved.favorite
+                            ? context.tones.accentGreen
+                            : context.tones.muted),
                     const SizedBox(width: 10),
                     Expanded(
                         child: InkWell(
@@ -956,15 +1065,18 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                                           style: TextStyle(
                                               fontSize: RonicType.caption,
                                               color: context.tones.muted)),
+                                      if (saved.location.isNotEmpty)
+                                        Text(saved.location,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall),
                                     ])))),
                     IconButton(
                         key: Key('battery-details-${saved.id}'),
                         tooltip: 'Detalii baterie',
                         icon: const Icon(Icons.info_outline, size: 20),
-                        onPressed: () => showContextHelp(context,
-                            title: saved.name,
-                            text:
-                                'Identificator Bluetooth: ${saved.id}\nChimie: ${chemistryName(saved.chemistry)}')),
+                        onPressed: () =>
+                            showBatteryDetails(context, battery, saved)),
                   ]),
                   Align(
                       alignment: Alignment.centerRight,

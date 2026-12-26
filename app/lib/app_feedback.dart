@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'connection_view.dart' show friendlyBmsError;
 import 'palette.dart';
 import 'branding.dart';
+import 'connection_help.dart';
 
 class AppProblem {
   final String source, detail, summary;
@@ -115,11 +116,13 @@ class AttentionPanel extends StatelessWidget {
   final VoidCallback? onDismiss;
   final Future<void> Function()? retry;
   final String retryLabel;
+  final bool deviceSettingsEnabled;
   const AttentionPanel(
       {super.key,
       required this.problems,
       this.onDismiss,
       this.retry,
+      this.deviceSettingsEnabled = false,
       this.retryLabel = 'Reîncearcă'});
 
   @override
@@ -166,6 +169,13 @@ class AttentionPanel extends StatelessWidget {
                           onPressed: retry,
                           icon: const Icon(Icons.refresh, size: 18),
                           label: Text(retryLabel)),
+                    if (first.connection)
+                      TextButton(
+                          onPressed: () => showConnectionHelp(context,
+                              detail: first.detail,
+                              retry: retry,
+                              deviceSettingsEnabled: deviceSettingsEnabled),
+                          child: const Text('Ajutor conectare')),
                     TextButton(
                         onPressed: () => showAppProblems(context, problems),
                         child: Text(first.warning ? 'Vezi alerta' : 'Detalii')),

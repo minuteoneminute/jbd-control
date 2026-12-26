@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'Interfață unitară: fonturi, culori, butoane, câmpuri și spațieri consecvente în ambele teme. Mesaje mai clare și mai puțin tehnice; detaliile pentru diagnostic rămân accesibile separat. Aplicarea modificărilor și confirmările sunt simplificate. Explicațiile suplimentare se deschid din Ajutor. Protecțiile Service, valorile inițiale și copiile de siguranță se păstrează.'}
+    'notes': 'Notificările deschid bateria și mesajul corespunzător, fără schimbarea automată a conexiunii. Bateriile salvate au locație, căutare, filtru și preferată. Ajutor pentru conectare în Asistență și lângă erorile Bluetooth. Verificare în teren cu rezultate confirmate de utilizator, observații automate separate, istoric și export JSON. Probele fizice se efectuează lângă baterii. Protecțiile Service și formularele nesalvate se păstrează.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'

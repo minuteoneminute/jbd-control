@@ -26,15 +26,21 @@ class SavedBattery {
   Chemistry chemistry;
   HeatingProfile heating;
   BatteryConnectionOptions? connectionOptions;
+  String location;
+  bool favorite;
   SavedBattery(this.id, this.name,
       {this.chemistry = Chemistry.lifepo4,
       this.heating = const HeatingProfile(),
-      this.connectionOptions});
+      this.connectionOptions,
+      this.location = '',
+      this.favorite = false});
   Map<String, Object> toJson() => {
         'id': id,
         'name': name,
         'chemistry': chemistry.index,
         'heating': heating.toJson(),
+        'location': location,
+        'favorite': favorite,
         if (connectionOptions != null)
           'connectionOptions': connectionOptions!.toJson()
       };
@@ -83,11 +89,14 @@ class BmsController extends ChangeNotifier {
   StreamSubscription<BluetoothConnectionState>? _connection;
   Timer? _timer, _reconnect;
   final List<SavedBattery> batteries = [];
+  SavedBattery? get favoriteBattery =>
+      batteries.where((b) => b.favorite && b.id != 'demo').firstOrNull;
   SavedBattery? selected;
   SavedBattery? get reconnectTarget {
     if (selected != null && selected!.id != 'demo') return selected;
     final last = _prefs?.getString('last');
-    return batteries.where((b) => b.id == last && b.id != 'demo').firstOrNull ??
+    return favoriteBattery ??
+        batteries.where((b) => b.id == last && b.id != 'demo').firstOrNull ??
         (batteries.length == 1 && batteries.single.id != 'demo'
             ? batteries.single
             : null);
@@ -206,6 +215,11 @@ class BmsController extends ChangeNotifier {
                 (item['chemistry'] as int? ?? Chemistry.lifepo4.index)
                     .clamp(0, 2)],
             heating: HeatingProfile.fromJson(item['heating']),
+            location: item['location'] is String
+                ? (item['location'] as String).trim()
+                : '',
+            favorite:
+                item['favorite'] == true && !batteries.any((b) => b.favorite),
             connectionOptions:
                 BatteryConnectionOptions.fromJson(item['connectionOptions'])));
       }
@@ -220,6 +234,7 @@ class BmsController extends ChangeNotifier {
       }
       final last = _prefs?.getString('last');
       selected = batteries.where((b) => b.id == last).firstOrNull ??
+          favoriteBattery ??
           (batteries.length == 1 ? batteries.single : null);
       await store.open();
       if (selected != null) await loadHistory();
@@ -926,6 +941,46 @@ class BmsController extends ChangeNotifier {
         log('Alertă indisponibilă: $e');
       }
     }
+  }
+
+  Future<void> organizeBattery(SavedBattery battery,
+      {required String location, required bool favorite}) async {
+    final target = batteries.where((b) => b.id == battery.id).firstOrNull;
+    if (target == null) {
+      throw StateError('Bateria nu mai este în lista salvată.');
+    }
+    final name = location.trim();
+    if (name.length > 48 || RegExp(r'[\x00-\x1f]').hasMatch(name)) {
+      throw ArgumentError(
+          'Locația poate avea maximum 48 de caractere, pe un singur rând.');
+    }
+    final previousLocation = target.location;
+    final previousFavorites = {for (final b in batteries) b.id: b.favorite};
+    target.location = name;
+    target.favorite = favorite;
+    if (favorite) {
+      for (final b in batteries) {
+        if (b.id != target.id) b.favorite = false;
+      }
+    }
+    try {
+      final saved = await _prefs?.setString(
+          'batteries',
+          jsonEncode(batteries
+              .where((b) => b.id != 'demo')
+              .map((b) => b.toJson())
+              .toList()));
+      if (saved == false) {
+        throw StateError('Organizarea bateriilor nu a putut fi salvată.');
+      }
+    } catch (_) {
+      target.location = previousLocation;
+      for (final b in batteries) {
+        b.favorite = previousFavorites[b.id] ?? false;
+      }
+      rethrow;
+    }
+    _update();
   }
 
   Future<void> rename(String name, {SavedBattery? battery}) async {
