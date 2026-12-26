@@ -1175,7 +1175,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(
-                          builder: (_) => ServicePage(service: c.service))))),
+                          builder: (_) => ServicePage(c: c))))),
         if (widget.embedded)
           ActionGroup(children: [
             ActionRow(
@@ -1196,7 +1196,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       ? 'Parametrii bateriei'
                       : 'Parametri și protecții V12'),
                   subtitle: Text(c.controlUnavailableReason ??
-                      'Citire, modificări și verificare după salvare'),
+                      'Citire fără parolă · modificări în Mod Service'),
                   trailing: const Icon(Icons.chevron_right),
                   enabled: c.canControl,
                   onTap: !c.canControl
@@ -1210,7 +1210,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                               await Navigator.push(
                                   context,
                                   MaterialPageRoute<void>(
-                                      builder: (_) => ParameterPage(c: c)));
+                                      builder: (_) => ParameterPage(
+                                          c: c,
+                                          onService: () => Navigator.push(
+                                              context,
+                                              MaterialPageRoute<void>(
+                                                  builder: (_) =>
+                                                      ServicePage(c: c))))));
                             }
                           })),
               ListTile(

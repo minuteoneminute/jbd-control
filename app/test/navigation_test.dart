@@ -224,19 +224,25 @@ void main() {
     expect(service.unlocked, false);
     final capacity = find.widgetWithText(TextField, 'Capacitate nominală');
     expect(tester.widget<TextField>(capacity).enabled, false);
-    await tester.tap(find.text('Deblochează'));
+    await tester.tap(find.text('Modifică în Service'));
     await tester.pumpAndSettle();
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Parola Service'), '000000');
+    final unlock = tester
+        .widget<FilledButton>(find.widgetWithText(FilledButton, 'Deblochează'));
     await tester.runAsync(() async {
-      await service.authenticate('000000');
-      await c.poll();
+      await (unlock.onPressed! as Future<void> Function())();
     });
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Continuă'));
+    expect(find.text('Continuă'), findsNothing);
+    await tester.scrollUntilVisible(capacity, 180,
+        scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(capacity).enabled, true);
     service.lock();
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(capacity).enabled, false);
+    expect(find.text('Deblochează modul Service'), findsOneWidget);
+    expect(capacity, findsNothing);
     expect((c.store as MemoryStore).records, isEmpty);
     await tester.pumpWidget(const SizedBox());
     c.dispose();

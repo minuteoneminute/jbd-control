@@ -1,3 +1,9 @@
+# Ronic Smart Manager 1.7.8
+
+- Modul Service afișează direct parametrii editabili ai bateriei după verificarea parolei și citirea configurației. Dispare pasul „Continuă” și revenirea la meniul anterior pentru acces la parametri.
+- Salvarea și restaurarea rămân în același ecran, cu revizuirea diferențelor, motivul intervenției, copie înainte de scriere și confirmarea valorilor prin recitire. Copiile, blocarea sesiunii și schimbarea parolei sunt accesibile din Service.
+- Pagina separată a parametrilor este pentru citire fără parolă și oferă acces direct la Service pentru modificări. Blocarea sesiunii ascunde formularul editabil; schimbarea bateriei dezactivează vechiul formular. Actualizările periodice nu întrerup editarea câmpurilor.
+
 # Ronic Smart Manager 1.7.7
 
 - Eliminat butonul „+” redundant din bara de sus a paginii Sistem. Conectarea bateriei și adăugarea controlerelor rămân disponibile prin butoanele din pagină și din Dispozitive.

@@ -13,7 +13,6 @@ import 'protocol.dart';
 import 'widgets.dart';
 import 'battery_qr.dart';
 import 'qr_scanner.dart';
-import 'service_page.dart';
 import 'config_snapshot.dart';
 import 'branding.dart';
 import 'connection_test.dart';
@@ -682,7 +681,16 @@ class _HistoryPageState extends State<HistoryPage> {
 
 class ParameterPage extends StatefulWidget {
   final BmsController c;
-  const ParameterPage({super.key, required this.c});
+  final bool serviceMode;
+  final Future<void> Function()? onService;
+  final VoidCallback? onLock, onChangePassword;
+  const ParameterPage(
+      {super.key,
+      required this.c,
+      this.serviceMode = false,
+      this.onService,
+      this.onLock,
+      this.onChangePassword});
   @override
   State<ParameterPage> createState() => _ParameterPageState();
 }
@@ -693,18 +701,50 @@ class _ParameterPageState extends State<ParameterPage> {
   bool acknowledged = false, saving = false;
   String error = '';
   late final String batteryId;
+  late final String batteryName;
+  late final bool large;
   ConfigSnapshot? restoring;
   BmsController get c => widget.c;
-  bool get large => c.sample!.fet & 128 != 0;
+  bool get sameBattery => c.selected?.id == batteryId;
+  bool get sameUnits => c.sample != null && (c.sample!.fet & 128 != 0) == large;
+  bool get editable =>
+      widget.serviceMode &&
+      c.service.unlocked &&
+      sameBattery &&
+      sameUnits &&
+      c.fresh &&
+      !c.monitoringOnly &&
+      !saving &&
+      c.chemistry != Chemistry.unknown;
   @override
   void initState() {
     super.initState();
     batteryId = c.selected!.id;
+    batteryName = c.selected!.name;
+    large = c.sample!.fet & 128 != 0;
     for (final p in parameters) {
       fields[p.id] = TextEditingController(
           text: p
               .decode(c.parameterValues[p.id]!, largeUnits: large)
               .toStringAsFixed(p.decimals));
+    }
+  }
+
+  void syncFields() {
+    for (final p in parameters) {
+      fields[p.id]!.text = p
+          .decode(c.parameterValues[p.id]!, largeUnits: large)
+          .toStringAsFixed(p.decimals);
+    }
+    restoring = null;
+    acknowledged = false;
+    error = '';
+  }
+
+  Future<void> openService() async {
+    await widget.onService?.call();
+    if (mounted && sameBattery && c.parameterValues.length == 32) {
+      setState(syncFields);
     }
   }
 
@@ -716,22 +756,18 @@ class _ParameterPageState extends State<ParameterPage> {
       }
       await c.readParameters();
       if (!mounted) return;
-      setState(() {
-        for (final p in parameters) {
-          fields[p.id]!.text = p
-              .decode(c.parameterValues[p.id]!, largeUnits: large)
-              .toStringAsFixed(p.decimals);
-        }
-        restoring = null;
-        acknowledged = false;
-        error = '';
-      });
+      if (!sameBattery) {
+        throw StateError(
+            'Bateria selectată s-a schimbat. Redeschide parametrii.');
+      }
+      setState(syncFields);
     } catch (e) {
       if (mounted) setState(() => error = validationMessage(e));
     }
   }
 
   Future<void> copies() async {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
     try {
       final saved = await c.store.configs(batteryId);
       if (!mounted) return;
@@ -783,11 +819,11 @@ class _ParameterPageState extends State<ParameterPage> {
                                       }
                                     }
                                   }),
-                        if (!c.service.unlocked)
+                        if (!widget.serviceMode || !c.service.unlocked)
                           Padding(
                               padding: const EdgeInsets.all(12),
                               child: Text(
-                                  'Deblochează modul Service pentru restaurare.',
+                                  'Deschide modul Service pentru restaurare.',
                                   style:
                                       TextStyle(color: context.tones.warning))),
                         Expanded(
@@ -808,8 +844,11 @@ class _ParameterPageState extends State<ParameterPage> {
                                           subtitle: Text(
                                               '${dateTime(snapshot.time)}\n${snapshot.model} · ${snapshot.cellCount} celule'),
                                           trailing: const Icon(Icons.restore),
-                                          enabled:
-                                              c.service.unlocked && !saving,
+                                          enabled: widget.serviceMode &&
+                                              c.service.unlocked &&
+                                              sameBattery &&
+                                              sameUnits &&
+                                              !saving,
                                           onTap: () =>
                                               Navigator.pop(context, snapshot)),
                                   ])),
@@ -844,7 +883,10 @@ class _ParameterPageState extends State<ParameterPage> {
     setState(() => error = '');
     try {
       c.service.requireUnlocked();
-      if (c.selected?.id != batteryId || c.parameterValues.length != 32) {
+      if (!widget.serviceMode) {
+        throw StateError('Deschide modul Service pentru modificări.');
+      }
+      if (!sameBattery || !sameUnits || c.parameterValues.length != 32) {
         throw StateError(
             'Recitește configurația curentă înainte de modificare.');
       }
@@ -891,7 +933,10 @@ class _ParameterPageState extends State<ParameterPage> {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text(
                 'Parametrii au fost salvați și confirmați prin recitire.')));
-        Navigator.pop(context);
+        setState(() {
+          syncFields();
+          interventionReason.clear();
+        });
       }
     } catch (e) {
       if (mounted) setState(() => error = validationMessage(e));
@@ -908,16 +953,20 @@ class _ParameterPageState extends State<ParameterPage> {
             child: Scaffold(
                 appBar: RonicAppBar(
                     textScaler: MediaQuery.textScalerOf(context),
-                    title: 'Parametri BMS · V12',
+                    title: widget.serviceMode
+                        ? 'Mod Service'
+                        : 'Parametrii bateriei',
                     automaticallyImplyLeading: !saving,
                     actions: [
                       IconButton(
                           tooltip: 'Recitește configurația',
-                          onPressed: saving || !c.canControl ? null : reload,
+                          onPressed: saving || !c.canControl || !sameBattery
+                              ? null
+                              : reload,
                           icon: const Icon(Icons.refresh)),
                       IconButton(
                           tooltip: 'Copii și restaurare',
-                          onPressed: saving ? null : copies,
+                          onPressed: saving || !sameBattery ? null : copies,
                           icon: const Icon(Icons.restore)),
                     ]),
                 bottomNavigationBar: Material(
@@ -931,47 +980,58 @@ class _ParameterPageState extends State<ParameterPage> {
                     bottom: false,
                     child:
                         ListView(padding: const EdgeInsets.all(20), children: [
-                      TextField(
-                          controller: interventionReason,
-                          enabled: c.service.unlocked && !saving,
-                          maxLength: 1000,
-                          minLines: 1,
-                          maxLines: 3,
-                          decoration: const InputDecoration(
-                              labelText: 'Motivul intervenției Service',
-                              hintText:
-                                  'De exemplu: configurare conform fișei bateriei')),
-                      ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(
-                              c.service.unlocked
-                                  ? Icons.lock_open
-                                  : Icons.lock_outline,
-                              color: context.tones.accentGreen),
-                          title: Text(c.service.unlocked
-                              ? 'Mod Service deblocat'
-                              : 'Mod citire · Service blocat'),
-                          trailing: TextButton(
-                              onPressed: saving
-                                  ? null
-                                  : () => Navigator.push(
-                                      context,
-                                      MaterialPageRoute<void>(
-                                          builder: (_) =>
-                                              ServicePage(service: c.service))),
-                              child: Text(c.service.unlocked
-                                  ? 'Service'
-                                  : 'Deblochează'))),
-                      Notice(
-                          icon: Icons.info_outline,
-                          text:
-                              'Valorile sunt citite din BMS. Profilul ales limitează introducerea, dar pragurile trebuie să respecte specificația celulelor și a bateriei.',
-                          color: context.tones.warning),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                          onPressed: saving ? null : copies,
-                          icon: const Icon(Icons.restore),
-                          label: const Text('Copii și restaurare')),
+                      Text(batteryName,
+                          style: Theme.of(context).textTheme.titleMedium),
+                      if (widget.serviceMode)
+                        ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(Icons.lock_open,
+                                color: context.tones.accentGreen),
+                            title: const Text('Service deblocat'),
+                            trailing: const ContextHelpButton(
+                                title: 'Sesiunea Service',
+                                text:
+                                    'Sesiunea durează cel mult 15 minute și se blochează când aplicația trece în fundal. Pragurile trebuie să respecte specificația celulelor și a bateriei. Salvarea creează o copie a configurației și verifică valorile prin recitire.'))
+                      else
+                        const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 12),
+                            child: Text('Parametri în mod citire')),
+                      if (widget.serviceMode) ...[
+                        Wrap(spacing: 12, children: [
+                          TextButton.icon(
+                              onPressed: saving ? null : widget.onLock,
+                              icon: const Icon(Icons.lock_outline),
+                              label: const Text('Blochează Service')),
+                          TextButton(
+                              onPressed:
+                                  saving ? null : widget.onChangePassword,
+                              child: const Text('Schimbă parola')),
+                        ]),
+                        const SizedBox(height: 12),
+                      ],
+                      if (!sameBattery)
+                        Notice(
+                            icon: Icons.info_outline,
+                            color: context.tones.warning,
+                            text:
+                                'Bateria selectată s-a schimbat. Redeschide parametrii pentru a continua.')
+                      else if (!sameUnits)
+                        Notice(
+                            icon: Icons.info_outline,
+                            color: context.tones.warning,
+                            text:
+                                'Unitățile raportate de BMS s-au schimbat. Redeschide parametrii pentru a continua.')
+                      else if (widget.serviceMode &&
+                          (!c.fresh ||
+                              c.monitoringOnly ||
+                              c.testingConnection ||
+                              c.connecting ||
+                              (c.sample?.fet ?? 0) & 0x40 != 0))
+                        Notice(
+                            icon: Icons.info_outline,
+                            color: context.tones.warning,
+                            text: c.controlUnavailableReason ??
+                                'Așteaptă o citire recentă a bateriei.'),
                       if (restoring != null)
                         Notice(
                             icon: Icons.restore,
@@ -994,10 +1054,7 @@ class _ParameterPageState extends State<ParameterPage> {
                             padding: const EdgeInsets.only(bottom: 16),
                             child: TextField(
                                 controller: fields[p.id],
-                                enabled: !saving &&
-                                    c.service.unlocked &&
-                                    c.fresh &&
-                                    c.chemistry != Chemistry.unknown,
+                                enabled: editable,
                                 onChanged: (_) {
                                   if (restoring != null) {
                                     setState(() => restoring = null);
@@ -1008,16 +1065,28 @@ class _ParameterPageState extends State<ParameterPage> {
                                         decimal: true, signed: true),
                                 decoration: InputDecoration(
                                     labelText: p.label, suffixText: p.unit))),
-                      CheckboxListTile(
-                          contentPadding: EdgeInsets.zero,
-                          value: acknowledged,
-                          onChanged: saving || !c.service.unlocked
-                              ? null
-                              : (v) =>
-                                  setState(() => acknowledged = v ?? false),
-                          title: const Text(
-                              'Am verificat valorile în specificația bateriei.',
-                              style: TextStyle(fontSize: 13))),
+                      if (widget.serviceMode) ...[
+                        TextField(
+                            controller: interventionReason,
+                            enabled: editable,
+                            maxLength: 1000,
+                            minLines: 1,
+                            maxLines: 3,
+                            decoration: const InputDecoration(
+                                labelText: 'Motivul intervenției Service',
+                                hintText:
+                                    'De exemplu: configurare conform fișei bateriei')),
+                        CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: acknowledged,
+                            onChanged: !editable
+                                ? null
+                                : (v) =>
+                                    setState(() => acknowledged = v ?? false),
+                            title: const Text(
+                                'Am verificat valorile în specificația bateriei.',
+                                style: TextStyle(fontSize: 13))),
+                      ],
                       if (error.isNotEmpty)
                         Padding(
                             padding: const EdgeInsets.only(bottom: 12),
@@ -1030,24 +1099,32 @@ class _ParameterPageState extends State<ParameterPage> {
   Widget saveButton() => SizedBox(
       key: const Key('parameter-save-button'),
       width: double.infinity,
-      child: FilledButton.icon(
-          onPressed: saving ||
-                  !c.service.unlocked ||
-                  c.parameterValues.length != 32 ||
-                  !acknowledged ||
-                  !c.canControl ||
-                  c.chemistry == Chemistry.unknown
-              ? null
-              : save,
-          icon: saving
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2))
-              : const Icon(Icons.save_outlined),
-          label: Text(saving
-              ? 'Se scrie și se verifică…'
-              : restoring != null
-                  ? 'Revizuiește restaurarea'
-                  : 'Revizuiește modificările')));
+      child: !widget.serviceMode
+          ? FilledButton.icon(
+              onPressed:
+                  sameBattery && widget.onService != null ? openService : null,
+              icon: const Icon(Icons.lock_outline),
+              label: const Text('Modifică în Service'))
+          : FilledButton.icon(
+              onPressed: saving ||
+                      !c.service.unlocked ||
+                      !sameBattery ||
+                      !sameUnits ||
+                      c.parameterValues.length != 32 ||
+                      !acknowledged ||
+                      !c.canControl ||
+                      c.chemistry == Chemistry.unknown
+                  ? null
+                  : save,
+              icon: saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.save_outlined),
+              label: Text(saving
+                  ? 'Se scrie și se verifică…'
+                  : restoring != null
+                      ? 'Revizuiește restaurarea'
+                      : 'Revizuiește modificările')));
 }
