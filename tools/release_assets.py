@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'Alege separat fiecare notificare din Setări → Alerte baterie: 100%, procent scăzut, temperatură scăzută/ridicată, diferență între celule și lipsă citiri. Debifarea oprește notificarea și păstrează pragul. Opțiunile se salvează pentru fiecare baterie, iar setările existente sunt păstrate la actualizare. Protecțiile hardware ale bateriei nu sunt modificate.'}
+    'notes': 'Eliminat butonul + redundant din bara de sus a paginii Sistem. Conectarea bateriei și adăugarea controlerelor rămân disponibile prin butoanele din pagină și din Dispozitive. Se păstrează bifele separate pentru fiecare tip de notificare.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'

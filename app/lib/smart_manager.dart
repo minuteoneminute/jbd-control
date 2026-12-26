@@ -126,14 +126,6 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
         _solarOpen = null;
       });
 
-  Future<void> _addDevice() async {
-    if (battery.selected == null && battery.sample == null) {
-      await _connectBattery();
-    } else {
-      await _addMppt();
-    }
-  }
-
   void _demoOptions() {
     final demo = widget.demonstration;
     if (demo == null) return;
@@ -470,31 +462,21 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                               onPressed: _closeDevice,
                               icon: const Icon(Icons.arrow_back))
                           : null,
-                      actions: [
-                        if (widget.demonstration != null) ...[
-                          IconButton(
-                              key: const Key('demo-scenarios'),
-                              tooltip: 'Scenarii demo',
-                              onPressed: _demoOptions,
-                              icon: const Icon(Icons.tune, size: 20)),
-                          IconButton(
-                              key: const Key('exit-demo'),
-                              tooltip: 'Ieși din demo',
-                              onPressed: widget.onExitDemo,
-                              icon: const Icon(Icons.close, size: 20)),
-                        ] else if (_tab == 0 &&
-                            !_batteryOpen &&
-                            _solarOpen == null)
-                          IconButton(
-                              onPressed: battery.ready && mppt.ready
-                                  ? _addDevice
-                                  : null,
-                              tooltip: battery.selected == null
-                                  ? 'Adaugă baterie'
-                                  : 'Adaugă controler',
-                              icon: const Icon(Icons.add_circle_outline)),
-                        const SizedBox(width: 4)
-                      ]),
+                      actions: widget.demonstration == null
+                          ? null
+                          : [
+                              IconButton(
+                                  key: const Key('demo-scenarios'),
+                                  tooltip: 'Scenarii demo',
+                                  onPressed: _demoOptions,
+                                  icon: const Icon(Icons.tune, size: 20)),
+                              IconButton(
+                                  key: const Key('exit-demo'),
+                                  tooltip: 'Ieși din demo',
+                                  onPressed: widget.onExitDemo,
+                                  icon: const Icon(Icons.close, size: 20)),
+                              const SizedBox(width: 4)
+                            ]),
                   body: SafeArea(
                       top: false,
                       child: LayoutBuilder(

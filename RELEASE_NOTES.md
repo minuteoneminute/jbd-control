@@ -1,3 +1,7 @@
+# Ronic Smart Manager 1.7.7
+
+- Eliminat butonul „+” redundant din bara de sus a paginii Sistem. Conectarea bateriei și adăugarea controlerelor rămân disponibile prin butoanele din pagină și din Dispozitive.
+
 # Ronic Smart Manager 1.7.6
 
 - Bifă separată pentru fiecare notificare: încărcare la 100%, procent scăzut în descărcare, temperatură scăzută, temperatură ridicată, diferență între celule și lipsă citiri. Comutatorul general permite oprirea tuturor notificărilor bateriei.

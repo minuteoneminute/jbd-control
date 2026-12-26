@@ -154,7 +154,8 @@ void main() {
     await m.initialize();
     await t.pumpWidget(JbdApp(controller: b, mpptController: m));
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Adaugă baterie'));
+    expect(find.byIcon(Icons.add_circle_outline), findsNothing);
+    await t.tap(find.text('Scanează și conectează bateria'));
     await t.pumpAndSettle();
     expect(find.byType(DeviceSheet), findsOneWidget);
     await t.binding.handlePopRoute();
