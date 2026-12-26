@@ -356,7 +356,8 @@ void main() {
     c.busy = false;
     c.sample = BatterySample.fromJson({...c.sample!.toJson(), 'fet': 0x43});
     expect(c.canControl, false);
-    expect(c.controlUnavailableReason, contains('BMS-ul blochează'));
+    expect(
+        c.controlUnavailableReason, contains('Bateria nu permite comenzile'));
     c.dispose();
   });
 
@@ -528,6 +529,8 @@ void main() {
       final save = find.widgetWithText(FilledButton, 'Salvează alertele');
       expect(tester.getRect(save).bottom, lessThanOrEqualTo(568 - 24));
       final test = find.byKey(const Key('test-notification'));
+      await tester.scrollUntilVisible(test, 100,
+          scrollable: find.byType(Scrollable).last);
       await tester.ensureVisible(test);
       await tester.pumpAndSettle();
       expect(tester.getSize(test).height, greaterThanOrEqualTo(48));

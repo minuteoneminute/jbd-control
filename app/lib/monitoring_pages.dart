@@ -320,7 +320,7 @@ class _AlertSettingsPageState extends State<AlertSettingsPage>
               child: SafeArea(
                   top: false,
                   child: Padding(
-                      padding: const EdgeInsets.all(20),
+                      padding: const EdgeInsets.all(RonicSpace.page),
                       child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -332,129 +332,136 @@ class _AlertSettingsPageState extends State<AlertSettingsPage>
                                       liveRegion: true,
                                       child: Text(error,
                                           style: TextStyle(
-                                              color: context.tones.warning)))),
+                                              color: context.tones.error)))),
                             FilledButton(
                                 onPressed: saving ? null : save,
                                 child: Text(saving
                                     ? 'Se salvează…'
                                     : 'Salvează alertele')),
                           ])))),
-          body: ListView(padding: const EdgeInsets.all(20), children: [
-            Text(batteryName),
-            SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Notificări pentru această baterie'),
-                value: enabled,
-                onChanged: saving ? null : (v) => setState(() => enabled = v)),
-            const Text(
-                'Primești notificări cât timp monitorizezi bateria. Cu ecranul închis, activează „Monitorizare în fundal” din Setări aplicație.'),
-            const SizedBox(height: 20),
-            ActionGroup(children: [
-              ListTile(
-                  leading: const Icon(Icons.notifications_outlined),
-                  title: const Text('Notificări pe telefon'),
-                  subtitle: Text(switch (access) {
-                    NotificationAccess.allowed => 'Permise în Android',
-                    NotificationAccess.blocked => 'Blocate în Android',
-                    NotificationAccess.simulated =>
-                      'Testul pe telefon este disponibil în afara modului demo.',
-                    NotificationAccess.unavailable =>
-                      'Verificarea notificărilor nu este disponibilă.',
-                    null => 'Se verifică permisiunea…',
-                  })),
-              Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        OutlinedButton.icon(
-                            key: const Key('test-notification'),
-                            onPressed: testing ||
-                                    saving ||
-                                    access == null ||
-                                    access == NotificationAccess.simulated ||
-                                    access == NotificationAccess.unavailable
-                                ? null
-                                : testNotification,
-                            icon: const Icon(Icons.notification_add_outlined),
-                            label: Text(testing
-                                ? 'Se trimite testul…'
-                                : 'Testează notificarea')),
-                        if (access == NotificationAccess.blocked)
-                          TextButton(
-                              onPressed: openingSettings
-                                  ? null
-                                  : openNotificationSettings,
-                              child: const Text('Deschide setările Android')),
-                        if (notificationMessage.isNotEmpty)
-                          Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: Text(notificationMessage)),
-                      ])),
-            ]),
-            const SizedBox(height: 20),
-            const Text('Bifează alertele pentru care dorești notificări.'),
-            const SizedBox(height: 8),
-            ActionGroup(children: [
-              CheckboxListTile(
-                  key: const Key('alert-full-charge'),
-                  title: const Text('Baterie încărcată la 100%'),
-                  subtitle:
-                      const Text('O notificare când bateria ajunge la 100%.'),
-                  value: fullCharge,
-                  onChanged: saving
-                      ? null
-                      : (v) => setState(() => fullCharge = v ?? false))
-            ]),
-            thresholdNotification(
-                id: 'soc',
-                title: 'Procent scăzut la descărcare',
-                checked: notifyLowSoc,
-                onChanged: (v) => notifyLowSoc = v,
-                field: soc,
-                fieldKey: const Key('alert-low-soc'),
-                unit: '%',
-                help: 'Numai în descărcare. Implicit: 20%. Interval: 1–99%.'),
-            thresholdNotification(
-                id: 'low-temperature',
-                title: 'Temperatură scăzută',
-                checked: notifyLowTemperature,
-                onChanged: (v) => notifyLowTemperature = v,
-                field: lowTemperature,
-                fieldKey: const Key('alert-low-temperature'),
-                unit: '°C',
-                help: 'Implicit: 5 °C. Interval: −40…50 °C.'),
-            thresholdNotification(
-                id: 'temperature',
-                title: 'Temperatură ridicată',
-                checked: notifyHighTemperature,
-                onChanged: (v) => notifyHighTemperature = v,
-                field: temperature,
-                unit: '°C',
-                help: 'Implicit: 55 °C. Interval: 0–100 °C.'),
-            thresholdNotification(
-                id: 'delta',
-                title: 'Diferență mare între celule',
-                checked: notifyCellDelta,
-                onChanged: (v) => notifyCellDelta = v,
-                field: delta,
-                unit: 'mV',
-                help: 'Implicit: 100 mV. Interval: 10–1000 mV.'),
-            thresholdNotification(
-                id: 'connection',
-                title: 'Lipsă citiri de la baterie',
-                checked: notifyConnectionLoss,
-                onChanged: (v) => notifyConnectionLoss = v,
-                field: lost,
-                unit: 's',
-                help: 'Implicit: 30 s. Interval: 10–300 s.'),
-            const Align(
-                alignment: Alignment.centerRight,
-                child: ContextHelpButton(
-                    title: 'Cum funcționează alertele',
-                    text:
-                        'Se trimit doar alertele bifate, când notificările pentru această baterie sunt activate și bateria este monitorizată. Debifarea unei alerte oprește notificarea ei și păstrează pragul salvat. Protecțiile hardware ale bateriei nu sunt modificate. Cu ecranul închis, activează monitorizarea în fundal. Pragul de procent se aplică la sau sub valoarea aleasă, numai în descărcare. Pentru temperatura scăzută se folosește cel mai rece senzor BMS. Condițiile de procent, temperatură și diferență între celule trebuie să persiste 5 secunde. Se trimite o notificare pe episod, cu minimum 10 minute între episoade. Temperatura scăzută se rearmează la 2 °C peste prag; procentul la 3 puncte peste prag. Începerea încărcării închide alerta de procent. Alerta de 100% se aplică în încărcare sau repaus și se rearmează când nivelul scade la 97%. Pentru lipsa citirilor se așteaptă și intervalul de citire plus o marjă. Deconectarea manuală oprește alertele de conexiune.')),
-          ])));
+          body: ListView(
+              padding: const EdgeInsets.all(RonicSpace.page),
+              children: [
+                Text(batteryName),
+                SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Notificări pentru această baterie'),
+                    value: enabled,
+                    onChanged:
+                        saving ? null : (v) => setState(() => enabled = v)),
+                const Text(
+                    'Primești notificări cât timp monitorizezi bateria. Cu ecranul închis, activează „Monitorizare în fundal” din Setări aplicație.'),
+                const SizedBox(height: 20),
+                ActionGroup(children: [
+                  ListTile(
+                      leading: const Icon(Icons.notifications_outlined),
+                      title: const Text('Notificări pe telefon'),
+                      subtitle: Text(switch (access) {
+                        NotificationAccess.allowed => 'Permise în Android',
+                        NotificationAccess.blocked => 'Blocate în Android',
+                        NotificationAccess.simulated =>
+                          'Testul pe telefon este disponibil în afara modului demo.',
+                        NotificationAccess.unavailable =>
+                          'Verificarea notificărilor nu este disponibilă.',
+                        null => 'Se verifică permisiunea…',
+                      })),
+                  Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            OutlinedButton.icon(
+                                key: const Key('test-notification'),
+                                onPressed: testing ||
+                                        saving ||
+                                        access == null ||
+                                        access ==
+                                            NotificationAccess.simulated ||
+                                        access == NotificationAccess.unavailable
+                                    ? null
+                                    : testNotification,
+                                icon:
+                                    const Icon(Icons.notification_add_outlined),
+                                label: Text(testing
+                                    ? 'Se trimite testul…'
+                                    : 'Testează notificarea')),
+                            if (access == NotificationAccess.blocked)
+                              TextButton(
+                                  onPressed: openingSettings
+                                      ? null
+                                      : openNotificationSettings,
+                                  child:
+                                      const Text('Deschide setările Android')),
+                            if (notificationMessage.isNotEmpty)
+                              Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: Text(notificationMessage)),
+                          ])),
+                ]),
+                const SizedBox(height: 20),
+                const Text('Bifează alertele pentru care dorești notificări.'),
+                const SizedBox(height: 8),
+                ActionGroup(children: [
+                  CheckboxListTile(
+                      key: const Key('alert-full-charge'),
+                      title: const Text('Baterie încărcată la 100%'),
+                      subtitle: const Text(
+                          'O notificare când bateria ajunge la 100%.'),
+                      value: fullCharge,
+                      onChanged: saving
+                          ? null
+                          : (v) => setState(() => fullCharge = v ?? false))
+                ]),
+                thresholdNotification(
+                    id: 'soc',
+                    title: 'Procent scăzut la descărcare',
+                    checked: notifyLowSoc,
+                    onChanged: (v) => notifyLowSoc = v,
+                    field: soc,
+                    fieldKey: const Key('alert-low-soc'),
+                    unit: '%',
+                    help:
+                        'Numai în descărcare. Implicit: 20%. Interval: 1–99%.'),
+                thresholdNotification(
+                    id: 'low-temperature',
+                    title: 'Temperatură scăzută',
+                    checked: notifyLowTemperature,
+                    onChanged: (v) => notifyLowTemperature = v,
+                    field: lowTemperature,
+                    fieldKey: const Key('alert-low-temperature'),
+                    unit: '°C',
+                    help: 'Implicit: 5 °C. Interval: −40…50 °C.'),
+                thresholdNotification(
+                    id: 'temperature',
+                    title: 'Temperatură ridicată',
+                    checked: notifyHighTemperature,
+                    onChanged: (v) => notifyHighTemperature = v,
+                    field: temperature,
+                    unit: '°C',
+                    help: 'Implicit: 55 °C. Interval: 0–100 °C.'),
+                thresholdNotification(
+                    id: 'delta',
+                    title: 'Diferență mare între celule',
+                    checked: notifyCellDelta,
+                    onChanged: (v) => notifyCellDelta = v,
+                    field: delta,
+                    unit: 'mV',
+                    help: 'Implicit: 100 mV. Interval: 10–1000 mV.'),
+                thresholdNotification(
+                    id: 'connection',
+                    title: 'Lipsă citiri de la baterie',
+                    checked: notifyConnectionLoss,
+                    onChanged: (v) => notifyConnectionLoss = v,
+                    field: lost,
+                    unit: 's',
+                    help: 'Implicit: 30 s. Interval: 10–300 s.'),
+                const Align(
+                    alignment: Alignment.centerRight,
+                    child: ContextHelpButton(
+                        title: 'Cum funcționează alertele',
+                        text:
+                            'Se trimit doar alertele bifate, când notificările pentru această baterie sunt activate și bateria este monitorizată. Debifarea unei alerte oprește notificarea ei și păstrează pragul salvat. Protecțiile hardware ale bateriei nu sunt modificate. Cu ecranul închis, activează monitorizarea în fundal. Pragul de procent se aplică la sau sub valoarea aleasă, numai în descărcare. Pentru temperatura scăzută se folosește cel mai rece senzor BMS. Condițiile de procent, temperatură și diferență între celule trebuie să persiste 5 secunde. Se trimite o notificare pe episod, cu minimum 10 minute între episoade. Temperatura scăzută se rearmează la 2 °C peste prag; procentul la 3 puncte peste prag. Începerea încărcării închide alerta de procent. Alerta de 100% se aplică în încărcare sau repaus și se rearmează când nivelul scade la 97%. Pentru lipsa citirilor se așteaptă și intervalul de citire plus o marjă. Deconectarea manuală oprește alertele de conexiune.')),
+              ])));
 }
 
 class DailyStatisticsPage extends StatelessWidget {
@@ -471,49 +478,64 @@ class DailyStatisticsPage extends StatelessWidget {
             future: c.store.samples(id, limit: 100000),
             builder: (context, snapshot) {
               if (snapshot.hasError) {
-                return Center(child: Text('${snapshot.error}'));
+                return EmptyStateCard(
+                    icon: Icons.error_outline,
+                    title: 'Statisticile nu sunt disponibile',
+                    message: 'Măsurătorile salvate nu au putut fi încărcate.',
+                    actionLabel: 'Detalii tehnice',
+                    onAction: () =>
+                        showDiagnosticDetails(context, '${snapshot.error}'));
               }
               if (!snapshot.hasData) {
                 return const Center(child: CircularProgressIndicator());
               }
               final days = DailyStatistics.calculate(snapshot.data!);
-              return ListView(padding: const EdgeInsets.all(20), children: [
-                Text(c.selected?.name ?? id,
-                    style: const TextStyle(fontSize: 17)),
-                const SizedBox(height: 12),
-                Text(
-                    'Estimări din citiri consecutive, cu maximum ${ReadingSchedule.historyMaxGap.inSeconds} s între ele. Curentul pozitiv înseamnă încărcare. Pauzele mai lungi sunt excluse. Timpul acoperit arată cât din zi a fost observat, fără a garanta precizia contorului BMS.'),
-                if (days.isEmpty)
-                  const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text('Nu există măsurători salvate.')),
-                for (final d in days)
-                  Card(
-                      child: Padding(
-                          padding: const EdgeInsets.all(18),
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                    '${d.day.day.toString().padLeft(2, '0')}.${d.day.month.toString().padLeft(2, '0')}.${d.day.year}',
-                                    style: const TextStyle(fontSize: 17)),
-                                const SizedBox(height: 10),
-                                Text(
-                                    'Încărcare: ${d.chargeWh.toStringAsFixed(1)} Wh · ${d.chargeAh.toStringAsFixed(2)} Ah'),
-                                Text(
-                                    'Descărcare: ${d.dischargeWh.toStringAsFixed(1)} Wh · ${d.dischargeAh.toStringAsFixed(2)} Ah'),
-                                Text(
-                                    'Timp acoperit: ${(d.coveredSeconds / 3600).toStringAsFixed(2)} ore · ${d.samples} citiri'),
-                                Text(
-                                    'Tensiune: ${d.minVoltage?.toStringAsFixed(2)}–${d.maxVoltage?.toStringAsFixed(2)} V'),
-                                if (d.minTemperature != null)
-                                  Text(
-                                      'Temperaturi: ${d.minTemperature!.toStringAsFixed(1)}–${d.maxTemperature!.toStringAsFixed(1)} °C'),
-                                if (d.minCell != null)
-                                  Text(
-                                      'Celule: ${d.minCell!.toStringAsFixed(3)}–${d.maxCell!.toStringAsFixed(3)} V'),
-                              ]))),
-              ]);
+              return ListView(
+                  padding: const EdgeInsets.all(RonicSpace.page),
+                  children: [
+                    Text(c.selected?.name ?? id,
+                        style: const TextStyle(fontSize: RonicType.section)),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      const Expanded(
+                          child: Text('Estimări din măsurătorile salvate.')),
+                      ContextHelpButton(
+                          title: 'Despre statisticile zilnice',
+                          text:
+                              'Estimări din măsurători consecutive, cu maximum ${ReadingSchedule.historyMaxGap.inSeconds} secunde între ele. Pauzele mai lungi sunt excluse. Timpul acoperit arată perioada pentru care există date. Valorile sunt orientative.'),
+                    ]),
+                    if (days.isEmpty)
+                      const Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Text('Nu există măsurători salvate.')),
+                    for (final d in days)
+                      Card(
+                          child: Padding(
+                              padding: const EdgeInsets.all(18),
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                        '${d.day.day.toString().padLeft(2, '0')}.${d.day.month.toString().padLeft(2, '0')}.${d.day.year}',
+                                        style: const TextStyle(
+                                            fontSize: RonicType.section)),
+                                    const SizedBox(height: 10),
+                                    Text(
+                                        'Încărcare: ${d.chargeWh.toStringAsFixed(1)} Wh · ${d.chargeAh.toStringAsFixed(2)} Ah'),
+                                    Text(
+                                        'Descărcare: ${d.dischargeWh.toStringAsFixed(1)} Wh · ${d.dischargeAh.toStringAsFixed(2)} Ah'),
+                                    Text(
+                                        'Timp acoperit: ${(d.coveredSeconds / 3600).toStringAsFixed(2)} ore · ${d.samples} citiri'),
+                                    Text(
+                                        'Tensiune: ${d.minVoltage?.toStringAsFixed(2)}–${d.maxVoltage?.toStringAsFixed(2)} V'),
+                                    if (d.minTemperature != null)
+                                      Text(
+                                          'Temperaturi: ${d.minTemperature!.toStringAsFixed(1)}–${d.maxTemperature!.toStringAsFixed(1)} °C'),
+                                    if (d.minCell != null)
+                                      Text(
+                                          'Celule: ${d.minCell!.toStringAsFixed(3)}–${d.maxCell!.toStringAsFixed(3)} V'),
+                                  ]))),
+                  ]);
             }));
   }
 }
@@ -522,9 +544,9 @@ class InterventionsPage extends StatelessWidget {
   final BmsController c;
   const InterventionsPage({super.key, required this.c});
   static String status(ServiceIntervention r) => switch (r.status) {
-        'verified' => 'Confirmată prin recitire',
+        'verified' => 'Modificări verificate',
         'failed' => 'Nereușită',
-        'uncertain' => 'Scriere neconfirmată',
+        'uncertain' => 'Modificări neconfirmate',
         _ => 'Începută; rezultat neconfirmat'
       };
   Future<void> export(List<ServiceIntervention> records) async {
@@ -549,60 +571,78 @@ class InterventionsPage extends StatelessWidget {
           future: c.store.interventions(c.selected!.id),
           builder: (context, snapshot) {
             if (snapshot.hasError) {
-              return Center(child: Text('${snapshot.error}'));
+              return EmptyStateCard(
+                  icon: Icons.error_outline,
+                  title: 'Intervențiile nu sunt disponibile',
+                  message: 'Fișele salvate nu au putut fi încărcate.',
+                  actionLabel: 'Detalii tehnice',
+                  onAction: () =>
+                      showDiagnosticDetails(context, '${snapshot.error}'));
             }
             if (!snapshot.hasData) {
               return const Center(child: CircularProgressIndicator());
             }
             final records = snapshot.data!;
-            return ListView(padding: const EdgeInsets.all(20), children: [
-              const Text(
-                  'Fișele păstrează modificările V12 efectuate de această versiune a aplicației. Nu reprezintă un audit al altor aplicații. Sunt afișate ultimele 500 de fișe ale bateriei.'),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                  onPressed: records.isEmpty
-                      ? null
-                      : () async {
-                          try {
-                            await export(records);
-                          } catch (e) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context)
-                                  .showSnackBar(SnackBar(content: Text('$e')));
-                            }
-                          }
-                        },
-                  icon: const Icon(Icons.ios_share),
-                  label: const Text('Exportă fișele JSON')),
-              if (records.isEmpty)
-                const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text('Nicio intervenție înregistrată.')),
-              for (final r in records)
-                Card(
-                    child: ExpansionTile(
-                        title: Text(r.reason),
-                        subtitle: Text('${dateTime(r.started)}\n${status(r)}'),
-                        childrenPadding: const EdgeInsets.all(16),
-                        expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                      Text('${r.model} · firmware ${r.firmware}\n${r.device}'),
-                      if (r.restoredSnapshotTime != null)
-                        Text(
-                            'Restaurare copie #${r.restoredSnapshotId} · ${dateTime(r.restoredSnapshotTime!)}'),
-                      const SizedBox(height: 10),
-                      Text(r.result.isEmpty
-                          ? 'Aplicația nu a salvat o confirmare finală. Recitește configurația BMS.'
-                          : r.result),
-                      const SizedBox(height: 10),
-                      const Text('Înainte → cerut → recitit'),
-                      for (final p in parameters
-                          .where((p) => r.before[p.id] != r.requested[p.id]))
-                        Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Text(
-                                '${p.label}\n${r.formatWord(p.id, r.before[p.id])} → ${r.formatWord(p.id, r.requested[p.id])} → ${r.formatWord(p.id, r.actual?[p.id])}')),
-                    ])),
-            ]);
+            return ListView(
+                padding: const EdgeInsets.all(RonicSpace.page),
+                children: [
+                  const Text(
+                      'Ultimele 500 de intervenții efectuate din această aplicație pentru bateria aleasă.'),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                      onPressed: records.isEmpty
+                          ? null
+                          : () async {
+                              try {
+                                await export(records);
+                              } catch (e) {
+                                if (context.mounted) {
+                                  showUserFailure(context, e,
+                                      message:
+                                          'Fișele nu au putut fi exportate. Reîncearcă.');
+                                }
+                              }
+                            },
+                      icon: const Icon(Icons.ios_share),
+                      label: const Text('Exportă fișele')),
+                  if (records.isEmpty)
+                    const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text('Nicio intervenție înregistrată.')),
+                  for (final r in records)
+                    Card(
+                        child: ExpansionTile(
+                            title: Text(r.reason),
+                            subtitle:
+                                Text('${dateTime(r.started)}\n${status(r)}'),
+                            childrenPadding: const EdgeInsets.all(16),
+                            expandedCrossAxisAlignment:
+                                CrossAxisAlignment.start,
+                            children: [
+                          Text(
+                              '${r.model} · firmware ${r.firmware}\n${r.device}'),
+                          if (r.restoredSnapshotTime != null)
+                            Text(
+                                'Restaurare copie #${r.restoredSnapshotId} · ${dateTime(r.restoredSnapshotTime!)}'),
+                          const SizedBox(height: 10),
+                          Text(r.result.isEmpty
+                              ? 'Modificările nu au fost confirmate. Actualizează parametrii pentru a verifica valorile din baterie.'
+                              : activityCaption(r.result)),
+                          if (r.result.isNotEmpty &&
+                              activityCaption(r.result) != r.result)
+                            TextButton(
+                                onPressed: () =>
+                                    showDiagnosticDetails(context, r.result),
+                                child: const Text('Detalii tehnice')),
+                          const SizedBox(height: 10),
+                          const Text('Înainte → solicitat → verificat'),
+                          for (final p in parameters.where(
+                              (p) => r.before[p.id] != r.requested[p.id]))
+                            Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Text(
+                                    '${p.label}\n${r.formatWord(p.id, r.before[p.id])} → ${r.formatWord(p.id, r.requested[p.id])} → ${r.formatWord(p.id, r.actual?[p.id])}')),
+                        ])),
+                ]);
           }));
 }

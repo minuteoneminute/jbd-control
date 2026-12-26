@@ -137,7 +137,7 @@ void main() {
     await t.tap(find.text('Revizuiește modificările'));
     await t.pumpAndSettle();
     expect(transport.commands.any((r) => r[1] == 0x5a), false);
-    await t.tap(find.text('Scrie în BMS'));
+    await t.tap(find.text('Aplică modificările'));
     await t.pumpAndSettle();
     expect(find.byType(ServicePage), findsOneWidget);
     expect(find.byType(ParameterPage), findsOneWidget);
@@ -158,7 +158,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Revizuiește restaurarea'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Scrie în BMS'));
+    await t.tap(find.text('Aplică modificările'));
     await t.pumpAndSettle();
     expect(c.parameterValues[0], 10000);
     expect(store.records.values, hasLength(2));

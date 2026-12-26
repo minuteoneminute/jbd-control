@@ -15,7 +15,7 @@ String connectionCaption(
   if (connecting) return 'Se conectează…';
   if (!connected) return 'Deconectat';
   if (!hasReading) return 'Conectat · aștept citirea';
-  if (!fresh) return 'Conectat · date neactuale';
+  if (!fresh) return 'Conectat · datele nu sunt actualizate';
   return demo ? 'Demo' : 'Conectat';
 }
 
@@ -54,7 +54,7 @@ String friendlyBmsError(String detail, {required bool connected}) {
     return 'Bateria nu răspunde. Verifică Bluetooth și cealaltă aplicație conectată.';
   }
   if (text.contains('citire nereușită')) {
-    return 'Nu am putut actualiza citirea bateriei.';
+    return 'Datele bateriei nu au putut fi actualizate.';
   }
   return connected
       ? 'Operația nu a putut fi finalizată.'
@@ -75,15 +75,79 @@ bool isConnectionProblem(String detail, {required bool connected}) {
 /// Keep useful form validation, without Dart exception prefixes.
 String validationMessage(Object error) {
   if (error is ArgumentError) return '${error.message}';
-  if (error is FormatException) return error.message;
+  if (error is FormatException) {
+    return isTechnicalMessage(error.message)
+        ? friendlyBmsError(error.message, connected: true)
+        : error.message;
+  }
   if (error is StateError) {
     final message = error.message;
     if (message.toLowerCase().contains('starea recitită diferă')) {
       return friendlyBmsError(message, connected: true);
     }
-    return message;
+    return isTechnicalMessage(message)
+        ? friendlyBmsError(message, connected: true)
+        : message;
   }
   return friendlyBmsError('$error', connected: true);
+}
+
+bool isTechnicalMessage(String text) => RegExp(
+        r'Exception|Error:|Bad state:|Null check|not a subtype|No element|Too many elements|Concurrent modification|Future already completed|RangeError|StackTrace|Socket|Handshake|Unexpected character|Unexpected end|Invalid radix|HTTP\s*\d|#\d+\s|0x[0-9a-f]{4}',
+        caseSensitive: false)
+    .hasMatch(text);
+
+String activityCaption(String message) {
+  if (message.startsWith('Citiți 32 de parametri')) {
+    return 'Parametrii bateriei au fost actualizați.';
+  }
+  if (message.startsWith('Început modificări V12:')) {
+    return 'Aplicarea modificărilor a început.';
+  }
+  if (message.startsWith('Modificări salvate și confirmate') ||
+      message.startsWith('Modificări confirmate prin recitire')) {
+    return 'Modificările au fost salvate și verificate.';
+  }
+  if (message.startsWith('Comanda MOS')) {
+    return 'Comanda a fost trimisă bateriei.';
+  }
+  if (message.startsWith('Starea MOS')) {
+    return 'Starea încărcării și descărcării a fost verificată.';
+  }
+  if (message.startsWith('Scriere incompletă') ||
+      message.startsWith('Ieșirea din configurare')) {
+    return 'Unele modificări nu au fost confirmate. Verifică parametrii bateriei.';
+  }
+  if (isTechnicalMessage(message) || message.startsWith('Operație nereușită')) {
+    return friendlyBmsError(message, connected: true);
+  }
+  return message;
+}
+
+String remoteSettingsMessage(Object error) {
+  if (error is ArgumentError) {
+    return '${error.message}'
+        .replaceAll('ID-ul gateway', 'identificatorul telefonului')
+        .replaceAll('cheia de publicare', 'cheia de trimitere');
+  }
+  if (error is StateError && !isTechnicalMessage(error.message)) {
+    return error.message;
+  }
+  return 'Setările nu au putut fi salvate. Verifică informațiile și reîncearcă.';
+}
+
+String updateErrorMessage(String detail) {
+  final value = detail.toLowerCase();
+  if (value.contains('sha-256') ||
+      value.contains('dimensiune') ||
+      value.contains('incomplet') ||
+      value.contains('manifest')) {
+    return 'Actualizarea nu a putut fi verificată. Descarcă din nou.';
+  }
+  if (value.contains('descărc')) {
+    return 'Descărcarea nu a reușit. Verifică internetul și reîncearcă.';
+  }
+  return 'Actualizările nu sunt disponibile momentan. Verifică internetul și reîncearcă.';
 }
 
 Future<void> showDiagnosticDetails(BuildContext context, String detail,
@@ -91,7 +155,7 @@ Future<void> showDiagnosticDetails(BuildContext context, String detail,
     showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-                title: const Text('Detalii diagnostic'),
+                title: const Text('Detalii tehnice'),
                 content: SingleChildScrollView(child: SelectableText(detail)),
                 actions: [
                   if (export != null)
@@ -118,8 +182,8 @@ class ConnectionHeader extends StatelessWidget {
     final c = controller;
     final showReconnect = !c.connected && c.reconnectTarget != null;
     final battery = showReconnect ? c.reconnectTarget : c.selected;
-    final captionStyle =
-        TextStyle(fontSize: 12, height: 1.35, color: context.tones.muted);
+    final captionStyle = TextStyle(
+        fontSize: RonicType.caption, height: 1.35, color: context.tones.muted);
     final label = connectionCaption(
         hasBattery: battery != null,
         connected: c.connected,
@@ -129,7 +193,8 @@ class ConnectionHeader extends StatelessWidget {
         hasReading: c.sample != null,
         demo: c.demo);
     return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 2, 20, 10),
+        padding:
+            const EdgeInsets.fromLTRB(RonicSpace.page, 2, RonicSpace.page, 10),
         child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             child: Column(
@@ -144,7 +209,8 @@ class ConnectionHeader extends StatelessWidget {
                             child: InkWell(
                                 key: const Key('selected-battery'),
                                 onTap: showReconnect ? onReconnect : onSelect,
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius:
+                                    BorderRadius.circular(RonicShape.control),
                                 child: Padding(
                                     padding:
                                         const EdgeInsets.symmetric(vertical: 6),
@@ -171,9 +237,9 @@ class ConnectionHeader extends StatelessWidget {
                                                 maxLines: 2,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: const TextStyle(
-                                                    fontSize: 16,
+                                                    fontSize: RonicType.section,
                                                     fontWeight:
-                                                        FontWeight.w600)),
+                                                        FontWeight.w700)),
                                             Text(label,
                                                 maxLines: 2,
                                                 overflow: TextOverflow.ellipsis,
@@ -223,10 +289,11 @@ class ConnectionIssue extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
       decoration: BoxDecoration(
           color: context.tones.error.withOpacity(.08),
-          borderRadius: BorderRadius.circular(14)),
+          borderRadius: BorderRadius.circular(RonicShape.control)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(summary ?? friendlyBmsError(detail, connected: connected),
-            style: TextStyle(color: context.tones.error, fontSize: 13)),
+            style: TextStyle(
+                color: context.tones.error, fontSize: RonicType.body)),
         Wrap(spacing: 8, children: [
           if (retry != null)
             Tooltip(

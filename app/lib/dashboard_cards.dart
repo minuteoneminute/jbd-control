@@ -61,14 +61,14 @@ class BatteryChargeSummary extends StatelessWidget {
                     children: [
                       Text('${sample.soc}%',
                           style: const TextStyle(
-                              fontSize: 24,
+                              fontSize: RonicType.value,
                               height: 1.1,
                               fontWeight: FontWeight.w700)),
                       Text(
                           '${sample.remaining.toStringAsFixed(1)} / ${sample.capacity.toStringAsFixed(1)} Ah',
                           style: TextStyle(
                               color: context.tones.muted,
-                              fontSize: 12,
+                              fontSize: RonicType.caption,
                               height: 1.2)),
                     ]);
                 final thermometer = ConstrainedBox(
@@ -76,7 +76,7 @@ class BatteryChargeSummary extends StatelessWidget {
                         maxWidth: stacked ? box.maxWidth : box.maxWidth * .45),
                     child: Tooltip(
                         message: fresh
-                            ? 'Temperatura bateriei · cel mai cald senzor raportat de BMS'
+                            ? 'Temperatura bateriei · cel mai cald senzor'
                             : 'Temperatura bateriei la ultima citire · cel mai cald senzor',
                         child: Semantics(
                             label: temperatures.isEmpty
@@ -102,15 +102,15 @@ class BatteryChargeSummary extends StatelessWidget {
                                                     color: fresh
                                                         ? null
                                                         : context.tones.muted,
-                                                    fontSize: 16,
+                                                    fontSize: RonicType.section,
                                                     height: 1.2,
                                                     fontWeight:
-                                                        FontWeight.w600))),
+                                                        FontWeight.w700))),
                                       ]),
                                   Text('Temperatură',
                                       style: TextStyle(
                                           color: context.tones.muted,
-                                          fontSize: 12,
+                                          fontSize: RonicType.caption,
                                           height: 1.2)),
                                 ])))));
                 if (stacked) {
@@ -191,7 +191,7 @@ class BatteryHeatingIndicator extends StatelessWidget {
     return Tooltip(
         message: state == HeatingState.unavailable
             ? 'Baterie marcată cu încălzire. Raportarea stării nu a fost încă observată de aplicație.'
-            : 'Stare declarată de BMS${fresh ? '' : ' la ultima citire, date neactuale'}. Nu măsoară curentul rezistenței de încălzire.',
+            : 'Starea încălzirii transmisă de baterie${fresh ? '' : ' la ultima citire; datele nu sunt actualizate'}.',
         child: Semantics(
             label: label,
             child: ExcludeSemantics(
@@ -206,9 +206,9 @@ class BatteryHeatingIndicator extends StatelessWidget {
                       child: Text(label,
                           style: TextStyle(
                               color: color,
-                              fontSize: 12,
+                              fontSize: RonicType.caption,
                               height: 1.2,
-                              fontWeight: FontWeight.w600))),
+                              fontWeight: FontWeight.w700))),
                 ]))));
   }
 }
@@ -229,9 +229,9 @@ class _MosIndicator extends StatelessWidget {
         ? context.tones.muted
         : enabled
             ? context.tones.accentGreen
-            : context.tones.accentRed;
+            : context.tones.muted;
     final description =
-        'MOS ${label.toLowerCase()}${fresh ? '' : ' la ultima citire'}: ${state.toLowerCase()}';
+        '$label${fresh ? '' : ' la ultima citire'}: ${state.toLowerCase()}';
     return Tooltip(
         message: description,
         child: Semantics(
@@ -248,12 +248,14 @@ class _MosIndicator extends StatelessWidget {
                     Text(label,
                         style: TextStyle(
                             color: color,
-                            fontSize: 12,
+                            fontSize: RonicType.caption,
                             height: 1.2,
-                            fontWeight: FontWeight.w600)),
+                            fontWeight: FontWeight.w700)),
                     Text(state,
-                        style:
-                            TextStyle(color: color, fontSize: 12, height: 1.2)),
+                        style: TextStyle(
+                            color: color,
+                            fontSize: RonicType.caption,
+                            height: 1.2)),
                   ])),
             ]))));
   }

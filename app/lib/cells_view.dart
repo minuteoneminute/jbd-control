@@ -78,13 +78,14 @@ class _CellsOverviewState extends State<CellsOverview> {
           const SizedBox(height: 8),
           Text(
               '${((high - low) * 1000).toStringAsFixed(0)} mV diferență · ${s.sourceProtocol == 'jbd' ? '$balanced în balansare' : 'balansare neraportată'}',
-              style: const TextStyle(fontWeight: FontWeight.w600)),
+              style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           Text(
               equal
                   ? 'Toate tensiunile celulelor sunt egale.'
                   : 'Min ${low.toStringAsFixed(3)} V · ${numbers(low)}\nMax ${high.toStringAsFixed(3)} V · ${numbers(high)}',
-              style: TextStyle(color: context.tones.muted, fontSize: 13)),
+              style: TextStyle(
+                  color: context.tones.muted, fontSize: RonicType.body)),
           if (!widget.fresh)
             Padding(
                 padding: const EdgeInsets.only(top: 10),
@@ -108,7 +109,7 @@ class _CellsOverviewState extends State<CellsOverview> {
           const SizedBox(height: 12),
           if (indices.isEmpty)
             const Padding(
-                padding: EdgeInsets.all(20),
+                padding: EdgeInsets.all(RonicSpace.page),
                 child: Text('Nicio celulă nu este raportată în balansare.')),
           LayoutBuilder(builder: (context, box) {
             final large = MediaQuery.textScalerOf(context).scale(14) > 18;
@@ -140,7 +141,7 @@ class _CellsOverviewState extends State<CellsOverview> {
                   '${s.temperatures.length} ${s.temperatures.length == 1 ? 'senzor' : 'senzori'}',
               children: [
                 if (s.temperatures.isEmpty)
-                  Text('BMS nu a raportat senzori.',
+                  Text('Bateria nu transmite date de temperatură.',
                       style: TextStyle(color: context.tones.muted)),
                 for (var i = 0; i < s.temperatures.length; i++)
                   detail('Senzor ${i + 1}',
@@ -186,7 +187,7 @@ class _CellTile extends StatelessWidget {
                         color: minimum || maximum || balancing
                             ? accent
                             : context.tones.outline.withOpacity(.4)),
-                    borderRadius: BorderRadius.circular(12)),
+                    borderRadius: BorderRadius.circular(RonicShape.control)),
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -195,7 +196,8 @@ class _CellTile extends StatelessWidget {
                             child: Text(
                                 'C${(index + 1).toString().padLeft(2, '0')}',
                                 style: TextStyle(
-                                    color: context.tones.muted, fontSize: 12))),
+                                    color: context.tones.muted,
+                                    fontSize: RonicType.caption))),
                         if (balancing)
                           Icon(Icons.balance,
                               size: 16, color: context.tones.accentGreen)
@@ -206,7 +208,8 @@ class _CellTile extends StatelessWidget {
                               ? '${value.toStringAsFixed(3)} V'
                               : '—',
                           style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w600)),
+                              fontSize: RonicType.section,
+                              fontWeight: FontWeight.w700)),
                       const SizedBox(height: 8),
                       LinearProgressIndicator(
                           value: scale.fraction(value),
@@ -216,12 +219,14 @@ class _CellTile extends StatelessWidget {
                               context.tones.outline.withOpacity(.2)),
                       const SizedBox(height: 6),
                       Text(labels.isEmpty ? ' ' : labels.join(' · '),
-                          style: TextStyle(color: accent, fontSize: 11)),
+                          style: TextStyle(
+                              color: accent, fontSize: RonicType.caption)),
                       if (value.isFinite &&
                           (value < scale.low || value > scale.high))
                         Text('În afara scării',
                             style: TextStyle(
-                                color: context.tones.muted, fontSize: 11)),
+                                color: context.tones.muted,
+                                fontSize: RonicType.caption)),
                     ]))));
   }
 }

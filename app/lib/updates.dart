@@ -166,7 +166,7 @@ class AppUpdater extends ChangeNotifier {
             const Duration(hours: 8).inMilliseconds) return;
     checking = true;
     error = '';
-    status = 'Verific GitHub…';
+    status = 'Se verifică actualizările…';
     _update();
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 15);
@@ -212,7 +212,7 @@ class AppUpdater extends ChangeNotifier {
     progress = 0;
     error = '';
     _readyFile = null;
-    status = 'Descarc actualizarea…';
+    status = 'Se descarcă actualizarea…';
     _update();
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 15);

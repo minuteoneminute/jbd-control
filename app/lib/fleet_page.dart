@@ -109,8 +109,8 @@ class _FleetPageState extends State<FleetPage> {
                     if (sample != null) ...[
                       Text('${sample.soc}%',
                           style: TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w600,
+                              fontSize: RonicType.hero,
+                              fontWeight: FontWeight.w700,
                               color: r.fresh
                                   ? Theme.of(context).colorScheme.onSurface
                                   : context.tones.muted)),
@@ -137,7 +137,8 @@ class _FleetPageState extends State<FleetPage> {
                           child: Text(
                               'Așteaptă finalizarea conexiunii sau operației curente.',
                               style: TextStyle(
-                                  color: context.tones.muted, fontSize: 12))),
+                                  color: context.tones.muted,
+                                  fontSize: RonicType.caption))),
                     OutlinedButton(
                         style: OutlinedButton.styleFrom(
                             minimumSize: const Size(48, 48),
@@ -146,7 +147,7 @@ class _FleetPageState extends State<FleetPage> {
                             textStyle: Theme.of(context)
                                 .textTheme
                                 .labelLarge
-                                ?.copyWith(fontSize: 14)),
+                                ?.copyWith(fontSize: RonicType.body)),
                         onPressed: blocked
                             ? null
                             : () => run(r.battery.id, () async {
@@ -243,7 +244,8 @@ class _FleetPageState extends State<FleetPage> {
                   Expanded(
                       child: ListView(
                           key: const PageStorageKey('fleet-batteries'),
-                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                          padding: const EdgeInsets.fromLTRB(
+                              RonicSpace.page, 12, RonicSpace.page, 24),
                           children: [
                         ActionGroup(children: [
                           SwitchListTile(

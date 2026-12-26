@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'controller.dart';
+import 'product_ui.dart';
 
 Future<void> showBatteryRename(BuildContext context, BmsController controller,
     SavedBattery battery) async {
@@ -10,13 +11,12 @@ Future<void> showBatteryRename(BuildContext context, BmsController controller,
   try {
     await controller.rename(value, battery: battery);
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Numele bateriei a fost salvat.')));
+      showSavedMessage(context, 'Numele bateriei a fost salvat.');
     }
   } catch (error) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('$error')));
+      showUserFailure(context, error,
+          message: 'Numele bateriei nu a putut fi salvat. Reîncearcă.');
     }
   }
 }
@@ -69,7 +69,7 @@ class _BatteryNameDialogState extends State<_BatteryNameDialog> {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Anulează')),
+                child: const Text('Renunță')),
             FilledButton(onPressed: save, child: const Text('Salvează')),
           ]);
 }

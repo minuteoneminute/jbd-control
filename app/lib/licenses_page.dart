@@ -1,3 +1,4 @@
+import 'palette.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'branding.dart';
@@ -62,15 +63,15 @@ class _RonicLicensesPageState extends State<RonicLicensesPage> {
                                           title: package),
                                       body: SafeArea(
                                           child: SingleChildScrollView(
-                                              padding: const EdgeInsets.all(20),
+                                              padding: const EdgeInsets.all(
+                                                  RonicSpace.page),
                                               child: SelectableText(state
                                                   .data![package]!
                                                   .map((entry) => entry
                                                       .paragraphs
                                                       .map((p) => p.text)
                                                       .join('\n\n'))
-                                                  .join(
-                                                      '\n\n────────\n\n'))))))));
+                                                  .join('\n\n────────\n\n'))))))));
                     });
               })));
 }

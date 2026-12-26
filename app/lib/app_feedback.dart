@@ -136,7 +136,7 @@ class AttentionPanel extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 10, 4, 0),
             decoration: BoxDecoration(
                 color: color.withOpacity(.08),
-                borderRadius: BorderRadius.circular(14)),
+                borderRadius: BorderRadius.circular(RonicShape.control)),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -147,14 +147,16 @@ class AttentionPanel extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                     child: Text(first.summary,
-                        style: TextStyle(fontSize: 13, color: color))),
+                        style:
+                            TextStyle(fontSize: RonicType.body, color: color))),
               ]),
               if (problems.length > 1)
                 Padding(
                     padding: const EdgeInsets.only(top: 4, left: 26),
                     child: Text('${problems.length} mesaje de verificat',
                         style: TextStyle(
-                            fontSize: 12, color: context.tones.muted))),
+                            fontSize: RonicType.caption,
+                            color: context.tones.muted))),
               Wrap(
                   spacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,

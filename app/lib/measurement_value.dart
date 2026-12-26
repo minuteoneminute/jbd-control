@@ -7,10 +7,10 @@ class MeasurementValue extends StatelessWidget {
   final double size;
   final Color? color;
   const MeasurementValue(this.value, this.unit,
-      {super.key, this.size = 24, this.color});
+      {super.key, this.size = RonicType.value, this.color});
 
   factory MeasurementValue.formatted(String text,
-      {double size = 24, Color? color}) {
+      {double size = RonicType.value, Color? color}) {
     final separator = text.lastIndexOf(' ');
     const units = {'V', 'A', 'W', 'Wh', 'kWh', 'Ah', '°C'};
     if (separator > 0 && units.contains(text.substring(separator + 1))) {
@@ -28,13 +28,15 @@ class MeasurementValue extends StatelessWidget {
         TextSpan(
             text: unit.isEmpty ? '' : '${unit == '%' ? '' : ' '}$unit',
             style: TextStyle(
-                fontSize: (size * .68).clamp(12, size),
+                fontSize: size <= RonicType.heading
+                    ? RonicType.caption
+                    : RonicType.body,
                 color: context.tones.muted)),
       ]),
       style: TextStyle(
           fontSize: size,
           height: 1.15,
           color: color ?? context.tones.text,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
           fontFeatures: const [FontFeature.tabularFigures()]));
 }

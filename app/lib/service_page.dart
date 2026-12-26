@@ -137,76 +137,81 @@ class _ServicePageState extends State<ServicePage> {
                     title: changing ? 'Schimbă parola Service' : 'Mod Service',
                     automaticallyImplyLeading: !service.working),
                 body: SafeArea(
-                    child:
-                        ListView(padding: const EdgeInsets.all(20), children: [
-                  Notice(
-                      icon: Icons.lock_outline,
-                      color: context.tones.accentGreen,
-                      text:
-                          'Parola protejează modificarea și restaurarea parametrilor în această aplicație. Este diferită de parola Bluetooth a BMS-ului.'),
-                  const SizedBox(height: 16),
-                  if (!service.ready) ...[
-                    Text(service.error.isEmpty
-                        ? 'Pregătesc modul Service…'
-                        : service.error),
-                    TextButton(
-                        onPressed: service.initialize,
-                        child: const Text('Reîncearcă')),
-                  ] else if (service.unlocked && !changing) ...[
-                    Text(
-                        c.selected?.id == batteryId
-                            ? c.selected?.name ?? 'Baterie'
-                            : 'Bateria selectată s-a schimbat',
-                        style: const TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 12),
-                    if (loading) ...[
-                      const LinearProgressIndicator(),
-                      const SizedBox(height: 12),
-                      const Text('Citesc parametrii bateriei…'),
-                    ] else ...[
-                      Text(error.isNotEmpty
-                          ? error
-                          : 'Conectează bateria pentru a citi parametrii.'),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                          onPressed: c.canControl && c.selected?.id == batteryId
-                              ? loadParameters
-                              : null,
-                          icon: const Icon(Icons.refresh),
-                          label: const Text('Recitește parametrii')),
-                    ],
-                    const SizedBox(height: 20),
-                    OutlinedButton(
-                        onPressed: lock,
-                        child: const Text('Blochează modul Service')),
-                  ] else ...[
-                    Text(
-                        changing
-                            ? 'Schimbă parola Service'
-                            : 'Deblochează modul Service',
-                        style: const TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.w600)),
-                    field(current, 'Parola Service'),
-                    if (changing) ...[
-                      field(next, 'Parolă nouă · minimum 6 caractere'),
-                      field(repeat, 'Repetă parola nouă'),
-                    ],
-                    if (error.isNotEmpty)
-                      Padding(
-                          padding: const EdgeInsets.only(top: 16),
-                          child: Text(error,
-                              style: TextStyle(color: context.tones.warning))),
-                    const SizedBox(height: 20),
-                    FilledButton(
-                        onPressed: service.working ? null : submit,
-                        child: Text(service.working
-                            ? 'Verific…'
-                            : changing
-                                ? 'Salvează parola nouă'
-                                : 'Deblochează')),
-                  ],
-                ])),
+                    child: ListView(
+                        padding: const EdgeInsets.all(RonicSpace.page),
+                        children: [
+                      Notice(
+                          icon: Icons.lock_outline,
+                          color: context.tones.accentGreen,
+                          text:
+                              'Parola este necesară pentru modificarea parametrilor și revenirea la valorile salvate. Este diferită de parola Bluetooth a bateriei.'),
+                      const SizedBox(height: 16),
+                      if (!service.ready) ...[
+                        Text(service.error.isEmpty
+                            ? 'Pregătesc modul Service…'
+                            : service.error),
+                        TextButton(
+                            onPressed: service.initialize,
+                            child: const Text('Reîncearcă')),
+                      ] else if (service.unlocked && !changing) ...[
+                        Text(
+                            c.selected?.id == batteryId
+                                ? c.selected?.name ?? 'Baterie'
+                                : 'Bateria selectată s-a schimbat',
+                            style: const TextStyle(
+                                fontSize: RonicType.section,
+                                fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 12),
+                        if (loading) ...[
+                          const LinearProgressIndicator(),
+                          const SizedBox(height: 12),
+                          const Text('Citesc parametrii bateriei…'),
+                        ] else ...[
+                          Text(error.isNotEmpty
+                              ? error
+                              : 'Conectează bateria pentru a citi parametrii.'),
+                          const SizedBox(height: 12),
+                          FilledButton.icon(
+                              onPressed:
+                                  c.canControl && c.selected?.id == batteryId
+                                      ? loadParameters
+                                      : null,
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Recitește parametrii')),
+                        ],
+                        const SizedBox(height: 20),
+                        OutlinedButton(
+                            onPressed: lock,
+                            child: const Text('Blochează modul Service')),
+                      ] else ...[
+                        Text(
+                            changing
+                                ? 'Schimbă parola Service'
+                                : 'Deblochează modul Service',
+                            style: const TextStyle(
+                                fontSize: RonicType.section,
+                                fontWeight: FontWeight.w700)),
+                        field(current, 'Parola Service'),
+                        if (changing) ...[
+                          field(next, 'Parolă nouă · minimum 6 caractere'),
+                          field(repeat, 'Repetă parola nouă'),
+                        ],
+                        if (error.isNotEmpty)
+                          Padding(
+                              padding: const EdgeInsets.only(top: 16),
+                              child: Text(error,
+                                  style:
+                                      TextStyle(color: context.tones.error))),
+                        const SizedBox(height: 20),
+                        FilledButton(
+                            onPressed: service.working ? null : submit,
+                            child: Text(service.working
+                                ? 'Se verifică…'
+                                : changing
+                                    ? 'Salvează parola nouă'
+                                    : 'Deblochează')),
+                      ],
+                    ])),
               ));
         },
       );

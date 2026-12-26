@@ -407,7 +407,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         find.textContaining(
-            'Comenzile MOS și parametrii Service nu sunt încă disponibili'),
+            'Controlul încărcării, al descărcării și modificarea parametrilor nu sunt disponibile'),
         findsOneWidget);
     expect(find.byType(SwitchListTile), findsNWidgets(2));
     for (final tile

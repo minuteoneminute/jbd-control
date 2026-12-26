@@ -105,7 +105,7 @@ void main() {
     await review(t);
     expect(find.text('Actuală\n110.00 Ah'), findsOneWidget);
     expect(find.text('Nouă\n100.00 Ah'), findsOneWidget);
-    await t.tap(find.text('Scrie în BMS'));
+    await t.tap(find.text('Aplică modificările'));
     await t.pumpAndSettle();
     expect(c.parameterValues[0], 10000);
     expect(c.parameterValues[24], 6000);
@@ -139,12 +139,12 @@ void main() {
     expect(transport.commands.any((r) => r[1] == 0x5a), false);
     await review(t);
     expect(find.text('Supracurent încărcare'), findsOneWidget);
-    await t.tap(find.text('Anulează'));
+    await t.tap(find.text('Renunță'));
     await t.pumpAndSettle();
     expect(transport.commands.any((r) => r[1] == 0x5a), false);
     await t.tap(find.byKey(const Key('parameter-save-button')));
     await t.pumpAndSettle();
-    await t.tap(find.text('Scrie în BMS'));
+    await t.tap(find.text('Aplică modificările'));
     await t.pumpAndSettle();
     expect(c.parameterValues[0], 10000);
     expect(c.parameterValues[24], 5000);
@@ -296,7 +296,7 @@ void main() {
     c.selected = SavedBattery('other', 'Altă baterie');
     await c.preferences();
     await t.pumpAndSettle();
-    await t.tap(find.text('Scrie în BMS'));
+    await t.tap(find.text('Aplică modificările'));
     await t.pumpAndSettle();
     expect(transport.commands.any((r) => r[1] == 0x5a), false);
     expect((c.store as MemoryStore).records, isEmpty);
@@ -324,7 +324,7 @@ void main() {
       expect(find.text('Confirmă modificările'), findsOneWidget);
       await capture(t, key, 'service_review_${brightness.name}');
       expect(t.takeException(), isNull);
-      await t.tap(find.text('Anulează'));
+      await t.tap(find.text('Renunță'));
       await t.pumpAndSettle();
       await t.pumpWidget(const SizedBox());
     });

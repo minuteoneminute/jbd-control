@@ -2,6 +2,8 @@ import 'branding.dart';
 import 'package:flutter/material.dart';
 import 'updates.dart';
 import 'widgets.dart';
+import 'connection_view.dart';
+import 'product_ui.dart';
 
 class UpdateCard extends StatelessWidget {
   final AppUpdater updater;
@@ -18,31 +20,41 @@ class UpdateCard extends StatelessWidget {
                     children: [
                       Text('$appName ${updater.installedName}',
                           style: const TextStyle(
-                              fontSize: 14, fontWeight: FontWeight.w600)),
+                              fontSize: RonicType.body,
+                              fontWeight: FontWeight.w700)),
                       SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           title: const Text('Verifică automat actualizările'),
-                          subtitle: const Text(
-                              'GitHub Releases, cel mult o dată la 8 ore'),
+                          subtitle: const Text('Verificare la fiecare 8 ore'),
                           value: updater.automatic,
                           onChanged: updater.setAutomatic),
                       if (updater.status.isNotEmpty)
                         Text(updater.status,
                             style: TextStyle(
-                                color: context.tones.muted, fontSize: 12)),
+                                color: context.tones.muted,
+                                fontSize: RonicType.caption)),
                       if (updater.error.isNotEmpty)
                         Padding(
                             padding: const EdgeInsets.only(top: 8),
-                            child: Text(updater.error,
-                                style: TextStyle(
-                                    color: context.tones.warning,
-                                    fontSize: 12))),
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Notice(
+                                      icon: Icons.error_outline,
+                                      text: updateErrorMessage(updater.error),
+                                      color: context.tones.error),
+                                  TextButton(
+                                      onPressed: () => showDiagnosticDetails(
+                                          context, updater.error),
+                                      child: const Text('Detalii tehnice')),
+                                ])),
                       if (updater.available)
                         Padding(
                             padding: const EdgeInsets.only(top: 10),
                             child: Text(
                                 'Versiune nouă: ${updater.release!.name}\n${updater.release!.notes}',
-                                style: const TextStyle(fontSize: 12))),
+                                style: const TextStyle(
+                                    fontSize: RonicType.caption))),
                       if (updater.downloading)
                         Padding(
                             padding: const EdgeInsets.symmetric(vertical: 12),
@@ -56,7 +68,7 @@ class UpdateCard extends StatelessWidget {
                                 : () => updater.check(force: true),
                             icon: const Icon(Icons.refresh),
                             label: Text(updater.checking
-                                ? 'Verific…'
+                                ? 'Se verifică…'
                                 : 'Verifică acum')),
                         if (updater.available && !updater.downloading)
                           FilledButton.icon(
@@ -70,8 +82,9 @@ class UpdateCard extends StatelessWidget {
                                   }
                                 } catch (e) {
                                   if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text('$e')));
+                                    showUserFailure(context, e,
+                                        message:
+                                            'Instalarea nu a pornit. Încearcă din nou.');
                                   }
                                 }
                               },
@@ -88,7 +101,8 @@ class UpdateCard extends StatelessWidget {
                       Text(
                           'Android îți cere confirmarea instalării. Actualizarea repornește aplicația și întrerupe temporar monitorizarea.',
                           style: TextStyle(
-                              color: context.tones.muted, fontSize: 11)),
+                              color: context.tones.muted,
+                              fontSize: RonicType.caption)),
                     ])),
           ));
 }

@@ -181,10 +181,12 @@ void main() {
           expect(button.top, greaterThan(60));
           expect(t.takeException(), isNull);
           if (scale == 1) {
+            await capture(t, key, 'tutorial_${i + 1}_${mode.name}');
             expect(
                 t.getRect(find.byKey(const Key('tutorial-description'))).bottom,
-                lessThanOrEqualTo(button.top - 8));
-            await capture(t, key, 'tutorial_${i + 1}_${mode.name}');
+                lessThanOrEqualTo(button.top - 8),
+                reason:
+                    'Guide step ${i + 1} must keep its description above the actions.');
           }
           if (i < 5) await next(t);
         }

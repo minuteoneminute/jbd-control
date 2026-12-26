@@ -86,11 +86,15 @@ void main() {
                 find.descendant(of: mos, matching: find.byType(Icon)));
             expect(icon.icon,
                 entry.value ? Icons.check_circle_outline : Icons.block);
-            expect(icon.color,
-                entry.value ? palette.accentGreen : palette.accentRed);
+            expect(
+                icon.color, entry.value ? palette.accentGreen : palette.muted);
             final tooltip = tester.widget<Tooltip>(
                 find.descendant(of: mos, matching: find.byType(Tooltip)));
-            expect(tooltip.message, startsWith('MOS '));
+            expect(
+                tooltip.message,
+                startsWith(entry.key == 'battery-charge-mos'
+                    ? 'Încărcare'
+                    : 'Descărcare'));
           }
         }
       }

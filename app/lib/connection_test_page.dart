@@ -207,7 +207,8 @@ class _ConnectionTestPageState extends State<ConnectionTestPage>
               body: SafeArea(
                   top: false,
                   child: ListView(
-                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                      padding: const EdgeInsets.fromLTRB(
+                          RonicSpace.page, 12, RonicSpace.page, 28),
                       children: [
                         Text(
                             'Alege bateria de lângă tine. Testul caută identificatorii disponibili, verifică variantele de citire cunoscute și salvează rezultatul, inclusiv la eșec.',
@@ -266,7 +267,8 @@ class _ConnectionTestPageState extends State<ConnectionTestPage>
                                 ? 'Testul închide conexiunea curentă. Nu modifică parametri sau MOS-uri. Poți opri oricând; datele citite rămân salvate pe telefon.'
                                 : 'Testul închide conexiunea curentă. Maximum 12 încercări, cu oprire automată după citirea validă. Poți opri oricând; raportul rămâne pe telefon.',
                             style: TextStyle(
-                                fontSize: 12, color: context.tones.muted)),
+                                fontSize: RonicType.caption,
+                                color: context.tones.muted)),
                         const SizedBox(height: 14),
                         if (working) ...[
                           const LinearProgressIndicator(),
@@ -329,7 +331,8 @@ class _ConnectionTestPageState extends State<ConnectionTestPage>
                             Text(
                                 'Raportul JSON conține numele și MAC-ul, serviciile Bluetooth, încercările, răspunsurile și valorile citite. După export îl poți atașa în conversație.',
                                 style: TextStyle(
-                                    fontSize: 12, color: context.tones.muted)),
+                                    fontSize: RonicType.caption,
+                                    color: context.tones.muted)),
                           ],
                         ],
                         const SizedBox(height: 24),
@@ -337,7 +340,8 @@ class _ConnectionTestPageState extends State<ConnectionTestPage>
                         Text(
                             'Ultimele 20 de rapoarte, inclusiv pentru baterii neconectate.',
                             style: TextStyle(
-                                fontSize: 12, color: context.tones.muted)),
+                                fontSize: RonicType.caption,
+                                color: context.tones.muted)),
                         if (saved.isEmpty)
                           const Padding(
                               padding: EdgeInsets.symmetric(vertical: 14),
@@ -388,7 +392,8 @@ class _ConnectionTestPageState extends State<ConnectionTestPage>
         Text(
             'Publicitate Bluetooth necapturată. O poți include alegând '
             'bateria dintr-o scanare nouă înainte de test.',
-            style: TextStyle(fontSize: 12, color: context.tones.muted)),
+            style: TextStyle(
+                fontSize: RonicType.caption, color: context.tones.muted)),
     ]);
   }
 
@@ -425,7 +430,9 @@ class _ConnectionTestPageState extends State<ConnectionTestPage>
             padding: const EdgeInsets.only(top: 6),
             child: Text(
                 'Identificarea exactă rămâne neconfirmată pentru câmpurile neraportate. Vezi sursele verificate în detalii.',
-                style: TextStyle(color: context.tones.warning, fontSize: 12))),
+                style: TextStyle(
+                    color: context.tones.warning,
+                    fontSize: RonicType.caption))),
       ExpansionTile(
           tilePadding: EdgeInsets.zero,
           title: const Text('Detalii identificare'),
@@ -497,9 +504,11 @@ class _ConnectionTestPageState extends State<ConnectionTestPage>
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(value.statusLabel,
                   style: const TextStyle(
-                      fontWeight: FontWeight.w700, fontSize: 18)),
+                      fontWeight: FontWeight.w700,
+                      fontSize: RonicType.section)),
               Text('${value.attempts.length} încercări · ${value.target.id}',
-                  style: TextStyle(color: context.tones.muted, fontSize: 12)),
+                  style: TextStyle(
+                      color: context.tones.muted, fontSize: RonicType.caption)),
               if (options != null)
                 Padding(
                     padding: const EdgeInsets.only(top: 8),
@@ -509,7 +518,7 @@ class _ConnectionTestPageState extends State<ConnectionTestPage>
                 Text('Valori citite',
                     style: TextStyle(
                         color: context.tones.accentGreen,
-                        fontWeight: FontWeight.w600)),
+                        fontWeight: FontWeight.w700)),
                 Text(
                     '${sample.soc}% · ${sample.voltage.toStringAsFixed(2)} V · ${sample.current.toStringAsFixed(2)} A'),
                 Text(
@@ -557,7 +566,8 @@ class _ConnectionTestPageState extends State<ConnectionTestPage>
                     ]),
               Text(
                   'Modificarea parametrilor și comenzile MOS nu sunt testate aici.',
-                  style: TextStyle(fontSize: 12, color: context.tones.muted)),
+                  style: TextStyle(
+                      fontSize: RonicType.caption, color: context.tones.muted)),
               ExpansionTile(
                   tilePadding: EdgeInsets.zero,
                   title: const Text('Detaliile încercărilor'),

@@ -1,5 +1,6 @@
 export 'parameter_page.dart';
 import 'product_ui.dart';
+import 'connection_view.dart';
 import 'display_preferences.dart';
 import 'dart:async';
 import 'dart:math';
@@ -240,7 +241,7 @@ class _DeviceSheetState extends State<DeviceSheet> {
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Text('Dispozitive demonstrative',
-                style: TextStyle(fontWeight: FontWeight.w600)),
+                style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
             const Text(
                 'Datele și comenzile sunt simulate. Nu se scanează dispozitive reale.'),
@@ -290,7 +291,7 @@ class _DeviceSheetState extends State<DeviceSheet> {
                                   : 'Deconectează ${c.selected?.name ?? ''}'))),
                     Expanded(
                         child: ListView(
-                            padding: const EdgeInsets.all(20),
+                            padding: const EdgeInsets.all(RonicSpace.page),
                             children: [
                           for (final b in c.batteries)
                             Card(
@@ -396,7 +397,8 @@ class _DeviceSheetState extends State<DeviceSheet> {
                           Text(
                               'Închide conexiunea din alte aplicații înainte de conectare. Lista poate include și alte dispozitive Bluetooth.',
                               style: TextStyle(
-                                  color: context.tones.muted, fontSize: 12)),
+                                  color: context.tones.muted,
+                                  fontSize: RonicType.caption)),
                           const SizedBox(height: 14),
                           for (final r in results.where((r) =>
                               (targetMac == null ||
@@ -545,7 +547,8 @@ class _HistoryPageState extends State<HistoryPage> {
     final metric = HistoryMetric.values[metricIndex];
     return ListView(
         key: PageStorageKey('battery-history-${c.selected?.id}'),
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 25),
+        padding:
+            const EdgeInsets.fromLTRB(RonicSpace.page, 8, RonicSpace.page, 25),
         children: [
           Row(children: [
             Expanded(
@@ -663,13 +666,15 @@ class _HistoryPageState extends State<HistoryPage> {
                           child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                            Text(e['message'] as String,
-                                style: const TextStyle(fontSize: 13)),
+                            Text(activityCaption(e['message'] as String),
+                                style:
+                                    const TextStyle(fontSize: RonicType.body)),
                             Text(
                                 dateTime(DateTime.fromMillisecondsSinceEpoch(
                                     e['time'] as int)),
                                 style: TextStyle(
-                                    color: context.tones.muted, fontSize: 11))
+                                    color: context.tones.muted,
+                                    fontSize: RonicType.caption))
                           ])),
                     ])),
         ]);

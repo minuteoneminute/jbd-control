@@ -170,7 +170,7 @@ class BmsController extends ChangeNotifier {
   String? get controlUnavailableReason {
     if (selected == null) return 'Selectează o baterie pentru a continua.';
     if (monitoringOnly) {
-      return 'Acest BMS permite doar monitorizarea în această aplicație.';
+      return 'Această baterie poate fi doar monitorizată în această aplicație.';
     }
     if (testingConnection) return 'Așteaptă încheierea testului de conectare.';
     if (connecting) return 'Așteaptă conectarea bateriei.';
@@ -178,7 +178,7 @@ class BmsController extends ChangeNotifier {
     if (!fresh) return 'Așteaptă o citire recentă a bateriei.';
     if (busy) return 'Așteaptă finalizarea operației curente.';
     if (sample!.fet & 0x40 != 0) {
-      return 'BMS-ul blochează comenzile. Verifică starea și protecțiile bateriei.';
+      return 'Bateria nu permite comenzile. Verifică starea și protecțiile.';
     }
     return null;
   }

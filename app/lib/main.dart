@@ -128,7 +128,7 @@ class _JbdAppState extends State<JbdApp> {
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                         fontFamily: 'Lato',
-                                        fontSize: 10,
+                                        fontSize: RonicType.caption,
                                         color: context.tones.accentOrange,
                                         decoration: TextDecoration.none))),
                             Expanded(child: child!),
@@ -237,11 +237,21 @@ class _DemoManagerPageState extends State<DemoManagerPage> {
               demonstration: demo,
               onExitDemo: () => Navigator.of(context).pop()))
       : Scaffold(
-          appBar: AppBar(title: const Text('Mod demo')),
+          appBar: RonicAppBar(
+              textScaler: MediaQuery.textScalerOf(context), title: 'Mod demo'),
           body: Center(
               child: error == null
                   ? const CircularProgressIndicator()
-                  : Text('Demo-ul nu a pornit: $error')));
+                  : Padding(
+                      padding: const EdgeInsets.all(RonicSpace.page),
+                      child: EmptyStateCard(
+                          icon: Icons.error_outline,
+                          title: 'Modul demo nu a pornit',
+                          message:
+                              'Revino la ecranul anterior și încearcă din nou.',
+                          actionLabel: 'Detalii tehnice',
+                          onAction: () =>
+                              showDiagnosticDetails(context, '$error')))));
 }
 
 class HomePage extends StatefulWidget {
@@ -302,16 +312,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return Column(children: [
       if (isDevice)
         Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
+            padding: const EdgeInsets.fromLTRB(
+                RonicSpace.page, 10, RonicSpace.page, 4),
             child: Align(
                 alignment: Alignment.centerLeft,
                 child: Wrap(spacing: 12, runSpacing: 4, children: [
                   Text(c.selected?.name ?? 'Baterie',
                       style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w600)),
+                          fontSize: RonicType.body,
+                          fontWeight: FontWeight.w700)),
                   Text(caption,
                       style: TextStyle(
-                          fontSize: 12,
+                          fontSize: RonicType.caption,
                           color: c.fresh
                               ? context.tones.accentGreen
                               : context.tones.muted)),
@@ -344,7 +356,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                               ManagerBatterySection.commands => 'Comenzi',
                               _ => 'Celule',
                             },
-                            style: const TextStyle(fontSize: 11)),
+                            style:
+                                const TextStyle(fontSize: RonicType.caption)),
                         selected: section == _section,
                         onSelected: (_) => showSection(section),
                       )),
@@ -353,8 +366,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       if (c.demo && !c.isolated)
         const Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
-            child:
-                Text('DEMO · date simulate', style: TextStyle(fontSize: 11))),
+            child: Text('DEMO · date simulate',
+                style: TextStyle(fontSize: RonicType.caption))),
       Expanded(
           child: switch (_section) {
         ManagerBatterySection.information => overview(),
@@ -494,7 +507,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   actions: [
                     TextButton(
                         onPressed: () => Navigator.pop(context, false),
-                        child: const Text('Anulează')),
+                        child: const Text('Renunță')),
                     FilledButton(
                         onPressed: () => Navigator.pop(context, true),
                         child: Text(action))
@@ -521,7 +534,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       context: context,
       builder: (context) => StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
-                title: const Text('Trimite raportul BMS'),
+                title: const Text('Trimite raportul bateriei'),
                 content: SingleChildScrollView(
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text(
@@ -532,21 +545,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   if (c.connected && !c.monitoringOnly)
                     CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('Include citirea configurației V12'),
+                        title: const Text('Include configurația bateriei'),
                         subtitle: const Text(
-                            'Opțional. Dacă nu este acceptată, citirea poate întrerupe conexiunea. Nu modifică setările BMS.'),
+                            'Opțional. Unele baterii pot întrerupe conexiunea la această citire. Setările nu sunt modificate.'),
                         value: includeParameters,
                         onChanged: (value) => setDialogState(
                             () => includeParameters = value ?? false)),
                   const SizedBox(height: 12),
                   Text(c.connected
-                      ? 'Se citesc din nou datele BMS, apoi alegi unde trimiți fișierul JSON. Pentru analiză, atașează-l în conversația ChatGPT.'
+                      ? 'Datele bateriei sunt actualizate înainte de export. Apoi poți salva raportul sau îl poți trimite pentru asistență.'
                       : 'Bateria este deconectată. Raportul va conține numai ultimele date disponibile.'),
                 ])),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(context, false),
-                      child: const Text('Anulează')),
+                      child: const Text('Renunță')),
                   FilledButton(
                       onPressed: () => Navigator.pop(context, true),
                       child: const Text('Generează și partajează')),
@@ -683,7 +696,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                                       style: TextStyle(
                                                           color: context.tones
                                                               .accentGreen,
-                                                          fontSize: 12))),
+                                                          fontSize: RonicType
+                                                              .caption))),
                                               TextButton(
                                                   onPressed: () {
                                                     selectTab(3);
@@ -743,8 +757,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     const SizedBox(height: 25),
                   ],
                   Text(title,
-                      style: TextStyle(
-                          fontSize: compact ? 20 : 22,
+                      style: const TextStyle(
+                          fontSize: RonicType.heading,
                           fontWeight: FontWeight.w700,
                           letterSpacing: -1),
                       textAlign: TextAlign.center),
@@ -753,7 +767,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                           color: context.tones.muted,
-                          fontSize: compact ? 13 : 14)),
+                          fontSize: RonicType.body)),
                   SizedBox(height: compact ? 18 : 28),
                   FilledButton.icon(
                       onPressed: devices,
@@ -770,8 +784,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       child: const Text('Explorează modul demo')),
                   SizedBox(height: compact ? 6 : 14),
                   Text('Local · Fără cont · Date pe telefon',
-                      style:
-                          TextStyle(fontSize: 12, color: context.tones.muted)),
+                      style: TextStyle(
+                          fontSize: RonicType.caption,
+                          color: context.tones.muted)),
                 ])));
       });
 
@@ -806,13 +821,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         Expanded(
                             child: Text('Tensiune',
                                 style: TextStyle(
-                                    color: context.tones.muted, fontSize: 13))),
+                                    color: context.tones.muted,
+                                    fontSize: RonicType.body))),
                         const SizedBox(width: 8),
                         Flexible(
                             child: Text('${s.voltage.toStringAsFixed(2)} V',
                                 style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600))),
+                                    fontSize: RonicType.section,
+                                    fontWeight: FontWeight.w700))),
                       ]))),
               const SizedBox(height: 8),
               if (!widget.embedded && s.alarms.isNotEmpty)
@@ -848,7 +864,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Widget cellsAndHistory() => Column(children: [
         Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            padding: const EdgeInsets.fromLTRB(
+                RonicSpace.page, 0, RonicSpace.page, 12),
             child: SizedBox(
                 width: double.infinity,
                 child: SegmentedButton<int>(
@@ -922,7 +939,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         'Încărcare: ${s.chargingEnabled ? 'permisă' : 'oprită'} → ${charge ? 'permisă' : 'oprită'}\n'
             'Descărcare: ${s.dischargingEnabled ? 'permisă' : 'oprită'} → ${discharge ? 'permisă' : 'oprită'}\n\n'
             '${!discharge ? 'Oprirea descărcării poate întrerupe alimentarea echipamentelor conectate.\n\n' : ''}'
-            'BMS păstrează controlul protecțiilor. Starea va fi recitită după comandă.')) {
+            'Protecțiile bateriei rămân active. După comandă, aplicația verifică starea transmisă de baterie.')) {
       if (!mounted) return;
       (AppFeedbackScope.maybeOf(context) ?? localFeedback).clearOperation();
       try {
@@ -1015,7 +1032,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               icon: Icons.bluetooth_searching,
               onTap: openConnectionTest),
           ActionRow(
-              title: 'Trimite raportul BMS',
+              title: 'Trimite raportul bateriei',
               subtitle: 'Identificare și diagnostic pentru asistență',
               icon: Icons.description_outlined,
               enabled: c.selected != null && !c.busy && !c.connecting,
@@ -1057,7 +1074,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             Icons.monitor_heart_outlined, monitoring),
         controlEntry(
             'Rapoarte și date',
-            'PDF, diagnostic BMS, CSV, statistici și intervenții',
+            'Rapoarte, măsurători salvate și intervenții',
             Icons.folder_outlined,
             reportsPage),
         Card(
@@ -1091,13 +1108,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             color: context.tones.accentGreen,
             icon: Icons.info_outline,
             text:
-                'Această generație permite monitorizarea. Comenzile MOS și parametrii Service nu sunt încă disponibili.'),
+                'Această baterie poate fi monitorizată. Controlul încărcării, al descărcării și modificarea parametrilor nu sunt disponibile.'),
       const SizedBox(height: 8),
       if (!c.monitoringOnly)
         Text(
             c.controlUnavailableReason ??
                 'Comenzile sunt disponibile când bateria transmite date actuale.',
-            style: TextStyle(color: context.tones.muted, fontSize: 12)),
+            style: TextStyle(
+                color: context.tones.muted, fontSize: RonicType.caption)),
       const SizedBox(height: 12),
       Card(
           margin: EdgeInsets.zero,
@@ -1194,7 +1212,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   leading: Icon(Icons.tune_rounded, color: context.tones.muted),
                   title: Text(widget.embedded
                       ? 'Parametrii bateriei'
-                      : 'Parametri și protecții V12'),
+                      : 'Parametrii bateriei'),
                   subtitle: Text(c.controlUnavailableReason ??
                       'Citire fără parolă · modificări în Mod Service'),
                   trailing: const Icon(Icons.chevron_right),
@@ -1270,7 +1288,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         title: Text(mode.label),
                         subtitle: Text(switch (mode) {
                           HeatingMode.automatic =>
-                            'Apare după ce BMS-ul raportează prima activare.',
+                            'Apare după prima activare detectată.',
                           HeatingMode.present =>
                             'Afișează indicatorul. Până la prima activare raportată, starea este indisponibilă.',
                           HeatingMode.absent =>
@@ -1281,7 +1299,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         onChanged: (value) => Navigator.pop(context, value)),
                   const SizedBox(height: 8),
                   const Text(
-                      'Alegere locală, separată pentru fiecare baterie. Controlează afișarea, fără să pornească încălzirea sau să modifice BMS-ul.'),
+                      'Opțiunea stabilește afișarea pentru această baterie. Nu pornește încălzirea și nu modifică setările bateriei.'),
                 ]),
                 actions: [
                   TextButton(
@@ -1326,7 +1344,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               if (!widget.embedded) ...[
                 ListTile(
                     leading: const Icon(Icons.description_outlined),
-                    title: const Text('Trimite raportul BMS'),
+                    title: const Text('Trimite raportul bateriei'),
                     subtitle: const Text(
                         'Identificare, funcții confirmate și diagnostic'),
                     enabled: c.selected != null && !c.busy && !c.connecting,
@@ -1460,7 +1478,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         Row(children: [
           const Expanded(
               child: Text(appName,
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600))),
+                  style: TextStyle(
+                      fontSize: RonicType.section,
+                      fontWeight: FontWeight.w700))),
           PopupMenuButton<String>(
               key: const Key('about-options'),
               tooltip: 'Mai multe informații',
@@ -1478,13 +1498,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         const SizedBox(height: 8),
         Text(appTagline,
             style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w600,
+                fontSize: RonicType.heading,
+                fontWeight: FontWeight.w700,
                 color: context.tones.accentGreen)),
         const SizedBox(height: 12),
         Text(appDescription,
             style: TextStyle(
-                fontSize: 13, height: 1.5, color: context.tones.muted)),
+                fontSize: RonicType.body,
+                height: 1.5,
+                color: context.tones.muted)),
         if (widget.onTutorial != null) ...[
           const SizedBox(height: 14),
           Align(
@@ -1496,7 +1518,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ],
         const SizedBox(height: 16),
         Text('Versiunea ${updater.installedName}',
-            style: TextStyle(fontSize: 11, color: context.tones.muted)),
+            style: TextStyle(
+                fontSize: RonicType.caption, color: context.tones.muted)),
         const SizedBox(height: 14),
         const InformationGroup(title: 'Date și confidențialitate', children: [
           Padding(
@@ -1506,7 +1529,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   'folosește internetul după configurare și activare. Internetul este folosit și pentru actualizări. '
                   'Istoricul bateriilor păstrează până la 30 de zile, în limita a 100.000 de citiri. '
                   'Funcțiile disponibile depind de dispozitiv și de versiunea lui.',
-                  style: TextStyle(fontSize: 11, height: 1.4))),
+                  style: TextStyle(fontSize: RonicType.caption, height: 1.4))),
         ]),
       ]);
 }

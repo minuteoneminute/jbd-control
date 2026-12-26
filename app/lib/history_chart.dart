@@ -169,14 +169,17 @@ class _InteractiveHistoryChartState extends State<InteractiveHistoryChart> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(widget.metric.format(selected.value),
           key: const Key('chart-selected-value'),
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+          style: const TextStyle(
+              fontSize: RonicType.heading, fontWeight: FontWeight.w700)),
       Text(
           '${selectedAt == null ? 'Ultima citire' : 'Citire selectată'} · ${chartTime(selected.time)}',
           key: const Key('chart-selected-time'),
-          style: TextStyle(color: context.tones.muted, fontSize: 12)),
+          style: TextStyle(
+              color: context.tones.muted, fontSize: RonicType.caption)),
       const SizedBox(height: 12),
       LayoutBuilder(builder: (context, box) {
-        final axisWidth = min(box.maxWidth * .45, scaler.scale(11) * 6);
+        final axisWidth =
+            min(box.maxWidth * .45, scaler.scale(RonicType.caption) * 6);
         void select(Offset offset) {
           final fraction =
               ((offset.dx - axisWidth) / max(1, box.maxWidth - axisWidth - 8))
@@ -217,12 +220,14 @@ class _InteractiveHistoryChartState extends State<InteractiveHistoryChart> {
       Row(children: [
         Expanded(
             child: Text(chartTime(points.first.time),
-                style: TextStyle(color: context.tones.muted, fontSize: 10))),
+                style: TextStyle(
+                    color: context.tones.muted, fontSize: RonicType.caption))),
         const SizedBox(width: 12),
         Expanded(
             child: Text(chartTime(points.last.time),
                 textAlign: TextAlign.end,
-                style: TextStyle(color: context.tones.muted, fontSize: 10))),
+                style: TextStyle(
+                    color: context.tones.muted, fontSize: RonicType.caption))),
       ]),
       const SizedBox(height: 8),
       Row(children: [
@@ -241,11 +246,13 @@ class _InteractiveHistoryChartState extends State<InteractiveHistoryChart> {
       ]),
       Text(
           'Atinge sau glisează pe grafic pentru ora și valoarea citirii. Întreruperile rămân spații goale.',
-          style: TextStyle(color: context.tones.muted, fontSize: 12)),
+          style: TextStyle(
+              color: context.tones.muted, fontSize: RonicType.caption)),
       const SizedBox(height: 8),
       Text(
           'Min ${widget.metric.format(points.map((p) => p.value).reduce(min))} · Max ${widget.metric.format(points.map((p) => p.value).reduce(max))}',
-          style: TextStyle(color: context.tones.muted, fontSize: 12)),
+          style: TextStyle(
+              color: context.tones.muted, fontSize: RonicType.caption)),
     ]);
   }
 }
@@ -296,7 +303,8 @@ class _HistoryPainter extends CustomPainter {
       final label = TextPainter(
           text: TextSpan(
               text: metric.format(value),
-              style: labelStyle.copyWith(color: text, fontSize: 11)),
+              style: labelStyle.copyWith(
+                  color: text, fontSize: RonicType.caption)),
           textDirection: TextDirection.ltr,
           textAlign: TextAlign.right,
           textScaler: scaler,

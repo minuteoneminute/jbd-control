@@ -72,10 +72,11 @@ class _MpptCatalogPageState extends State<MpptCatalogPage> {
               leading: Icon(entry.bluetooth == CatalogBluetooth.none
                   ? Icons.solar_power_outlined
                   : Icons.bluetooth),
-              title: Text(entry.name, style: const TextStyle(fontSize: 14)),
+              title: Text(entry.name,
+                  style: const TextStyle(fontSize: RonicType.body)),
               subtitle: Text(
                   '${entry.kind == ControllerKind.hybrid ? 'DC-DC + MPPT · ' : ''}${entry.summary}\n${entry.bluetooth.label}',
-                  style: const TextStyle(fontSize: 11)),
+                  style: const TextStyle(fontSize: RonicType.caption)),
               isThreeLine: true,
               trailing: const Icon(Icons.chevron_right),
               onTap: () => choose(entry)),
@@ -88,7 +89,7 @@ class _MpptCatalogPageState extends State<MpptCatalogPage> {
             padding: EdgeInsets.fromLTRB(16, 4, 16, 12),
             child: Text(
                 'Modele cu Bluetooth inclus sau prin modul opțional. Alege modelul de pe eticheta dispozitivului conectat.',
-                style: TextStyle(fontSize: 11))),
+                style: TextStyle(fontSize: RonicType.caption))),
       ])));
 }
 
@@ -175,12 +176,13 @@ class _MpptProfilePageState extends State<MpptProfilePage> {
               key: form,
               child: ListView(padding: const EdgeInsets.all(16), children: [
                 const Text('Datele echipamentului',
-                    style:
-                        TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                    style: TextStyle(
+                        fontSize: RonicType.section,
+                        fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
                 const Text(
                     'Acești parametri descriu instalația. Nu modifică setările de încărcare din controler.',
-                    style: TextStyle(fontSize: 12)),
+                    style: TextStyle(fontSize: RonicType.caption)),
                 const SizedBox(height: 16),
                 TextFormField(
                     controller: name,
@@ -206,7 +208,8 @@ class _MpptProfilePageState extends State<MpptProfilePage> {
                         if (v != null) setState(() => kind = v);
                       }),
                 if (widget.entry != null)
-                  Text(kind.label, style: const TextStyle(fontSize: 12)),
+                  Text(kind.label,
+                      style: const TextStyle(fontSize: RonicType.caption)),
                 numericField(
                     kind == ControllerKind.hybrid
                         ? 'Curent maxim solar (A)'
@@ -246,13 +249,13 @@ class _MpptProfilePageState extends State<MpptProfilePage> {
                   const Padding(
                       padding: EdgeInsets.symmetric(vertical: 12),
                       child: Text('Se salvează în sistem fără măsurători live.',
-                          style: TextStyle(fontSize: 12))),
+                          style: TextStyle(fontSize: RonicType.caption))),
                 if (widget.demonstration)
                   const Padding(
                       padding: EdgeInsets.symmetric(vertical: 12),
                       child: Text(
                           'Alegerea rămâne în demo. Valorile afișate sunt simulate; nu descriu funcțiile modelului real.',
-                          style: TextStyle(fontSize: 12))),
+                          style: TextStyle(fontSize: RonicType.caption))),
                 if (error.isNotEmpty)
                   Text(error, style: TextStyle(color: context.tones.error)),
                 const SizedBox(height: 16),
@@ -407,8 +410,10 @@ class _SolarEquipmentPageState extends State<SolarEquipmentPage> {
                   const SizedBox(height: 12),
                   Text(p.name,
                       style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w600)),
-                  Text(p.summary, style: const TextStyle(fontSize: 13)),
+                          fontSize: RonicType.section,
+                          fontWeight: FontWeight.w700)),
+                  Text(p.summary,
+                      style: const TextStyle(fontSize: RonicType.body)),
                   const SizedBox(height: 8),
                   Wrap(spacing: 16, runSpacing: 8, children: [
                     Text('Vmp total: ${equipmentNumber(p.totalVmp, 'V')}'),
@@ -421,10 +426,11 @@ class _SolarEquipmentPageState extends State<SolarEquipmentPage> {
                         padding: const EdgeInsets.only(top: 8),
                         child: Text(notice,
                             style: TextStyle(
-                                color: context.tones.warning, fontSize: 12))),
+                                color: context.tones.warning,
+                                fontSize: RonicType.caption))),
                 ] else
                   const Text('Adaugă panourile conectate la acest controler.',
-                      style: TextStyle(fontSize: 14)),
+                      style: TextStyle(fontSize: RonicType.body)),
                 Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
@@ -436,7 +442,7 @@ class _SolarEquipmentPageState extends State<SolarEquipmentPage> {
                             : 'Editează panourile'))),
                 const Text(
                     'Puterea instalată (Wp) este valoarea de pe etichetă. Producția reală se citește din controler.',
-                    style: TextStyle(fontSize: 11)),
+                    style: TextStyle(fontSize: RonicType.caption)),
                 if (widget.session.fresh && live != null)
                   Card(
                       child: Padding(
@@ -445,29 +451,33 @@ class _SolarEquipmentPageState extends State<SolarEquipmentPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 const Text('Din panouri · acum',
-                                    style: TextStyle(fontSize: 12)),
+                                    style:
+                                        TextStyle(fontSize: RonicType.caption)),
                                 Text(equipmentNumber(live.pvPower, 'W'),
                                     style: const TextStyle(
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.w600)),
+                                        fontSize: RonicType.value,
+                                        fontWeight: FontWeight.w700)),
                                 Text(
                                     '${equipmentNumber(live.pvVoltage, 'V')} · ${equipmentNumber(live.pvCurrent, 'A')}',
-                                    style: const TextStyle(fontSize: 12)),
+                                    style: const TextStyle(
+                                        fontSize: RonicType.caption)),
                               ]))),
               ],
               const Divider(height: 32),
               Text(s?.name ?? 'Controlerul tău',
                   style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w600)),
+                      fontSize: RonicType.section,
+                      fontWeight: FontWeight.w700)),
               if (s != null) ...[
-                Text(s.kind.label, style: const TextStyle(fontSize: 12)),
+                Text(s.kind.label,
+                    style: const TextStyle(fontSize: RonicType.caption)),
                 if (s.dcDcAmps != null && s.kind == ControllerKind.hybrid)
                   Text('DC-DC max. ${equipmentNumber(s.dcDcAmps, 'A')}',
-                      style: const TextStyle(fontSize: 12)),
+                      style: const TextStyle(fontSize: RonicType.caption)),
                 Text(
                     '${equipmentNumber(s.chargeAmps, 'A')} · baterie ${equipmentNumber(s.systemVoltage, 'V')}'
                     '${s.kind.hasSolar ? '\nSolar max. ${equipmentNumber(s.maxPvVoltage, 'V')} · ${equipmentNumber(s.maxPvWatts, 'W')}' : ''}',
-                    style: const TextStyle(fontSize: 12)),
+                    style: const TextStyle(fontSize: RonicType.caption)),
               ],
               Align(
                   alignment: Alignment.centerLeft,
@@ -551,7 +561,7 @@ class _SolarArrayPageState extends State<SolarArrayPage> {
                 child: ListView(padding: const EdgeInsets.all(16), children: [
                   const Text(
                       'Completează datele unui panou de pe etichetă. Configurația presupune panouri identice.',
-                      style: TextStyle(fontSize: 12)),
+                      style: TextStyle(fontSize: RonicType.caption)),
                   // Keep one child at this position even before a preview can
                   // be calculated. Inserting siblings here replaces the form
                   // fields below and detaches the active input connection.
@@ -584,7 +594,8 @@ class _SolarArrayPageState extends State<SolarArrayPage> {
                       padding: EdgeInsets.only(top: 20),
                       child: Text('Legarea panourilor',
                           style: TextStyle(
-                              fontSize: 15, fontWeight: FontWeight.w600))),
+                              fontSize: RonicType.section,
+                              fontWeight: FontWeight.w700))),
                   numericField('Panouri în serie pe șir', fields[6],
                       required: true, integer: true),
                   numericField('Șiruri în paralel', fields[7],
@@ -595,12 +606,13 @@ class _SolarArrayPageState extends State<SolarArrayPage> {
                           padding: const EdgeInsets.only(top: 12),
                           child: Text(notice,
                               style: TextStyle(
-                                  color: context.tones.warning, fontSize: 12))),
+                                  color: context.tones.warning,
+                                  fontSize: RonicType.caption))),
                   const Padding(
                       padding: EdgeInsets.symmetric(vertical: 12),
                       child: Text(
                           'Valorile totale sunt nominale. Voc crește la frig; verifică limita controlerului și fișa panoului pentru temperatura minimă de utilizare.',
-                          style: TextStyle(fontSize: 11))),
+                          style: TextStyle(fontSize: RonicType.caption))),
                   if (error.isNotEmpty)
                     Text(error, style: TextStyle(color: context.tones.error)),
                   FilledButton(

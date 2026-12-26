@@ -1,7 +1,7 @@
+import 'palette.dart';
 import 'measurement_value.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'palette.dart' show RonicPalette, RonicThemeContext;
 import 'protocol.dart';
 import 'system_summary.dart';
 
@@ -69,7 +69,7 @@ class _BatteryFlowDiagramState extends State<BatteryFlowDiagram>
           ? 'Baterie: ${widget.sample.soc} la sută, '
               '${widget.sample.power.abs().toStringAsFixed(1)} wați, '
               '${_batteryDirection(widget.sample.power)}.'
-          : 'Baterie: ultima citire, date neactuale.',
+          : 'Baterie: datele nu sunt actualizate.',
       child: LayoutBuilder(builder: (context, box) {
         // The guide embeds a non-interactive preview in a fixed-height slot.
         // The dashboard keeps natural height and honours enlarged text.
@@ -106,14 +106,16 @@ class _BatteryFlowDiagramState extends State<BatteryFlowDiagram>
             mainAxisSize: MainAxisSize.min,
             children: [
               if (widget.showSoc) ...[
-                MeasurementValue('${widget.sample.soc}', '%', size: 28),
+                MeasurementValue('${widget.sample.soc}', '%',
+                    size: RonicType.hero),
                 const SizedBox(height: 6),
               ],
               Text(
                   widget.fresh
                       ? _batteryDirection(widget.sample.power)
                       : 'Ultima citire',
-                  style: TextStyle(fontSize: 12, color: context.tones.muted)),
+                  style: TextStyle(
+                      fontSize: RonicType.caption, color: context.tones.muted)),
               const SizedBox(height: 5),
               MeasurementValue(
                   widget.sample.power.abs().toStringAsFixed(1), 'W',
@@ -123,13 +125,15 @@ class _BatteryFlowDiagramState extends State<BatteryFlowDiagram>
                   widget.sample.current.abs().toStringAsFixed(2), 'A',
                   size: 16, color: color),
               Text('${widget.sample.voltage.toStringAsFixed(2)} V',
-                  style: TextStyle(fontSize: 12, color: context.tones.muted)),
+                  style: TextStyle(
+                      fontSize: RonicType.caption, color: context.tones.muted)),
               const SizedBox(height: 6),
               Text(
                   temperatures.isEmpty
                       ? '— °C'
                       : '${temperatures.last.toStringAsFixed(1)} °C',
-                  style: TextStyle(fontSize: 12, color: context.tones.muted)),
+                  style: TextStyle(
+                      fontSize: RonicType.caption, color: context.tones.muted)),
             ]);
         final content = Semantics(
             button: true,
@@ -137,7 +141,7 @@ class _BatteryFlowDiagramState extends State<BatteryFlowDiagram>
                 widget.reconnect ? 'Reconectează bateria' : 'Deschide bateria',
             child: InkWell(
                 key: const Key('battery-only-target'),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(RonicShape.card),
                 onTap: widget.onBatteryTap,
                 child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
@@ -156,7 +160,8 @@ class _BatteryFlowDiagramState extends State<BatteryFlowDiagram>
                                 : 'Atinge bateria pentru detalii',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                                fontSize: 12, color: context.tones.muted)),
+                                fontSize: RonicType.caption,
+                                color: context.tones.muted)),
                       ],
                     ]))));
         return preview
@@ -283,7 +288,8 @@ class _EnergyFlowDiagramState extends State<EnergyFlowDiagram>
                                 child: InkWell(
                                     key: const Key('flow-solar-target'),
                                     onTap: widget.onSolarTap,
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: BorderRadius.circular(
+                                        RonicShape.control),
                                     child: const SizedBox.expand()))),
                       if (widget.onBatteryTap != null)
                         Positioned(
@@ -297,7 +303,8 @@ class _EnergyFlowDiagramState extends State<EnergyFlowDiagram>
                                 child: InkWell(
                                     key: const Key('flow-battery-target'),
                                     onTap: widget.onBatteryTap,
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: BorderRadius.circular(
+                                        RonicShape.control),
                                     child: const SizedBox.expand()))),
                     ]))));
   }
@@ -347,15 +354,15 @@ abstract class _FlowPainter extends CustomPainter {
   _FlowPainter(this.phase, this.palette, this.dark);
   Color get ink => palette.text;
   Color get muted => palette.muted;
-  final amber = const Color(0xffffb35c);
-  final green = const Color(0xff8bd34b);
-  final red = const Color(0xffff8c81);
+  Color get amber => palette.accentOrange;
+  Color get green => palette.accentGreen;
+  Color get red => palette.accentRed;
 
   void text(Canvas c, String text, Offset center,
       {double size = 12,
       Color? color,
       double width = 122,
-      FontWeight weight = FontWeight.w500}) {
+      FontWeight weight = FontWeight.w700}) {
     final p = TextPainter(
         text: TextSpan(
             text: text,
@@ -535,7 +542,7 @@ abstract class _FlowPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = .6);
     text(c, '${soc.clamp(0, 100)}%', const Offset(48, 62),
-        size: 24, color: level, width: 60, weight: FontWeight.w600);
+        size: 24, color: level, width: 60, weight: FontWeight.w700);
     // A partially filled final segment keeps 1%, 99% and 100% distinct.
     for (var i = 0; i < 10; i++) {
       final segment = Rect.fromLTWH(20 + i * 5.7, 82, 4.1, 3);
@@ -747,7 +754,7 @@ abstract class _FlowPainter extends CustomPainter {
         const Offset(49, 45),
         size: watts < .5 ? 10 : 14,
         color: const Color(0xff9cdd63),
-        weight: FontWeight.w600,
+        weight: FontWeight.w700,
         width: 55);
     c.drawCircle(
         const Offset(84, 27),

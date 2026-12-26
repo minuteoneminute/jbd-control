@@ -1,6 +1,24 @@
 import 'package:flutter/material.dart';
 import 'branding.dart';
 import 'palette.dart';
+import 'connection_view.dart';
+
+/// A brief outcome in the same place; diagnostics are opened deliberately.
+void showUserFailure(BuildContext context, Object error, {String? message}) {
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.hideCurrentSnackBar();
+  messenger.showSnackBar(SnackBar(
+      content: Text(message ?? validationMessage(error)),
+      action: SnackBarAction(
+          label: 'Detalii',
+          onPressed: () => showDiagnosticDetails(context, '$error'))));
+}
+
+void showSavedMessage(BuildContext context, String message) {
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.hideCurrentSnackBar();
+  messenger.showSnackBar(SnackBar(content: Text(message)));
+}
 
 /// A quiet, consistent home for related actions.
 class ActionGroup extends StatelessWidget {
@@ -59,25 +77,27 @@ class EmptyStateCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
       child: Padding(
-          padding: const EdgeInsets.all(20),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Icon(icon, size: 28, color: context.tones.muted),
-            const SizedBox(height: 12),
-            Text(title,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            Text(message,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: context.tones.muted)),
-            if (onAction != null && actionLabel != null) ...[
-              const SizedBox(height: 16),
-              OutlinedButton(
-                  onPressed: onAction,
-                  child: Text(actionLabel!, textAlign: TextAlign.center)),
-            ],
-          ])));
+          padding: const EdgeInsets.all(RonicSpace.page),
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Icon(icon, size: 28, color: context.tones.muted),
+                const SizedBox(height: 12),
+                Text(title,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 8),
+                Text(message,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: context.tones.muted)),
+                if (onAction != null && actionLabel != null) ...[
+                  const SizedBox(height: 16),
+                  OutlinedButton(
+                      onPressed: onAction,
+                      child: Text(actionLabel!, textAlign: TextAlign.center)),
+                ],
+              ])));
 }
 
 String historyPeriodLabel(int hours) => switch (hours) {
@@ -94,7 +114,8 @@ Future<int?> chooseHistoryPeriod(BuildContext context, int current) =>
         isScrollControlled: true,
         builder: (context) => SafeArea(
             child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                padding: const EdgeInsets.fromLTRB(
+                    RonicSpace.page, 0, RonicSpace.page, 20),
                 child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -119,7 +140,8 @@ Future<void> showContextHelp(BuildContext context,
         showDragHandle: true,
         builder: (context) => SafeArea(
             child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                padding: const EdgeInsets.fromLTRB(
+                    RonicSpace.page, 0, RonicSpace.page, 20),
                 child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -61,7 +61,8 @@ class RonicAppBar extends StatelessWidget implements PreferredSizeWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w600))),
+                      fontSize: RonicType.section,
+                      fontWeight: FontWeight.w700))),
         ]),
         actions: actions);
   }
@@ -79,7 +80,7 @@ class RonicMenuHeader extends StatelessWidget {
         Expanded(
             child: Text(title,
                 style: const TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.w600))),
+                    fontSize: RonicType.section, fontWeight: FontWeight.w700))),
         if (trailing != null) trailing!,
       ]);
 }

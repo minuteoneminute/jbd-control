@@ -183,7 +183,7 @@ void main() {
     await t.tap(find.text('Asistență'));
     await t.pumpAndSettle();
     expect(find.text('Test conectare baterie'), findsOneWidget);
-    expect(find.text('Trimite raportul BMS'), findsOneWidget);
+    expect(find.text('Trimite raportul bateriei'), findsOneWidget);
     expect(find.text('Diagnostic și date'), findsNothing);
     expect(find.byType(RonicLogo), findsWidgets);
     await t.binding.handlePopRoute();
@@ -193,7 +193,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Exportă istoricul CSV'), findsOneWidget);
     expect(find.text('Raport PDF RONIC'), findsOneWidget);
-    expect(find.text('Trimite raportul BMS'), findsNothing);
+    expect(find.text('Trimite raportul bateriei'), findsNothing);
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     expect(find.text('Rapoarte și export'), findsOneWidget);
@@ -218,6 +218,9 @@ void main() {
     expect(find.text('MAC Bluetooth'), findsNothing);
     await t.scrollUntilVisible(find.text('Detalii tehnice'), 140,
         scrollable: find.byType(Scrollable).last);
+    await Scrollable.ensureVisible(t.element(find.text('Detalii tehnice')),
+        alignment: .5);
+    await t.pumpAndSettle();
     await t.tap(find.text('Detalii tehnice'));
     await t.pumpAndSettle();
     await t.scrollUntilVisible(find.text('Firmware'), 100,

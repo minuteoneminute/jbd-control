@@ -180,7 +180,7 @@ void main() {
             hasReading: hasReading,
             demo: demo);
     expect(caption(), 'Conectat');
-    expect(caption(fresh: false), 'Conectat · date neactuale');
+    expect(caption(fresh: false), 'Conectat · datele nu sunt actualizate');
     expect(caption(connected: false), 'Deconectat');
     expect(caption(reconnecting: true), 'Reconectare…');
     expect(caption(connecting: true), 'Se conectează…');

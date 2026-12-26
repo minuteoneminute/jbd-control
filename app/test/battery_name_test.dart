@@ -96,7 +96,7 @@ void main() {
     await tester.tap(find.text('Redenumește bateria'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'Nume anulat');
-    await tester.tap(find.text('Anulează'));
+    await tester.tap(find.text('Renunță'));
     await tester.pumpAndSettle();
     expect(b.name, 'Bateria B');
     await tester.pumpWidget(const SizedBox());

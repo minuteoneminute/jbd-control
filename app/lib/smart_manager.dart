@@ -136,7 +136,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
             child: AnimatedBuilder(
                 animation: demo,
                 builder: (context, _) => SingleChildScrollView(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(RonicSpace.page),
                     child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -145,8 +145,8 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                             const Expanded(
                                 child: Text('Explorează sistemul',
                                     style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600))),
+                                        fontSize: RonicType.section,
+                                        fontWeight: FontWeight.w700))),
                             IconButton(
                                 tooltip: 'Închide',
                                 onPressed: () => Navigator.pop(context),
@@ -154,11 +154,12 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                           ]),
                           const Text(
                               'Date și comenzi simulate. Dispozitivele tale rămân separate.',
-                              style: TextStyle(fontSize: 12)),
+                              style: TextStyle(fontSize: RonicType.caption)),
                           const SizedBox(height: 16),
                           const Text('Dispozitive',
                               style: TextStyle(
-                                  fontSize: 12, fontWeight: FontWeight.w600)),
+                                  fontSize: RonicType.caption,
+                                  fontWeight: FontWeight.w700)),
                           Wrap(spacing: 6, children: [
                             for (final layout in DemoLayout.values)
                               ChoiceChip(
@@ -171,7 +172,8 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                           const SizedBox(height: 10),
                           const Text('Scenariu',
                               style: TextStyle(
-                                  fontSize: 12, fontWeight: FontWeight.w600)),
+                                  fontSize: RonicType.caption,
+                                  fontWeight: FontWeight.w700)),
                           Wrap(spacing: 6, children: [
                             for (final scenario in DemoScenario.values)
                               ChoiceChip(
@@ -182,14 +184,15 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                                       : (_) => demo.choose(scenario: scenario))
                           ]),
                           Text(demo.scenario.description,
-                              style: const TextStyle(fontSize: 12)),
+                              style:
+                                  const TextStyle(fontSize: RonicType.caption)),
                           const SizedBox(height: 16),
                           const Text(
                               'Atinge bateria sau controlerul din grafică pentru detalii. '
                               'În Istoric găsești graficele pentru 24 de ore; în Setări, '
                               'alertele, rapoartele și monitorizarea. '
                               'Configurarea avansată folosește parola demo 000000.',
-                              style: TextStyle(fontSize: 12)),
+                              style: TextStyle(fontSize: RonicType.caption)),
                           const SizedBox(height: 12),
                           TextButton.icon(
                               key: const Key('demo-catalog'),
@@ -273,7 +276,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                       onTap: _showReconnect && !battery.canReconnect
                           ? null
                           : _openOrReconnectBattery,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(RonicShape.control),
                       child: ConstrainedBox(
                           constraints: const BoxConstraints(minHeight: 48),
                           child: Padding(
@@ -283,14 +286,14 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                                   children: [
                                     Text(name,
                                         style: const TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w600)),
+                                            fontSize: RonicType.section,
+                                            fontWeight: FontWeight.w700)),
                                     const SizedBox(height: 4),
                                     Text(_batteryConnectionLabel,
                                         key: const Key(
                                             'battery-connection-status'),
                                         style: TextStyle(
-                                            fontSize: 12,
+                                            fontSize: RonicType.caption,
                                             color: fresh
                                                 ? context.tones.accentGreen
                                                 : context.tones.muted)),
@@ -312,7 +315,8 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         child: Text('Conectează bateria pentru prima citire.',
                             style: TextStyle(
-                                fontSize: 12, color: context.tones.muted))),
+                                fontSize: RonicType.caption,
+                                color: context.tones.muted))),
                   const SizedBox(height: 12),
                   FilledButton.icon(
                       key: Key(_showReconnect
@@ -503,7 +507,8 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                                 Expanded(
                                     child: DefaultTextStyle.merge(
                                         style: const TextStyle(
-                                            fontSize: 12, height: 1.4),
+                                            fontSize: RonicType.caption,
+                                            height: 1.4),
                                         child: IndexedStack(
                                             index: _batteryOpen
                                                 ? 1
@@ -652,11 +657,14 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(text,
             style: const TextStyle(
-                fontSize: 15, height: 1.15, fontWeight: FontWeight.w600)),
+                fontSize: RonicType.section,
+                height: 1.15,
+                fontWeight: FontWeight.w700)),
         if (subtitle != null) ...[
           const SizedBox(height: 5),
           Text(subtitle,
-              style: TextStyle(fontSize: 12, color: context.tones.muted))
+              style: TextStyle(
+                  fontSize: RonicType.caption, color: context.tones.muted))
         ],
       ]));
   Widget _entry(
@@ -714,40 +722,52 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
           Padding(
               padding: const EdgeInsets.fromLTRB(4, 10, 4, 12),
               child: Text('Datele dispozitivelor sunt afișate separat.',
-                  style: TextStyle(fontSize: 12, color: context.tones.muted))),
+                  style: TextStyle(
+                      fontSize: RonicType.caption,
+                      color: context.tones.muted))),
       ]);
-  Widget _welcome() => Card(
-      child: Padding(
-          padding: const EdgeInsets.all(22),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                    color: context.tones.accentGreen.withOpacity(.10),
-                    borderRadius: BorderRadius.circular(18)),
-                child: Icon(Icons.energy_savings_leaf_outlined,
-                    size: 36, color: context.tones.accentGreen)),
-            const SizedBox(height: 20),
-            const Text('Construiește-ți sistemul',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            Text(
-                'Conectează bateria pentru a vedea nivelul, energia și starea ei.',
-                style: TextStyle(
-                    fontSize: 13, height: 1.5, color: context.tones.muted)),
-            const SizedBox(height: 18),
-            FilledButton.icon(
-                onPressed: battery.ready ? _connectBattery : null,
-                icon: const Icon(Icons.bluetooth_searching),
-                label: const Text('Scanează și conectează bateria')),
-            if (widget.onExploreDemo != null && widget.demonstration == null)
-              TextButton.icon(
-                  key: const Key('explore-demo'),
-                  onPressed: widget.onExploreDemo,
-                  icon: const Icon(Icons.play_circle_outline, size: 18),
-                  label: const Text('Explorează modul demo')),
-          ])));
+  Widget _welcome() {
+    final compact = MediaQuery.sizeOf(context).height < 640 ||
+        MediaQuery.textScalerOf(context).scale(RonicType.body) > 20;
+    return Card(
+        child: Padding(
+            padding: const EdgeInsets.all(RonicSpace.page),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (!compact) ...[
+                Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                        color: context.tones.accentGreen.withOpacity(.10),
+                        borderRadius: BorderRadius.circular(RonicShape.card)),
+                    child: Icon(Icons.energy_savings_leaf_outlined,
+                        size: 36, color: context.tones.accentGreen)),
+                const SizedBox(height: RonicSpace.page),
+              ],
+              const Text('Construiește-ți sistemul',
+                  style: TextStyle(
+                      fontSize: RonicType.section,
+                      fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Text('Vezi starea bateriei și energia disponibilă.',
+                  style: TextStyle(
+                      fontSize: RonicType.body,
+                      height: 1.5,
+                      color: context.tones.muted)),
+              const SizedBox(height: 18),
+              FilledButton.icon(
+                  onPressed: battery.ready ? _connectBattery : null,
+                  icon: const Icon(Icons.bluetooth_searching),
+                  label: const Text('Conectează bateria')),
+              if (widget.onExploreDemo != null && widget.demonstration == null)
+                TextButton.icon(
+                    key: const Key('explore-demo'),
+                    onPressed: widget.onExploreDemo,
+                    icon: const Icon(Icons.play_circle_outline, size: 18),
+                    label: const Text('Explorează modul demo')),
+            ])));
+  }
+
   Widget _devicesPage() => _list('devices', [
         Row(children: [
           Expanded(
@@ -928,13 +948,13 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
-                                              fontWeight: FontWeight.w600)),
+                                              fontWeight: FontWeight.w700)),
                                       Text(
                                           selected
                                               ? _batteryConnectionLabel
                                               : 'Salvată',
                                           style: TextStyle(
-                                              fontSize: 12,
+                                              fontSize: RonicType.caption,
                                               color: context.tones.muted)),
                                     ])))),
                     IconButton(
@@ -974,7 +994,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
             padding: const EdgeInsets.all(12),
             child: Column(children: [
               Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 2, 4, 4),
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
                   child: Row(children: [
                     Icon(Icons.circle,
                         size: 6, color: context.tones.accentGreen),
@@ -982,10 +1002,12 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                     const Expanded(
                         child: Text('Flux de energie',
                             style: TextStyle(
-                                fontSize: 13, fontWeight: FontWeight.w600))),
+                                fontSize: RonicType.body,
+                                fontWeight: FontWeight.w700))),
                     Text(widget.demonstration == null ? 'Acum' : 'Simulare',
                         style: TextStyle(
-                            fontSize: 12, color: context.tones.muted)),
+                            fontSize: RonicType.caption,
+                            color: context.tones.muted)),
                   ])),
               Center(
                   child: ConstrainedBox(
@@ -1021,7 +1043,8 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                         triggerMode: TooltipTriggerMode.tap,
                         child: Text('Aport suplimentar estimat · detalii ⓘ',
                             style: TextStyle(
-                                fontSize: 12, color: context.tones.muted)))),
+                                fontSize: RonicType.caption,
+                                color: context.tones.muted)))),
               if (snapshot.hasSolarInput) _panelStrip(solarSources),
             ])));
   }
@@ -1061,7 +1084,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
     return InkWell(
         key: const Key('system-panels'),
         onTap: () => _choosePanels(sessions),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(RonicShape.control),
         child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
             child: Row(children: [
@@ -1073,7 +1096,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                       configured
                           ? 'Panouri · ${equipmentNumber(watts)} Wp instalați'
                           : 'Configurează panourile',
-                      style: const TextStyle(fontSize: 12))),
+                      style: const TextStyle(fontSize: RonicType.caption))),
               const Icon(Icons.chevron_right, size: 17),
             ])));
   }
@@ -1087,7 +1110,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
       required VoidCallback onTap,
       required List<(String, String)> metrics,
       String? warning}) {
-    final inlineStatus = MediaQuery.sizeOf(context).width >= 360 &&
+    final inlineStatus = MediaQuery.sizeOf(context).width >= 320 &&
         MediaQuery.textScalerOf(context).scale(12) <= 14 &&
         status.length <= 16;
     return Card(
@@ -1100,7 +1123,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
               constraints: const BoxConstraints(minHeight: 48),
               child: Padding(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1112,15 +1135,15 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600))),
+                                    fontSize: RonicType.body,
+                                    fontWeight: FontWeight.w700))),
                         if (inlineStatus) ...[
                           const SizedBox(width: 8),
                           Text(status,
                               style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: RonicType.caption,
                                   color: status.startsWith('Conectat')
-                                      ? color
+                                      ? context.tones.accentGreen
                                       : context.tones.muted)),
                         ],
                         const SizedBox(width: 8),
@@ -1137,7 +1160,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                                     label: m.$1,
                                     child: Text(m.$2,
                                         style: TextStyle(
-                                            fontSize: 12,
+                                            fontSize: RonicType.caption,
                                             color: context.tones.muted)))),
                         ]),
                       ],
@@ -1145,16 +1168,17 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                         const SizedBox(height: 6),
                         Text(status,
                             style: TextStyle(
-                                fontSize: 12,
+                                fontSize: RonicType.caption,
                                 color: status.startsWith('Conectat')
-                                    ? color
+                                    ? context.tones.accentGreen
                                     : context.tones.muted)),
                       ],
                       if (warning != null) ...[
                         const SizedBox(height: 6),
                         Text(warning,
                             style: TextStyle(
-                                fontSize: 12, color: context.tones.warning)),
+                                fontSize: RonicType.caption,
+                                color: context.tones.warning)),
                       ],
                     ]),
               ))),
@@ -1229,10 +1253,10 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
               widget.demonstration == null
                   ? 'Energie în perioada conectată'
                   : 'Energie simulată · 24 de ore',
-              style:
-                  const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              style: const TextStyle(
+                  fontSize: RonicType.caption, fontWeight: FontWeight.w700)),
           subtitle: Text('Controlere $solar · Baterie $stored',
-              style: const TextStyle(fontSize: 12)),
+              style: const TextStyle(fontSize: RonicType.caption)),
           children: [
             _metrics([
               ('Livrat de controlere', solar),
@@ -1248,7 +1272,9 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
             Text(
                 'Estimări din citirile disponibile. Energia bateriei poate include și alte surse.',
                 style: TextStyle(
-                    fontSize: 12, height: 1.35, color: context.tones.muted)),
+                    fontSize: RonicType.caption,
+                    height: 1.35,
+                    color: context.tones.muted)),
           ],
         ));
   }
@@ -1269,7 +1295,8 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title,
-                style: TextStyle(color: context.tones.muted, fontSize: 12)),
+                style: TextStyle(
+                    color: context.tones.muted, fontSize: RonicType.caption)),
             const SizedBox(height: 3),
             MeasurementValue.formatted(value, size: compact ? 15 : 17),
           ]));
@@ -1300,7 +1327,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(context, false),
-                      child: const Text('Anulează')),
+                      child: const Text('Renunță')),
                   FilledButton(
                       onPressed: () => Navigator.pop(context, true),
                       child: const Text('Confirmă'))
@@ -1325,7 +1352,8 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w500))),
+                            fontSize: RonicType.section,
+                            fontWeight: FontWeight.w700))),
                 PopupMenuButton<String>(
                     tooltip: 'Opțiuni controler',
                     onSelected: (value) {
@@ -1364,7 +1392,8 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                           ? context.tones.accentGreen
                           : context.tones.muted)),
               if (session.kind != ControllerKind.solar)
-                Text(session.kind.label, style: const TextStyle(fontSize: 12)),
+                Text(session.kind.label,
+                    style: const TextStyle(fontSize: RonicType.caption)),
               ListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
@@ -1373,11 +1402,11 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                       session.kind == ControllerKind.dcDc
                           ? 'Datele echipamentului'
                           : saved.panels?.summary ?? 'Configurează panourile',
-                      style: const TextStyle(fontSize: 13)),
+                      style: const TextStyle(fontSize: RonicType.body)),
                   subtitle: Text(
                       saved.specifications?.name ??
                           'Panouri și datele controlerului',
-                      style: const TextStyle(fontSize: 12)),
+                      style: const TextStyle(fontSize: RonicType.caption)),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _openPanels(session)),
               if (sample != null) ...[
@@ -1538,7 +1567,9 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                     linked
                         ? 'Asociat cu bateria ta'
                         : 'Asociat cu altă baterie',
-                    style: TextStyle(fontSize: 12, color: context.tones.muted)),
+                    style: TextStyle(
+                        fontSize: RonicType.caption,
+                        color: context.tones.muted)),
                 if (sample?.hasAuxiliaryOutput == true &&
                     saved.batteryPort == null)
                   const Text('Alege ieșirea conectată la baterie din opțiuni.'),
@@ -1631,7 +1662,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('Anulează')),
+                      child: const Text('Renunță')),
                   FilledButton(
                       onPressed: () {
                         if (input.text.trim().isNotEmpty) {
@@ -1693,7 +1724,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(context, false),
-                      child: const Text('Anulează')),
+                      child: const Text('Renunță')),
                   FilledButton(
                       onPressed: () => Navigator.pop(context, true),
                       child: const Text('Elimină'))
@@ -1859,7 +1890,7 @@ class _MpptDevicePickerState extends State<MpptDevicePicker> {
           child: SizedBox(
         height: MediaQuery.sizeOf(context).height * .85,
         child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(RonicSpace.page),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const RonicMenuHeader(title: 'Conectează controlerul'),
@@ -1926,7 +1957,7 @@ class _MpptHistoryPageState extends State<MpptHistoryPage> {
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
                     return ListView(
-                        padding: const EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(RonicSpace.page),
                         children: [
                           EmptyStateCard(
                               icon: Icons.error_outline,
@@ -1964,7 +1995,7 @@ class _MpptHistoryPageState extends State<MpptHistoryPage> {
                   return ListView(
                       key: PageStorageKey(
                           'controller-history-${widget.device.id}'),
-                      padding: const EdgeInsets.all(20),
+                      padding: const EdgeInsets.all(RonicSpace.page),
                       children: [
                         Wrap(spacing: 8, runSpacing: 4, children: [
                           for (final h in [1, 24, 168, 720])

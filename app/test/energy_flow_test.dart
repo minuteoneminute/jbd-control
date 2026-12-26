@@ -101,7 +101,7 @@ void main() {
     await t.pumpWidget(page(false));
     await t.pumpAndSettle();
     expect(t.hasRunningAnimations, false);
-    expect(find.bySemanticsLabel('Baterie: ultima citire, date neactuale.'),
+    expect(find.bySemanticsLabel('Baterie: datele nu sunt actualizate.'),
         findsOneWidget);
     await t.pumpWidget(page(true));
     await t.pump(const Duration(milliseconds: 300));

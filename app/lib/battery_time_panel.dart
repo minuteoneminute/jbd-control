@@ -60,7 +60,7 @@ class _TimeTile extends StatelessWidget {
       decoration: BoxDecoration(
           color: context.tones.surface,
           border: Border.all(color: context.tones.outline.withOpacity(.3)),
-          borderRadius: BorderRadius.circular(16)),
+          borderRadius: BorderRadius.circular(RonicShape.card)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(charging ? Icons.battery_charging_full : Icons.battery_std_rounded,
             color: color, size: 18),
@@ -78,16 +78,18 @@ class _TimeTile extends StatelessWidget {
                   children: [
                     Text(charging ? 'Încărcare la 100%' : 'Descărcare la 0%',
                         style: const TextStyle(
-                            fontWeight: FontWeight.w600, fontSize: 12)),
+                            fontWeight: FontWeight.w700,
+                            fontSize: RonicType.caption)),
                     Text(estimate.label,
                         style: TextStyle(
                             color: color,
-                            fontSize: 18,
+                            fontSize: RonicType.section,
                             fontWeight: FontWeight.w700)),
                   ])),
           const SizedBox(height: 3),
           Text(estimate.explanation(charging: charging),
-              style: TextStyle(color: context.tones.muted, fontSize: 12)),
+              style: TextStyle(
+                  color: context.tones.muted, fontSize: RonicType.caption)),
         ])),
       ]));
 }

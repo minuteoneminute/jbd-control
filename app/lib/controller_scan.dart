@@ -103,10 +103,10 @@ class ControllerScanResults extends StatelessWidget {
               size: 20),
           title: Text(
               '${saved ?? (possible ? 'Controler posibil' : 'Dispozitiv Bluetooth')} · ${groups.code(result)}',
-              style: const TextStyle(fontSize: 13)),
+              style: const TextStyle(fontSize: RonicType.body)),
           subtitle: Text(
               '${saved == null ? 'Tip de confirmat' : 'Dispozitiv salvat'} · $signal',
-              style: const TextStyle(fontSize: 11)),
+              style: const TextStyle(fontSize: RonicType.caption)),
           trailing: const Icon(Icons.chevron_right, size: 18),
           enabled: !busy,
           onTap: () => onConnect(result));
@@ -117,12 +117,14 @@ class ControllerScanResults extends StatelessWidget {
         const Padding(
             padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Text('Controlere posibile',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+                style: TextStyle(
+                    fontSize: RonicType.caption, fontWeight: FontWeight.w700))),
         for (final result in groups.possible) device(result, possible: true),
         Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Text('Compatibilitatea se confirmă după conectare.',
-                style: TextStyle(fontSize: 11, color: context.tones.muted))),
+                style: TextStyle(
+                    fontSize: RonicType.caption, color: context.tones.muted))),
       ] else
         Padding(
             padding: const EdgeInsets.all(16),
@@ -132,14 +134,14 @@ class ControllerScanResults extends StatelessWidget {
                     : !searched
                         ? 'Apasă pe căutare pentru a găsi controlerul.'
                         : 'Nu am recunoscut încă un controler. Verifică dacă este pornit și disponibil pentru conectare.',
-                style: const TextStyle(fontSize: 12))),
+                style: const TextStyle(fontSize: RonicType.caption))),
       if (groups.other.isNotEmpty)
         ExpansionTile(
             key: const PageStorageKey('other-controller-scan-results'),
             title: Text('Alte dispozitive Bluetooth (${groups.other.length})',
-                style: const TextStyle(fontSize: 12)),
+                style: const TextStyle(fontSize: RonicType.caption)),
             subtitle: const Text('Dacă nu apare controlerul, verifică și aici.',
-                style: TextStyle(fontSize: 11)),
+                style: TextStyle(fontSize: RonicType.caption)),
             children: [
               for (final result in groups.other) device(result, possible: false)
             ]),

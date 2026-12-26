@@ -1,3 +1,11 @@
+# Ronic Smart Manager 1.7.10
+
+- Aspect unitar în întreaga aplicație: font Lato, dimensiuni comune pentru titluri, texte și valori, butoane și câmpuri aliniate, margini și colțuri consecvente. Textele mici au minimum 12 sp, iar zonele de atingere păstrează minimum 48 dp.
+- Culori adaptate temei luminoase și întunecate: încărcare verde, descărcare roșie, avertizări portocalii și stări inactive neutre. Diagrama sistemului folosește aceeași paletă. Câmpurile au contur clar la selectare și la erori.
+- Mesaje simplificate, inclusiv „Aplică modificările”, „Parametrii bateriei”, raportul bateriei și monitorizarea la distanță. Erorile de actualizare și stocare au explicații scurte; detaliile originale rămân accesibile separat. Jurnalul afișează rezultate clare, iar datele tehnice sunt păstrate în rapoarte.
+- Explicațiile statisticilor sunt disponibile în Ajutor, iar identificatorii și firmware-ul bateriilor monitorizate la distanță sunt în Detalii tehnice. Verificată afișarea pe ecrane mici, cu text mărit și în ambele teme.
+- Protecția prin parola Service, validarea parametrilor, reperul inițial, copiile de siguranță și verificarea modificărilor sunt păstrate.
+
 # Ronic Smart Manager 1.7.9
 
 - Valorile primei configurații salvate pe telefon apar ca reper „Inițial” lângă fiecare parametru. Reperul este separat pe baterie și rămâne neschimbat după modificări, recitire sau restaurare; data este disponibilă în explicații. Sunt valori citite la acel moment, fără presupunerea că reprezintă setările din fabrică.

@@ -74,32 +74,17 @@ class _TutorialStep {
 
 const _steps = [
   _TutorialStep(
-      appTagline,
-      'Bateria și energia solară, într-o singură aplicație. '
-      'Descoperă cum urmărești sistemul tău cu Ronic Smart Manager.'),
-  _TutorialStep(
-      'Începe cu bateria',
-      'Scanează și conectează bateria prin Bluetooth. Vezi nivelul de încărcare, '
-          'temperatura și energia disponibilă. Poți folosi aplicația și doar cu bateria.'),
-  _TutorialStep(
-      'Adaugă energia solară',
-      'Conectează controlerul solar și asociază-l cu bateria pe care o încarcă. '
-          'Graficul reunește fluxurile când ambele dispozitive au citiri actuale. '
-          'Dispozitivele independente își păstrează informațiile separate.'),
-  _TutorialStep(
-      'Detaliile, la o atingere',
-      'Atinge bateria sau controlerul din grafic ori din cardurile de dedesubt. '
-          'Ai acces la celule, temperaturi, configurare și comenzile disponibile.'),
-  _TutorialStep(
-      'Vezi cum evoluează energia',
-      'Deschide Istoric pentru grafice și evoluția măsurătorilor. '
-          'Alege perioada și urmărește valorile în timp. '
-          'Rapoartele și exporturile sunt disponibile din Setări.'),
-  _TutorialStep(
-      'Explorează în ritmul tău',
-      'Încearcă modul demo cu un sistem complet, grafice și comenzi simulate. '
-          'Schimbă scenariul între soare, nori, noapte și consum ridicat. '
-          'Poți relua acest ghid oricând din Setări.'),
+      appTagline, 'Urmărește bateria și energia solară dintr-un singur loc.'),
+  _TutorialStep('Începe cu bateria',
+      'Conectează bateria prin Bluetooth sau scanează eticheta QR. Vezi nivelul, temperatura și energia disponibilă.'),
+  _TutorialStep('Adaugă energia solară',
+      'Conectează controlerul solar și alege bateria pe care o încarcă. Vei vedea fluxurile de energie în Sistem.'),
+  _TutorialStep('Detaliile, la o atingere',
+      'Atinge bateria sau controlerul pentru celule, temperaturi, configurare și comenzi.'),
+  _TutorialStep('Vezi cum evoluează energia',
+      'În Istoric găsești graficele, rapoartele și măsurătorile salvate. Alege perioada care te interesează.'),
+  _TutorialStep('Explorează în ritmul tău',
+      'Încearcă un sistem simulat și schimbă scenariile. Poți redeschide ghidul oricând din Setări.'),
 ];
 
 class RonicTutorialPage extends StatefulWidget {
@@ -134,14 +119,15 @@ class _RonicTutorialPageState extends State<RonicTutorialPage> {
                     key: const Key('tutorial-skip'),
                     onPressed: () => _close(TutorialAction.start),
                     child: const Text('Sari peste',
-                        style: TextStyle(fontSize: 12))),
+                        style: TextStyle(fontSize: RonicType.caption))),
                 const SizedBox(width: 8),
               ]),
           body: SafeArea(
               top: false,
               child: Column(children: [
                 Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 10),
+                    padding: const EdgeInsets.fromLTRB(
+                        RonicSpace.page, 6, RonicSpace.page, 10),
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -151,7 +137,7 @@ class _RonicTutorialPageState extends State<RonicTutorialPage> {
                                   'Pasul ${step + 1} din ${_steps.length}',
                                   key: const Key('tutorial-progress'),
                                   style: TextStyle(
-                                      fontSize: 11,
+                                      fontSize: RonicType.caption,
                                       color: context.tones.muted))),
                           const SizedBox(height: 8),
                           ExcludeSemantics(
@@ -178,7 +164,8 @@ class _RonicTutorialPageState extends State<RonicTutorialPage> {
                             : const Duration(milliseconds: 180),
                         child: SingleChildScrollView(
                             key: ValueKey('tutorial-step-$step'),
-                            padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                            padding: const EdgeInsets.fromLTRB(
+                                RonicSpace.page, 4, RonicSpace.page, 12),
                             child: Center(
                                 child: ConstrainedBox(
                                     constraints:
@@ -191,31 +178,22 @@ class _RonicTutorialPageState extends State<RonicTutorialPage> {
                                           const SizedBox(height: 12),
                                           Text(_steps[step].title,
                                               key: const Key('tutorial-title'),
-                                              style: TextStyle(
-                                                  fontSize:
-                                                      MediaQuery.sizeOf(context)
-                                                                  .height <
-                                                              640
-                                                          ? 19
-                                                          : 21,
+                                              style: const TextStyle(
+                                                  fontSize: RonicType.heading,
                                                   height: 1.15,
-                                                  fontWeight: FontWeight.w600)),
+                                                  fontWeight: FontWeight.w700)),
                                           const SizedBox(height: 12),
                                           Text(_steps[step].text,
                                               key: const Key(
                                                   'tutorial-description'),
                                               style: TextStyle(
-                                                  fontSize:
-                                                      MediaQuery.sizeOf(context)
-                                                                  .height <
-                                                              640
-                                                          ? 12
-                                                          : 13,
+                                                  fontSize: RonicType.body,
                                                   height: 1.45,
                                                   color: context.tones.muted)),
                                         ])))))),
                 Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                    padding: const EdgeInsets.fromLTRB(
+                        RonicSpace.page, 8, RonicSpace.page, 16),
                     child: Center(
                         child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 480),
@@ -265,7 +243,7 @@ class _TutorialArt extends StatelessWidget {
   Widget build(BuildContext context) {
     final at = DateTime(2026, 6, 1, 12);
     final compact = MediaQuery.sizeOf(context).height < 640;
-    final previewHeight = compact ? 112.0 : 180.0;
+    final previewHeight = compact ? 104.0 : 180.0;
     return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(14),
@@ -335,7 +313,8 @@ class _TutorialArt extends StatelessWidget {
                                     horizontal: 8, vertical: 10),
                                 decoration: BoxDecoration(
                                     color: context.tones.surface,
-                                    borderRadius: BorderRadius.circular(12)),
+                                    borderRadius: BorderRadius.circular(
+                                        RonicShape.control)),
                                 child: Row(children: [
                                   Icon(item.$1,
                                       size: 20,
@@ -343,8 +322,8 @@ class _TutorialArt extends StatelessWidget {
                                   const SizedBox(width: 6),
                                   Expanded(
                                       child: Text(item.$2,
-                                          style:
-                                              const TextStyle(fontSize: 11))),
+                                          style: const TextStyle(
+                                              fontSize: RonicType.caption))),
                                 ]))),
                     ])),
           if (step == 4) ...[
@@ -363,12 +342,12 @@ class _TutorialArt extends StatelessWidget {
           if (step == 5) ...[
             const SizedBox(height: 6),
             Icon(Icons.play_circle_outline,
-                size: compact ? 36 : 60, color: context.tones.accentGreen),
+                size: compact ? 28 : 60, color: context.tones.accentGreen),
             const SizedBox(height: 10),
-            Text('Sistem complet în modul demo',
+            const Text('Sistem complet în modul demo',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                    fontSize: compact ? 12 : 14, fontWeight: FontWeight.w600)),
+                    fontSize: RonicType.body, fontWeight: FontWeight.w700)),
             const SizedBox(height: 14),
             Wrap(
                 spacing: 6,
@@ -387,18 +366,22 @@ class _TutorialArt extends StatelessWidget {
                             horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
                             color: context.tones.surface,
-                            borderRadius: BorderRadius.circular(10)),
+                            borderRadius:
+                                BorderRadius.circular(RonicShape.control)),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           Icon(item.$1,
                               size: 14, color: context.tones.accentOrange),
                           const SizedBox(width: 4),
-                          Text(item.$2, style: const TextStyle(fontSize: 10)),
+                          Text(item.$2,
+                              style:
+                                  const TextStyle(fontSize: RonicType.caption)),
                         ])),
                 ]),
           ],
           const SizedBox(height: 10),
           Text(step == 5 ? 'Date și comenzi simulate' : 'Exemplu de afișare',
-              style: TextStyle(fontSize: 10, color: context.tones.muted)),
+              style: TextStyle(
+                  fontSize: RonicType.caption, color: context.tones.muted)),
         ]));
   }
 
@@ -406,7 +389,9 @@ class _TutorialArt extends StatelessWidget {
       Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(Icons.circle, size: 7, color: color),
         const SizedBox(width: 6),
-        Text(label, style: TextStyle(fontSize: 11, color: context.tones.muted)),
+        Text(label,
+            style: TextStyle(
+                fontSize: RonicType.caption, color: context.tones.muted)),
       ]);
 }
 

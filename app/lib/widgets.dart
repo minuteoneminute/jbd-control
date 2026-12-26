@@ -20,11 +20,12 @@ class InformationGroup extends StatelessWidget {
       child: RememberedExpansionTile(
           preferenceKey: 'information-group-$title',
           title: Text(title,
-              style:
-                  const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              style: const TextStyle(
+                  fontSize: RonicType.body, fontWeight: FontWeight.w700)),
           subtitle: subtitle == null
               ? null
-              : Text(subtitle!, style: const TextStyle(fontSize: 12)),
+              : Text(subtitle!,
+                  style: const TextStyle(fontSize: RonicType.caption)),
           children: children));
 }
 
@@ -39,12 +40,13 @@ class Notice extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
           color: color.withOpacity(.08),
-          borderRadius: BorderRadius.circular(14)),
+          borderRadius: BorderRadius.circular(RonicShape.control)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(icon, color: color, size: 18),
         const SizedBox(width: 10),
         Expanded(
-            child: Text(text, style: TextStyle(color: color, fontSize: 12)))
+            child: Text(text,
+                style: TextStyle(color: color, fontSize: RonicType.body)))
       ]));
 }
 
@@ -53,11 +55,13 @@ Widget section(String title, {String? trailing}) => Builder(
           Expanded(
               child: Text(title,
                   style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w600))),
+                      fontSize: RonicType.section,
+                      fontWeight: FontWeight.w700))),
           if (trailing != null)
             Text(trailing,
-                style:
-                    TextStyle(color: context.tones.accentGreen, fontSize: 12))
+                style: TextStyle(
+                    color: context.tones.accentGreen,
+                    fontSize: RonicType.caption))
         ]));
 Widget detail(String label, String value) => Builder(
     builder: (context) => Padding(
@@ -65,27 +69,29 @@ Widget detail(String label, String value) => Builder(
         child: Row(children: [
           Expanded(
               child: Text(label,
-                  style: TextStyle(color: context.tones.muted, fontSize: 13))),
+                  style: TextStyle(
+                      color: context.tones.muted, fontSize: RonicType.body))),
           const SizedBox(width: 16),
           Expanded(
               child: Text(value,
                   textAlign: TextAlign.end,
                   style: const TextStyle(
-                      fontSize: 13,
+                      fontSize: RonicType.body,
                       fontFeatures: [FontFeature.tabularFigures()])))
         ])));
 Widget status(String title, bool enabled) => Builder(
     builder: (context) =>
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title,
-              style: TextStyle(color: context.tones.muted, fontSize: 12)),
+              style: TextStyle(
+                  color: context.tones.muted, fontSize: RonicType.caption)),
           const SizedBox(height: 6),
           Text(enabled ? 'Activ' : 'Oprit',
               style: TextStyle(
                   color: enabled
                       ? context.tones.accentGreen
                       : context.tones.warning,
-                  fontWeight: FontWeight.w600))
+                  fontWeight: FontWeight.w700))
         ]));
 Widget metric(
         String label, String value, String unit, IconData icon, double width,
@@ -112,14 +118,14 @@ Widget metric(
                                     child: Text(label,
                                         style: TextStyle(
                                             color: color ?? context.tones.muted,
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600))),
+                                            fontSize: RonicType.caption,
+                                            fontWeight: FontWeight.w700))),
                               ]),
                           const SizedBox(height: 8),
                           FittedBox(
                               fit: BoxFit.scaleDown,
                               child: MeasurementValue(value, unit,
-                                  size: 20, color: color)),
+                                  size: RonicType.value, color: color)),
                         ])))));
 String dateTime(DateTime t) =>
     '${t.day.toString().padLeft(2, '0')}.${t.month.toString().padLeft(2, '0')} ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';

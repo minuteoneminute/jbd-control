@@ -73,7 +73,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Configurația bateriei'), findsOneWidget);
     expect(find.text('Mod Service'), findsOneWidget);
-    expect(find.text('Parametri și protecții V12'), findsOneWidget);
+    expect(find.text('Parametrii bateriei'), findsOneWidget);
     expect(find.text('Nicio baterie selectată'), findsOneWidget);
     expect(find.text('Smart Manager'), findsOneWidget);
     expect(
@@ -89,7 +89,7 @@ void main() {
             .widget<ListTile>(find.widgetWithText(ListTile, 'Alerte'))
             .enabled,
         false);
-    expect(find.text('Parametri și protecții V12'), findsNothing);
+    expect(find.text('Parametrii bateriei'), findsNothing);
     expect(tester.takeException(), isNull);
     await capture(tester, key, 'control');
     await tester.pumpWidget(const SizedBox());
@@ -216,8 +216,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Config').last);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Parametri și protecții V12'));
-    await tester.tap(find.text('Parametri și protecții V12'));
+    await tester.ensureVisible(find.text('Parametrii bateriei'));
+    await tester.tap(find.text('Parametrii bateriei'));
     await tester.pumpAndSettle();
     expect(find.byType(ParameterPage), findsOneWidget);
     expect(c.parameterValues.length, 32);

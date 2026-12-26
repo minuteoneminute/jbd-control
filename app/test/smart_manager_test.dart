@@ -155,7 +155,9 @@ void main() {
     await t.pumpWidget(JbdApp(controller: b, mpptController: m));
     await t.pumpAndSettle();
     expect(find.byIcon(Icons.add_circle_outline), findsNothing);
-    await t.tap(find.text('Scanează și conectează bateria'));
+    expect(t.getRect(find.text('Conectează bateria')).bottom,
+        lessThan(t.getRect(find.byType(NavigationBar)).top));
+    await t.tap(find.text('Conectează bateria'));
     await t.pumpAndSettle();
     expect(find.byType(DeviceSheet), findsOneWidget);
     await t.binding.handlePopRoute();

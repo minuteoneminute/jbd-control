@@ -21,7 +21,8 @@ class MpptSettingsPage extends StatelessWidget {
                 textScaler: MediaQuery.textScalerOf(context)),
             body: SafeArea(
                 child: DefaultTextStyle.merge(
-                    style: const TextStyle(fontSize: 12, height: 1.35),
+                    style: const TextStyle(
+                        fontSize: RonicType.caption, height: 1.35),
                     child:
                         ListView(padding: const EdgeInsets.all(16), children: [
                       const SizedBox(height: 16),
