@@ -1,5 +1,9 @@
 # Ronic Smart Manager
 
+Versiunea **1.7.12** simplifică lista pentru o singură baterie: căutarea apare de la două baterii, iar filtrul de locație apare numai dacă există grupuri diferite, inclusiv baterii fără locație. Căutarea și filtrul ascunse nu elimină bateria rămasă din listă. La text mărit, butoanele de adăugare se așază pe un rând fiecare, iar bara de navigare primește spațiu suplimentar.
+
+Din notificare, **Vezi bateria** deschide ecranul complet al bateriei respective. Fără conexiune, sunt disponibile valorile salvate. Înlocuirea unei conexiuni active cere confirmare, iar navigarea continuă după conectarea reușită. Dacă există ecrane deschise, revenirea la baterie cere confirmarea închiderii lor și avertizează despre modificările nesalvate; renunțarea păstrează formularul. Protecția Service la schimbarea bateriei se păstrează.
+
 Versiunea **1.7.11** deschide din notificare bateria și mesajul corespunzător, fără să schimbe automat conexiunea sau să închidă un formular nesalvat. În **Dispozitive → Detalii → Locație și preferată** poți organiza bateriile; lista permite căutare după nume, locație sau MAC și filtrare după locație. Preferata apare prima. Organizarea nu modifică BMS-ul.
 
 **Setări → Asistență → Ajutor pentru conectare** explică pașii pentru Bluetooth, permisiuni, scanare și reîncercare. **Verificare în teren** păstrează o listă de probe confirmate de utilizator și observații automate separate, fără să trimită comenzi suplimentare bateriei. Raportul JSON se salvează și se exportă la cerere; sunt păstrate ultimele 20 de verificări și 100 de observații per verificare. Rezultatele rămân „În așteptare” până la confirmarea utilizatorului. Sunt necesare probe fizice lângă baterii pentru validarea QR-ului, reconectării, funcționării în fundal, notificărilor, încălzirii și modelelor vechi. Fișa Service PDF pentru client rămâne pentru o versiune viitoare.

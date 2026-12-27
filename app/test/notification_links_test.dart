@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jbd_companion/controller.dart';
+import 'package:jbd_companion/connection_options.dart';
+import 'package:jbd_companion/manager_navigation.dart';
 import 'package:jbd_companion/mppt_controller.dart';
 import 'package:jbd_companion/notification_links.dart';
 import 'package:jbd_companion/notification_page.dart';
@@ -37,6 +39,37 @@ Future<void> tapNotification(Map<String, dynamic> value) async {
 class LockedDraftService extends ServiceAccess {
   @override
   bool get unlocked => true;
+}
+
+class AlertNavigationController extends BmsController {
+  final connections = <String>[];
+  BatteryConnectionOptions? lastOptions;
+  bool failConnection = false;
+  AlertNavigationController({super.service})
+      : super(store: MemoryStore(), automaticPolling: false);
+  @override
+  Future<void> connect(String id, String name,
+      {bool simulated = false,
+      bool retry = false,
+      BatteryConnectionOptions? connectionOptions}) async {
+    connections.add(id);
+    lastOptions = connectionOptions;
+    if (failConnection) throw StateError('Test connection failure');
+    selected = batteries.firstWhere((b) => b.id == id);
+    connected = true;
+    sample = reading(DateTime.now(), soc: 51);
+    await preferences();
+  }
+}
+
+Future<void> pressView(WidgetTester t) async {
+  final button = find.byKey(const Key('notification-view'));
+  await t.scrollUntilVisible(button, 100,
+      scrollable: find.byType(Scrollable).first);
+  await Scrollable.ensureVisible(t.element(button), alignment: .5);
+  await t.pumpAndSettle();
+  await t.tap(button);
+  await t.pumpAndSettle();
 }
 
 void main() {
@@ -143,6 +176,10 @@ void main() {
   testWidgets(
       'Warm tap preserves the previous draft route and does not unlock Service',
       (t) async {
+    await binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => binding.setSurfaceSize(null));
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
     final c = BmsController(store: MemoryStore(), automaticPolling: false)
       ..ready = true;
     c.selected = SavedBattery('A', 'Bateria A');
@@ -171,14 +208,103 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(BatteryNotificationPage), findsOneWidget);
     expect(c.service.unlocked, false);
+    await pressView(t);
+    expect(find.text('Revii la pagina bateriei?'), findsOneWidget);
+    await t.tap(find.text('Renunță'));
+    await t.pumpAndSettle();
+    expect(find.byType(BatteryNotificationPage), findsOneWidget);
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     expect(find.text('123.45'), findsOneWidget);
+    await tapNotification(payload('warm-again', 'A'));
+    await t.pumpAndSettle();
+    await pressView(t);
+    await t.tap(find.text('Deschide bateria'));
+    await t.pumpAndSettle();
+    expect(find.byType(BatteryNotificationPage), findsNothing);
+    expect(find.byKey(const Key('draft')), findsNothing);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(c.selected!.id, 'A');
+    expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox());
     links.dispose();
     c.dispose();
     m.dispose();
   });
+  for (final scenario in ['same', 'offline', 'switch', 'failure', 'blocked']) {
+    testWidgets('View opens exactly the requested workspace safely: $scenario',
+        (t) async {
+      final c = AlertNavigationController(
+          service: scenario == 'blocked' ? LockedDraftService() : null)
+        ..ready = true
+        ..connected = scenario != 'offline'
+        ..failConnection = scenario == 'failure';
+      const options = BatteryConnectionOptions(
+          ConnectionProtocol.bmsMonitoring10,
+          preferResponse: true);
+      final a = SavedBattery('A', 'Bateria A', connectionOptions: options);
+      final b = SavedBattery('B', 'Bateria B');
+      c.batteries.addAll([a, b]);
+      c.selected = scenario == 'same' ? a : b;
+      if (c.connected) c.sample = reading(DateTime.now(), soc: 99);
+      await c.store.add('A', reading(DateTime.now(), soc: 7));
+      final m = MpptController(store: MemoryMpptStore());
+      await m.initialize();
+      initial = payload('view-$scenario', 'A');
+      final links = NotificationLinks(supported: true);
+      final opened = <ManagerBatterySection>[];
+      await t.pumpWidget(MaterialApp(
+          theme: ronicTheme(),
+          home: SmartManagerHome(
+              battery: c,
+              mppt: m,
+              notificationLinks: links,
+              onBatterySection: opened.add,
+              batteryPage: (c, _) => Text('Ecran complet ${c.selected?.id}',
+                  key: const Key('workspace')))));
+      await t.pumpAndSettle();
+      expect(find.byType(BatteryNotificationPage), findsOneWidget);
+      if (scenario == 'blocked') {
+        expect(
+            t
+                .widget<FilledButton>(
+                    find.byKey(const Key('notification-view')))
+                .onPressed,
+            isNull);
+      } else {
+        await pressView(t);
+        expect(find.text('Revii la pagina bateriei?'), findsNothing);
+        if (scenario == 'switch' || scenario == 'failure') {
+          expect(find.text('Schimbă bateria conectată?'), findsOneWidget);
+          expect(c.connections, isEmpty);
+          await t.tap(find.text('Conectează').last);
+          await t.pumpAndSettle();
+          expect(c.connections, ['A']);
+          expect(c.lastOptions, options);
+        }
+      }
+      if (scenario == 'blocked' || scenario == 'failure') {
+        expect(opened, isEmpty);
+        expect(find.byType(BatteryNotificationPage), findsOneWidget);
+        expect(find.byKey(const Key('workspace')), findsNothing);
+      } else {
+        expect(opened, [ManagerBatterySection.information]);
+        expect(find.byType(BatteryNotificationPage), findsNothing);
+        expect(find.text('Ecran complet A'), findsOneWidget);
+        expect(c.selected!.id, 'A');
+        if (scenario != 'switch') expect(c.connections, isEmpty);
+        if (scenario == 'offline') {
+          expect(c.connected, false);
+          expect(c.sample!.soc, 7);
+        }
+      }
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+      links.dispose();
+      c.dispose();
+      m.dispose();
+    });
+  }
   testWidgets(
       'Other-battery alert cannot change connections while Service is unlocked',
       (t) async {
@@ -196,7 +322,7 @@ void main() {
             target: BatteryNotificationTarget.parse(payload('x', 'A'))!)));
     await t.pumpAndSettle();
     final button = find.byKey(const Key('notification-connect'));
-    expect(t.widget<FilledButton>(button).onPressed, isNull);
+    expect(t.widget<OutlinedButton>(button).onPressed, isNull);
     expect(find.text('Închide modul Service înainte de a schimba bateria.'),
         findsOneWidget);
     expect(c.selected!.id, 'B');

@@ -160,11 +160,82 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const Key('saved-battery-A')), findsOneWidget);
     expect(find.byKey(const Key('saved-battery-B')), findsNothing);
+    await t.enterText(find.byKey(const Key('battery-search')), 'brasov');
+    await t.pumpAndSettle();
+    expect(find.text('Nicio baterie găsită'), findsOneWidget);
+    c.batteries.removeWhere((b) => b.id == 'B');
+    await c.preferences();
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('battery-search')), findsNothing);
+    expect(find.byKey(const Key('battery-location-filter')), findsNothing);
+    expect(find.byKey(const Key('saved-battery-A')), findsOneWidget);
+    expect(c.selected!.id, 'A');
+    expect(c.connected, true);
+    await t.pumpWidget(const SizedBox());
+    c.dispose();
+    m.dispose();
+  });
+  testWidgets('Location filtering appears only when there are distinct groups',
+      (t) async {
+    final c = BmsController(store: MemoryStore(), automaticPolling: false)
+      ..ready = true;
+    c.batteries.addAll([
+      SavedBattery('A', 'A', location: 'Atelier'),
+      SavedBattery('B', 'B', location: 'Atelier')
+    ]);
+    final m = MpptController(store: MemoryMpptStore());
+    await m.initialize();
+    await t.pumpWidget(MaterialApp(
+        theme: ronicTheme(),
+        home: SmartManagerHome(
+            battery: c, mppt: m, batteryPage: (_, __) => const SizedBox())));
+    await t.pumpAndSettle();
+    await rootTab(t, 'Dispozitive');
+    expect(find.byKey(const Key('battery-search')), findsOneWidget);
+    expect(find.byKey(const Key('battery-location-filter')), findsNothing);
+    c.batteries.last.location = '';
+    await c.preferences();
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('battery-location-filter')), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     c.dispose();
     m.dispose();
   });
   for (final brightness in Brightness.values) {
+    testWidgets('One battery stays compact at 200% text: $brightness',
+        (t) async {
+      await binding.setSurfaceSize(const Size(320, 568));
+      addTearDown(() => binding.setSurfaceSize(null));
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      final c = BmsController(store: MemoryStore(), automaticPolling: false)
+        ..ready = true;
+      c.selected = SavedBattery('A', 'Bateria din autorulotă',
+          location: 'Brașov', favorite: true);
+      c.batteries.add(c.selected!);
+      final m = MpptController(store: MemoryMpptStore());
+      await m.initialize();
+      final key = GlobalKey();
+      await t.pumpWidget(RepaintBoundary(
+          key: key,
+          child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: ronicTheme(brightness: brightness),
+              home: SmartManagerHome(
+                  battery: c,
+                  mppt: m,
+                  batteryPage: (_, __) => const SizedBox()))));
+      await t.pumpAndSettle();
+      await rootTab(t, 'Dispozitive');
+      expect(find.byKey(const Key('battery-search')), findsNothing);
+      expect(find.byKey(const Key('battery-location-filter')), findsNothing);
+      expect(find.byKey(const Key('saved-battery-A')), findsOneWidget);
+      await capture(t, key, 'single_battery_${brightness.name}');
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+      c.dispose();
+      m.dispose();
+    });
     testWidgets(
         'Organization and help remain usable at 320px with 200% text: $brightness',
         (t) async {

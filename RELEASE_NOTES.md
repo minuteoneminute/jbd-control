@@ -1,3 +1,10 @@
+# Ronic Smart Manager 1.7.12
+
+- Listă simplă pentru o singură baterie: căutarea și filtrul de locație sunt ascunse. Căutarea apare de la două baterii, iar filtrul numai dacă există locații diferite sau baterii fără locație. Un filtru ascuns nu poate ascunde bateria rămasă.
+- „Vezi bateria” din alertă deschide ecranul complet al bateriei corespunzătoare, inclusiv cu valorile locale când bateria este deconectată. Schimbarea conexiunii cere confirmare și deschide pagina numai după conectarea reușită. Protocoalele salvate sunt păstrate.
+- Deschiderea notificării păstrează ecranele și formularele existente. Butonul „Vezi bateria” cere confirmare înainte de a închide alte ecrane și avertizează despre modificările nesalvate; renunțarea păstrează formularul. Modul Service deblocat împiedică schimbarea bateriei din alertă.
+- Dispunere adaptată textului mărit: butoanele de adăugare trec pe o singură coloană, bara de navigare are înălțime suficientă, iar confirmările pot fi derulate pe ecrane mici. Verificări în ambele teme, inclusiv la 200%.
+
 # Ronic Smart Manager 1.7.11
 
 - Atingerea unei notificări deschide bateria și mesajul exact, inclusiv la pornirea aplicației. Sunt afișate numai măsurătorile acelei baterii. Conexiunea curentă și formularele nesalvate sunt păstrate; schimbarea unei baterii conectate cere confirmare, iar modul Service deblocat împiedică schimbarea din alertă.

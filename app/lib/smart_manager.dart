@@ -100,10 +100,25 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
       if (!mounted || !battery.ready) return;
       final target = links.pending;
       if (target == null) return;
-      Navigator.of(context).push(MaterialPageRoute<void>(
+      final navigator = Navigator.of(context);
+      final home = ModalRoute.of(context);
+      final confirmClosingScreens = home?.isCurrent != true;
+      navigator.push(MaterialPageRoute<void>(
           settings: RouteSettings(
               name: 'battery-alert/${target.device}/${target.kind}'),
-          builder: (_) => BatteryNotificationPage(c: battery, target: target)));
+          builder: (_) => BatteryNotificationPage(
+              c: battery,
+              target: target,
+              confirmClosingScreens: confirmClosingScreens,
+              onViewBattery: home == null
+                  ? null
+                  : () {
+                      if (!mounted || battery.selected?.id != target.device) {
+                        return;
+                      }
+                      navigator.popUntil((route) => route == home);
+                      _batteryInformation();
+                    })));
       unawaited(links.handled(target));
       _notificationChanged();
     });
@@ -593,7 +608,14 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                                             ]))),
                               ]))),
                   bottomNavigationBar: NavigationBar(
-                      height: 60,
+                      height: MediaQuery.textScalerOf(context)
+                                  .scale(RonicType.caption) >
+                              16
+                          ? 48 +
+                              MediaQuery.textScalerOf(context)
+                                      .scale(RonicType.caption) *
+                                  2.5
+                          : 60,
                       selectedIndex: _tab,
                       onDestinationSelected: _selectTab,
                       destinations: const [
@@ -824,30 +846,44 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
         .toSet()
         .toList()
       ..sort();
-    final filter = _batteryLocation == 'none' ||
+    final showSearch = saved.length > 1;
+    final showLocationFilter =
+        showSearch && saved.map((b) => b.location).toSet().length > 1;
+    final validFilter = _batteryLocation == 'none' ||
             _batteryLocation == 'all' ||
             locations.any((v) => 'loc:$v' == _batteryLocation)
         ? _batteryLocation
         : 'all';
-    final visible =
-        organizedBatteries(saved, query: _batterySearch, location: filter);
+    final filter = showLocationFilter ? validFilter : 'all';
+    final visible = organizedBatteries(saved,
+        query: showSearch ? _batterySearch : '', location: filter);
     return _list('devices', [
-      Row(children: [
-        Expanded(
-            child: OutlinedButton.icon(
-                onPressed: battery.ready ? _connectBattery : null,
-                icon: const Icon(Icons.battery_charging_full, size: 18),
-                label: const Text('Baterie'))),
-        const SizedBox(width: 10),
-        Expanded(
-            child: OutlinedButton.icon(
-                key: const Key('add-controller'),
-                onPressed: mppt.ready ? _addMppt : null,
-                icon: const Icon(Icons.solar_power_outlined, size: 18),
-                label: const Text('Controler'))),
-      ]),
+      LayoutBuilder(builder: (context, box) {
+        final twoColumns = box.maxWidth >=
+            2 *
+                    (MediaQuery.textScalerOf(context).scale(RonicType.body) *
+                            5 +
+                        64) +
+                10;
+        final width = twoColumns ? (box.maxWidth - 10) / 2 : box.maxWidth;
+        return Wrap(spacing: 10, runSpacing: 10, children: [
+          SizedBox(
+              width: width,
+              child: OutlinedButton.icon(
+                  onPressed: battery.ready ? _connectBattery : null,
+                  icon: const Icon(Icons.battery_charging_full, size: 18),
+                  label: const Text('Baterie'))),
+          SizedBox(
+              width: width,
+              child: OutlinedButton.icon(
+                  key: const Key('add-controller'),
+                  onPressed: mppt.ready ? _addMppt : null,
+                  icon: const Icon(Icons.solar_power_outlined, size: 18),
+                  label: const Text('Controler'))),
+        ]);
+      }),
       const SizedBox(height: 16),
-      if (saved.isNotEmpty) ...[
+      if (showSearch) ...[
         TextField(
             key: const Key('battery-search'),
             controller: _batterySearchController,
@@ -865,7 +901,7 @@ class _SmartManagerHomeState extends State<SmartManagerHome> {
                           setState(() => _batterySearch = '');
                         },
                         icon: const Icon(Icons.close)))),
-        if (locations.isNotEmpty) ...[
+        if (showLocationFilter) ...[
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
               key: const Key('battery-location-filter'),

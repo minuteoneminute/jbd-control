@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'Notificările deschid bateria și mesajul corespunzător, fără schimbarea automată a conexiunii. Bateriile salvate au locație, căutare, filtru și preferată. Ajutor pentru conectare în Asistență și lângă erorile Bluetooth. Verificare în teren cu rezultate confirmate de utilizator, observații automate separate, istoric și export JSON. Probele fizice se efectuează lângă baterii. Protecțiile Service și formularele nesalvate se păstrează.'}
+    'notes': 'Listă simplificată pentru o singură baterie; căutarea și filtrul apar când sunt utile. Vezi bateria din alertă deschide direct ecranul complet, inclusiv valorile salvate fără conexiune. Schimbarea conexiunii și închiderea ecranelor cu modificări nesalvate cer confirmare. Butoane și navigare adaptate textului mărit. Protecțiile Service se păstrează.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'
