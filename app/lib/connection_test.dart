@@ -417,7 +417,10 @@ class ConnectionTestRunner extends ChangeNotifier {
             .withCells(JbdProtocol.cells(cells.data));
       } else {
         sample = await link.readTelemetry();
-        if (sample.sourceProtocol != 'bmsMonitoring') {
+        if (sample.sourceProtocol !=
+            (options.protocol == ConnectionProtocol.bestway
+                ? 'bestway'
+                : 'bmsMonitoring')) {
           throw const FormatException(
               'Telemetrie incompatibilă cu profilul încercat.');
         }
@@ -433,6 +436,10 @@ class ConnectionTestRunner extends ChangeNotifier {
         return true;
       }
       report!.data['sample'] = sample.toJson();
+      if (sample.sourceProtocol == 'bestway') {
+        report!.data['bestwayIdentity'] = link.telemetryDiagnostic['identity'];
+        report!.data['bestwayProtocol'] = link.telemetryDiagnostic;
+      }
       report!.data['successfulConnection'] = BatteryConnectionOptions(
               options.protocol,
               preferResponse: !link.withoutResponse)
@@ -591,7 +598,10 @@ class ConnectionTestRunner extends ChangeNotifier {
               .withCells(JbdProtocol.cells(cells.data));
         } else {
           sample = await link.readTelemetry();
-          if (sample.sourceProtocol != 'bmsMonitoring') {
+          if (sample.sourceProtocol !=
+              (options.protocol == ConnectionProtocol.bestway
+                  ? 'bestway'
+                  : 'bmsMonitoring')) {
             throw const FormatException('Telemetrie incompatibilă.');
           }
         }

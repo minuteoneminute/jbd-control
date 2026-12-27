@@ -161,6 +161,7 @@ class BatterySample {
   final double voltage, current, remaining, capacity;
   final int cycles, soc, balance, protections, fet, cellCount;
   final List<double> temperatures, cells;
+  final List<double> mosTemperatures;
   final String firmware, production;
   final String sourceProtocol;
   final List<String> additionalAlarms;
@@ -180,11 +181,32 @@ class BatterySample {
       required this.production,
       required this.temperatures,
       this.cells = const [],
+      this.mosTemperatures = const [],
       this.sourceProtocol = 'jbd',
       this.additionalAlarms = const []});
   double get power => voltage * current;
   bool get chargingEnabled => fet & 1 != 0;
   bool get dischargingEnabled => fet & 2 != 0;
+  BatterySample withProtocol(String protocol, {String? firmware}) =>
+      BatterySample(
+          time: time,
+          voltage: voltage,
+          current: current,
+          remaining: remaining,
+          capacity: capacity,
+          cycles: cycles,
+          soc: soc,
+          balance: balance,
+          protections: protections,
+          fet: fet,
+          cellCount: cellCount,
+          firmware: firmware ?? this.firmware,
+          production: production,
+          temperatures: temperatures,
+          mosTemperatures: mosTemperatures,
+          cells: cells,
+          sourceProtocol: protocol,
+          additionalAlarms: additionalAlarms);
   // JBD General Protocol V12, basic information: FET status bit 3.
   bool get heatingActive => sourceProtocol == 'jbd' && fet & 0x08 != 0;
   List<String> get alarms => [
@@ -212,6 +234,7 @@ class BatterySample {
         firmware: firmware,
         production: production,
         temperatures: temperatures,
+        mosTemperatures: mosTemperatures,
         cells: List.unmodifiable(values),
         sourceProtocol: sourceProtocol,
         additionalAlarms: additionalAlarms);
@@ -232,6 +255,7 @@ class BatterySample {
         'firmware': firmware,
         'production': production,
         'temperatures': temperatures,
+        if (mosTemperatures.isNotEmpty) 'mosTemperatures': mosTemperatures,
         'cells': cells,
         if (sourceProtocol != 'jbd') 'sourceProtocol': sourceProtocol,
         if (additionalAlarms.isNotEmpty) 'additionalAlarms': additionalAlarms,
@@ -254,6 +278,9 @@ class BatterySample {
           .map((v) => (v as num).toDouble())
           .toList(),
       cells: (j['cells'] as List).map((v) => (v as num).toDouble()).toList(),
+      mosTemperatures: (j['mosTemperatures'] as List? ?? const [])
+          .map((v) => (v as num).toDouble())
+          .toList(),
       sourceProtocol: j['sourceProtocol'] as String? ?? 'jbd',
       additionalAlarms: (j['additionalAlarms'] as List? ?? const [])
           .map((v) => v as String)

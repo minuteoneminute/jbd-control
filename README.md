@@ -1,5 +1,9 @@
 # Ronic Smart Manager
 
+**1.8.0 — Bestway:** integrare în fluxul normal pentru unitatea `FC:45:C3:86:8B:BD`, model live `BWBM-628-4S-150A-01K1611-A1`: telemetrie, reconectare, comenzi MOS independente cu recitire și redenumire Bluetooth legacy pe FFE2. Limita numelui este de 12 caractere ASCII; succesul cere nume memorat, anunț Bluetooth nou și reconectare verificată. FFE0/FFE1 sau numele JDY-23 nu acordă acces la scriere. Capacitatea configurată BMS (~141,7 Ah) rămâne separată de declarația proprietarului (200 Ah), fără modificări automate sau presupunerea unei capacități reale măsurate. Parametrii Service, calibrarea și firmware-ul Bestway nu se scriu; încălzirea, balansarea și Wi-Fi nu sunt funcții confirmate pe această unitate.
+
+Referința AWT are verificări hardware existente la 0 A și redenumire verificată prin PC. **Integrarea Ronic de față este testată cu cadre capturate și simulatorul Bluetooth; verificarea pe telefon rămâne necesară.** Detalii, limite și pașii de test: [Bestway — testare pe telefon](docs/BESTWAY-TESTARE-TELEFON.md).
+
 Versiunea **1.7.13** păstrează butonul din Ajutor pentru conectare într-o zonă fixă, deasupra barei telefonului, cu instrucțiunile derulabile separat. Ecranul **Alerte** oferă o scurtătură directă **Monitorizare în fundal**, cu starea curentă. Aceeași pagină se deschide și din Preferințe; activarea se aplică imediat sesiunii, fără modificarea alertelor sau a parametrilor bateriei. Revenirea păstrează alertele nesalvate. Monitorizarea necesită conexiunea Bluetooth activă și se întrerupe la închiderea completă a aplicației.
 
 Versiunea **1.7.12** simplifică lista pentru o singură baterie: căutarea apare de la două baterii, iar filtrul de locație apare numai dacă există grupuri diferite, inclusiv baterii fără locație. Căutarea și filtrul ascunse nu elimină bateria rămasă din listă. La text mărit, butoanele de adăugare se așază pe un rând fiecare, iar bara de navigare primește spațiu suplimentar.

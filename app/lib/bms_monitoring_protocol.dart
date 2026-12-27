@@ -37,12 +37,18 @@ class BmsMonitoringProtocol {
       throw const FormatException('Temperaturi BMS Monitoring incomplete.');
     }
     var tail = sensorAt + 1 + sensors;
+    final mosTemperatures = <double>[];
     // 0x12 includes a second, separate bank of MOS temperatures. They must not
     // be presented as battery sensor temperatures (notably for cold alerts).
     if (frame[4] == 0x12) {
       final mosSensors = frame[tail++];
       if (mosSensors > 4 || tail + mosSensors >= frame.length - 7) {
         throw const FormatException('Temperaturi MOS incomplete.');
+      }
+      for (var i = 0; i < mosSensors; i++) {
+        final raw = frame[tail + i];
+        final value = raw > 127 ? raw - 256 : raw;
+        if (value >= -60 && value <= 125) mosTemperatures.add(value.toDouble());
       }
       tail += mosSensors;
     }
@@ -122,6 +128,7 @@ class BmsMonitoringProtocol {
         firmware: 'Neraportat',
         production: 'Necunoscută',
         temperatures: List.unmodifiable(temperatures),
+        mosTemperatures: List.unmodifiable(mosTemperatures),
         cells: List.unmodifiable(cells),
         sourceProtocol: name,
         additionalAlarms: List.unmodifiable(extra));
@@ -138,6 +145,8 @@ class MonitoringFrame {
 /// headers, coalesced frames and resynchronisation after corrupt notifications.
 /// The additive checksum is a transmission check, not authentication.
 class MonitoringFrameDecoder {
+  final Set<int> commands;
+  MonitoringFrameDecoder({this.commands = const {0, 0x10, 0x12}});
   final _buffer = <int>[];
   int rejected = 0;
   void clear() => _buffer.clear();
@@ -153,7 +162,7 @@ class MonitoringFrameDecoder {
         break;
       }
       final size = _buffer[at + 3], command = _buffer[at + 4];
-      if (size < 6 || size > 244 || ![0, 0x10, 0x12].contains(command)) {
+      if (size < 6 || size > 244 || !commands.contains(command)) {
         rejected++;
         continue;
       }

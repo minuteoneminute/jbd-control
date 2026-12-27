@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'protocol.dart';
 import 'bms_monitoring_protocol.dart';
 import 'connection_options.dart';
 import 'bms_identification.dart';
+import 'bestway_protocol.dart';
 
 abstract class BmsTransport {
   Future<JbdFrame> exchange(List<int> request);
@@ -19,14 +21,21 @@ abstract class BatteryTelemetryTransport implements BmsTransport {
 
 enum BleBatteryProfile { jbd, bmsMonitoring }
 
-class BleTransport implements BatteryTelemetryTransport {
+abstract class BestwayBatteryTransport implements BatteryTelemetryTransport {
+  BestwayAdapter? get bestway;
+}
+
+class BleTransport implements BestwayBatteryTransport {
   final BluetoothDevice device;
   final FrameDecoder decoder = FrameDecoder();
   BluetoothCharacteristic? _write;
   StreamSubscription<List<int>>? _values;
   Completer<JbdFrame>? _pending;
   int? _expected;
-  final _monitoringDecoder = MonitoringFrameDecoder();
+  late final _monitoringDecoder = MonitoringFrameDecoder(
+      commands: _useBestway
+          ? const {0, 0x10, 0x12, 0x20, 0x41}
+          : const {0, 0x10, 0x12});
   Completer<MonitoringFrame>? _monitoringPending;
   int? _monitoringExpected;
   final _monitoringRx = <String>[];
@@ -43,13 +52,30 @@ class BleTransport implements BatteryTelemetryTransport {
   final _channels =
       <BleBatteryProfile, (BluetoothCharacteristic, BluetoothCharacteristic)>{};
   final List<Map<String, Object>> services = [];
+  BestwayAdapter? _bestway;
+  BluetoothCharacteristic? _function, _monitoringNotify;
+  Completer<List<int>>? _modulePending;
+  bool get _useBestway =>
+      connectionOptions?.protocol == ConnectionProtocol.bestway ||
+      (!readOnly && BestwayProtocol.knownUnit(device.remoteId.str));
+  @override
+  BestwayAdapter? get bestway => _bestway;
   BleTransport(this.device, this.log,
       {bool? preferResponse, this.connectionOptions, this.readOnly = false})
       : preferResponse =
             preferResponse ?? connectionOptions?.preferResponse ?? false;
   List<BatteryConnectionOptions> get readCandidates {
     final result = <BatteryConnectionOptions>[];
-    for (final protocol in ConnectionProtocol.values) {
+    final protocols = BestwayProtocol.knownUnit(device.remoteId.str)
+        ? [
+            ConnectionProtocol.bestway,
+            ...ConnectionProtocol.values
+                .where((p) => p != ConnectionProtocol.bestway)
+          ]
+        : ConnectionProtocol.values;
+    for (final protocol in protocols) {
+      if (protocol == ConnectionProtocol.bestway &&
+          !BestwayProtocol.knownUnit(device.remoteId.str)) continue;
       final channel = _channels[protocol == ConnectionProtocol.jbd
           ? BleBatteryProfile.jbd
           : BleBatteryProfile.bmsMonitoring];
@@ -66,7 +92,7 @@ class BleTransport implements BatteryTelemetryTransport {
   }
 
   void _capture(String direction, List<int> bytes) {
-    if (!readOnly) return;
+    if (!readOnly && _bestway == null) return;
     trace.add({
       'time': DateTime.now().toUtc().toIso8601String(),
       'direction': direction,
@@ -92,7 +118,8 @@ class BleTransport implements BatteryTelemetryTransport {
   bool get monitoringOnly => _profile == BleBatteryProfile.bmsMonitoring;
   @override
   Map<String, Object?> get telemetryDiagnostic => {
-        if (monitoringOnly) ..._monitoringReader.diagnostic,
+        if (monitoringOnly)
+          ...(_bestway?.diagnostic ?? _monitoringReader.diagnostic),
         'rejectedFrames': _monitoringDecoder.rejected,
         'recentRxHex': List.of(_monitoringRx),
       };
@@ -100,6 +127,27 @@ class BleTransport implements BatteryTelemetryTransport {
   Future<BatterySample> readTelemetry() async {
     if (!monitoringOnly) throw StateError('Driver de monitorizare inactiv.');
     try {
+      final adapter = _bestway;
+      if (adapter != null) {
+        if (!adapter.identityAttempted) {
+          try {
+            await adapter.identify();
+          } catch (e) {
+            log('Identificare Bestway nereușită: $e');
+          }
+        }
+        final next = await adapter.read();
+        if (adapter.verified &&
+            adapter.moduleAvailable &&
+            !adapter.nameAttempted) {
+          try {
+            await adapter.readName();
+          } catch (e) {
+            log('Citirea numelui Bluetooth nu a fost confirmată: $e');
+          }
+        }
+        return next;
+      }
       return await _monitoringReader.read();
     } on TimeoutException {
       await close();
@@ -158,6 +206,11 @@ class BleTransport implements BatteryTelemetryTransport {
             legacyWrite = c;
           }
         }
+        if (service.uuid == Guid('ffe0') &&
+            c.uuid == Guid('ffe2') &&
+            (c.properties.write || c.properties.writeWithoutResponse)) {
+          _function = c;
+        }
       }
     }
     log(description.toString());
@@ -168,20 +221,35 @@ class BleTransport implements BatteryTelemetryTransport {
       _channels[BleBatteryProfile.bmsMonitoring] = (legacyNotify, legacyWrite);
     }
     if (discoveryOnly) return description.toString();
-    _profile = connectionOptions == null
-        ? _channels.keys.firstOrNull
-        : connectionOptions!.isJbd
-            ? BleBatteryProfile.jbd
-            : BleBatteryProfile.bmsMonitoring;
+    _profile = _useBestway
+        ? BleBatteryProfile.bmsMonitoring
+        : connectionOptions == null
+            ? _channels.keys.firstOrNull
+            : connectionOptions!.isJbd
+                ? BleBatteryProfile.jbd
+                : BleBatteryProfile.bmsMonitoring;
     final channel = _channels[_profile];
     notify = channel?.$1;
     _write = channel?.$2;
     if (monitoringOnly) {
-      log('Profil BLE FFE0 / FFE1; verific protocolul BMS Monitoring prin citire.');
+      log(_useBestway
+          ? 'Verific profilul Bestway prin identitate și telemetrie.'
+          : 'Profil BLE FFE0 / FFE1; verific protocolul BMS Monitoring prin citire.');
     }
     if (notify == null || _write == null) {
       throw StateError(
           'Dispozitivul nu oferă un profil Bluetooth compatibil (JBD sau BMS Monitoring). Vezi diagnosticul.');
+    }
+    _monitoringNotify = notify;
+    if (_useBestway) {
+      _bestway = BestwayAdapter(
+          id: device.remoteId.str,
+          exchange: _monitoringExchange,
+          sendMos: _sendBestwayMos,
+          writeModule: _writeBestwayModule,
+          queryModule: _queryBestwayModule,
+          writable: () => !readOnly && !_closed && _write != null,
+          moduleAvailable: _function != null);
     }
     _values = notify.onValueReceived.listen((bytes) {
       _capture('rx', bytes);
@@ -389,7 +457,101 @@ class BleTransport implements BatteryTelemetryTransport {
           List.generate(allowed.length, (i) => i)
               .every((i) => allowed[i] == request[i]));
 
+  Future<void> _sendBestwayMos(List<int> bytes) async {
+    await _ensureActive();
+    if (_bestway?.canControl != true ||
+        _monitoringPending != null ||
+        _modulePending != null ||
+        ![true, false].any((charging) => [true, false].any((enabled) {
+              final allowed =
+                  BestwayProtocol.mos(charging: charging, enabled: enabled);
+              return allowed.length == bytes.length &&
+                  List.generate(bytes.length, (i) => i)
+                      .every((i) => bytes[i] == allowed[i]);
+            }))) throw StateError('Comandă Bestway indisponibilă.');
+    _capture('txMos', bytes);
+    await _write!.write(bytes, withoutResponse: withoutResponse, timeout: 8);
+  }
+
+  Future<void> _writeBestwayModule(List<int> bytes) async {
+    await _ensureActive();
+    if (_bestway?.canRename != true ||
+        _function == null ||
+        _modulePending != null ||
+        _monitoringPending != null) {
+      throw StateError('Redenumire Bluetooth indisponibilă.');
+    }
+    final reset =
+        bytes.length == 3 && bytes[0] == 0xe9 && bytes[1] == 1 && bytes[2] == 1;
+    if (!reset && (bytes.length < 3 || bytes[0] != 0xe6 || bytes[1] != 0x61)) {
+      throw UnsupportedError('Numai redenumirea legacy este disponibilă.');
+    }
+    if (!reset) {
+      BestwayProtocol.rename(ascii.decode(bytes.sublist(2)));
+    }
+    _capture(reset ? 'txRadioRestart' : 'txBluetoothName', bytes);
+    await _function!.write(bytes,
+        withoutResponse: _function!.properties.writeWithoutResponse,
+        timeout: 8);
+  }
+
+  Future<List<int>> _queryBestwayModule(List<int> request) async {
+    await _ensureActive();
+    if (_function == null ||
+        _monitoringNotify == null ||
+        _bestway?.verified != true ||
+        request.length != 2 ||
+        request[0] != 0xe6 ||
+        request[1] != 0x62 ||
+        _modulePending != null ||
+        _monitoringPending != null) {
+      throw StateError('Citire Bluetooth Bestway indisponibilă.');
+    }
+    final reply = Completer<List<int>>();
+    _modulePending = reply;
+    void receive(List<int> bytes) {
+      if (bytes.isNotEmpty && bytes.first == 0x62 && !reply.isCompleted) {
+        _capture('moduleRx', bytes);
+        reply.complete(List.of(bytes));
+      }
+    }
+
+    final streams = [
+      _monitoringNotify!.onValueReceived.listen(receive),
+      _function!.onValueReceived.listen(receive),
+    ];
+    try {
+      if (_function!.properties.notify || _function!.properties.indicate) {
+        await _function!.setNotifyValue(true);
+      }
+      _capture('moduleQueryLegacy', request);
+      final results = await Future.wait<Object?>([
+        _function!.write(request,
+            withoutResponse: _function!.properties.writeWithoutResponse,
+            timeout: 8),
+        reply.future.timeout(const Duration(seconds: 3)),
+      ], eagerError: true);
+      return results[1] as List<int>;
+    } finally {
+      _modulePending = null;
+      for (final stream in streams) {
+        await stream.cancel();
+      }
+    }
+  }
+
   Future<MonitoringFrame> _monitoringExchange(List<int> request) async {
+    final reads = [
+      BmsMonitoringProtocol.request(0x10),
+      BmsMonitoringProtocol.request(0x12),
+      if (_bestway != null) BestwayProtocol.frame(0x20)
+    ];
+    if (!reads.any((r) =>
+        r.length == request.length &&
+        List.generate(r.length, (i) => i).every((i) => r[i] == request[i]))) {
+      throw UnsupportedError(
+          'Canalul de citire permite numai telemetria și identificarea documentate.');
+    }
     if (_closed || _write == null) {
       throw StateError('Conexiunea Bluetooth este închisă.');
     }
@@ -418,6 +580,9 @@ class BleTransport implements BatteryTelemetryTransport {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    if (_modulePending != null && !_modulePending!.isCompleted) {
+      _modulePending!.completeError(StateError('Conexiune întreruptă.'));
+    }
     if (_pending != null && !_pending!.isCompleted) {
       _pending!.completeError(StateError('Conexiune întreruptă.'));
     }

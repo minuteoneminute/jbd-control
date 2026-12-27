@@ -31,6 +31,7 @@ import 'appearance.dart';
 import 'cells_view.dart';
 import 'connection_view.dart';
 import 'battery_name.dart';
+import 'bestway_protocol.dart';
 import 'background_monitoring.dart';
 import 'connection_help.dart';
 import 'field_check_page.dart';
@@ -856,8 +857,33 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   children: [
                     detail('Model', c.model.isEmpty ? 'Neraportat' : c.model),
                     detail('MAC Bluetooth', c.selected?.id ?? '—'),
-                    detail('Protocol',
-                        s.sourceProtocol == 'jbd' ? 'JBD' : s.sourceProtocol),
+                    detail(
+                        'Protocol',
+                        s.sourceProtocol == 'jbd'
+                            ? 'JBD'
+                            : c.isBestway
+                                ? 'Bestway'
+                                : s.sourceProtocol),
+                    if (c.isBestway) ...[
+                      if (s.mosTemperatures.isNotEmpty)
+                        detail(
+                            'Temperaturi MOS',
+                            s.mosTemperatures
+                                .map((t) => '${t.toStringAsFixed(1)} °C')
+                                .join(' · ')),
+                      detail('Capacitate rămasă BMS',
+                          '${s.remaining.toStringAsFixed(1)} Ah'),
+                      detail('Capacitate configurată BMS',
+                          '${s.capacity.toStringAsFixed(1)} Ah'),
+                      if (BestwayProtocol.knownUnit(c.selected?.id ?? ''))
+                        detail('Declarată de proprietar', '200 Ah'),
+                      const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: Text(
+                              'Capacitatea configurată de BMS nu este capacitatea reală măsurată. Procentul și estimările folosesc datele BMS, fără corectarea automată la valoarea declarată.')),
+                      detail('Hardware',
+                          '${(c.protocolDiagnostic['identity'] as Map?)?['hardware'] ?? 'Neraportat'}'),
+                    ],
                     detail('Cicluri', '${s.cycles}'),
                     detail('Configurație', '${s.cellCount} celule în serie'),
                     detail('Firmware',
@@ -1126,16 +1152,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             text:
                 'Permisă înseamnă că bateria permite încărcarea sau descărcarea. Curentul arată dacă se încarcă ori alimentează echipamentele în acel moment. După o comandă, aplicația recitește starea pentru confirmare.'),
       ]),
-      if (c.monitoringOnly)
+      if (c.monitoringOnly && !c.isBestway)
         Notice(
             color: context.tones.accentGreen,
             icon: Icons.info_outline,
             text:
                 'Această baterie poate fi monitorizată. Controlul încărcării, al descărcării și modificarea parametrilor nu sunt disponibile.'),
       const SizedBox(height: 8),
-      if (!c.monitoringOnly)
+      if (!c.monitoringOnly || c.isBestway)
         Text(
-            c.controlUnavailableReason ??
+            c.mosUnavailableReason ??
                 'Comenzile sunt disponibile când bateria transmite date actuale.',
             style: TextStyle(
                 color: context.tones.muted, fontSize: RonicType.caption)),
@@ -1144,7 +1170,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           margin: EdgeInsets.zero,
           child: Column(children: [
             SwitchListTile(
-                title: Text(s == null || c.monitoringOnly
+                title: Text(s == null || (c.monitoringOnly && !c.isBestway)
                     ? 'Încărcare'
                     : s.chargingEnabled
                         ? 'Oprește încărcarea'
@@ -1155,11 +1181,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         ? 'Permisă'
                         : 'Oprită'),
                 value: s?.chargingEnabled ?? false,
-                onChanged: c.canControl
+                onChanged: c.canSwitchMos
                     ? (v) => toggleMos(v, s!.dischargingEnabled)
                     : null),
             SwitchListTile(
-                title: Text(s == null || c.monitoringOnly
+                title: Text(s == null || (c.monitoringOnly && !c.isBestway)
                     ? 'Descărcare'
                     : s.dischargingEnabled
                         ? 'Oprește descărcarea'
@@ -1170,7 +1196,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         ? 'Permisă'
                         : 'Oprită'),
                 value: s?.dischargingEnabled ?? false,
-                onChanged: c.canControl
+                onChanged: c.canSwitchMos
                     ? (v) => toggleMos(s!.chargingEnabled, v)
                     : null)
           ])),
@@ -1200,7 +1226,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           Notice(
               color: context.tones.muted,
               icon: Icons.bluetooth,
-              text: 'Pentru această baterie este disponibilă monitorizarea.'),
+              text: c.isBestway
+                  ? 'Bestway: citire și comenzi MOS după verificarea identității. Parametrii Service nu sunt disponibili.'
+                  : 'Pentru această baterie este disponibilă monitorizarea.'),
         const SizedBox(height: 12),
         if (!c.monitoringOnly)
           Card(

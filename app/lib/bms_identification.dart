@@ -111,6 +111,10 @@ class BmsInspection {
       }
     } catch (_) {/* Invalid imported telemetry cannot confirm identity. */}
     final isJbd = sample?.sourceProtocol == 'jbd';
+    final isBestway = sample?.sourceProtocol == 'bestway';
+    final bestway = data['bestwayIdentity'] is Map
+        ? data['bestwayIdentity'] as Map
+        : const {};
     final profileSupport = sample == null
         ? 'unknown'
         : isJbd
@@ -119,8 +123,12 @@ class BmsInspection {
     final profile = sample == null
         ? null
         : BatteryConnectionOptions.fromJson(data['successfulConnection']);
-    final model = isJbd ? text(data['model']) : null;
-    final firmware = isJbd && sample!.firmware != 'Neraportat'
+    final model = isJbd
+        ? text(data['model'])
+        : isBestway
+            ? text(bestway['model'])
+            : null;
+    final firmware = (isJbd || isBestway) && sample!.firmware != 'Neraportat'
         ? text(sample.firmware)
         : null;
     final unknown = sample == null
@@ -129,11 +137,14 @@ class BmsInspection {
             ? 'BMS-ul nu a furnizat acest identificator prin citirile efectuate.'
             : 'Profilul de telemetrie ${profile?.label ?? sample.sourceProtocol} nu furnizează acest identificator; este necesară o comandă de identificare documentată pentru BMS.';
     final bms = {
-      'model': field(model, 'JBD 0x05', unknown),
-      'firmware': field(firmware, 'JBD 0x03', unknown),
+      'model': field(model, isBestway ? 'Bestway 0x20' : 'JBD 0x05', unknown),
+      'firmware':
+          field(firmware, isBestway ? 'Bestway 0x20' : 'JBD 0x03', unknown),
       'manufacturer': field(null, null,
           'Protocolul de comunicare și numele Bluetooth nu confirmă producătorul plăcii BMS.'),
-      'hardware': field(null, null,
+      'hardware': field(
+          isBestway ? text(bestway['hardware']) : null,
+          isBestway ? 'Bestway 0x20' : null,
           'Revizia hardware a plăcii BMS nu a fost furnizată prin citirile efectuate.'),
     };
     final identification = <String, dynamic>{

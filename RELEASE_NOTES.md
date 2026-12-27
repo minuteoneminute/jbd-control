@@ -1,3 +1,12 @@
+# Ronic Smart Manager 1.8.0
+
+- Profil Bestway în conectarea și reconectarea normală, cu identitate BMS citită live. Pentru unitatea și modelul verificate în AWT: tensiune calculată din celule, curent, putere, SOC din raportul capacităților BMS, capacități, patru celule, temperaturi baterie/MOS separate, cicluri și alarme disponibile.
+- Comenzi separate pentru încărcare și descărcare, cu recitirea stării și verificarea că celălalt MOS nu s-a schimbat. Lipsa recitirii sau o stare diferită nu este succes. Comenzile rămân dezactivate până la o citire nouă după o confirmare lipsă.
+- Redenumire în Configurare → Redenumește bateria → Nume Bluetooth. Numai protocolul legacy confirmat pe FFE2, maximum 12 caractere ASCII, nume memorat recitit, anunț nou și reconectare verificate. Comenzile moderne nu sunt încercate; redenumirile neconfirmate nu se repetă automat.
+- Scrierile necesită MAC-ul autorizat, modelul live corect, patru celule și capabilități confirmate. Alte dispozitive FFE0/FFE1 și modul de diagnostic rămân fără scrieri. Nu sunt modificate protecțiile, calibrarea, capacitatea sau firmware-ul Bestway; încălzirea, Wi-Fi și balansarea nu sunt prezentate ca funcții confirmate.
+- Capacitatea configurată BMS (~141,7 Ah) nu este înlocuită cu cei 200 Ah declarați de proprietar și nu este prezentată ca o măsurare reală. Istoricul/graficele se reutilizează; JSON/CSV/PDF păstrează datele și proveniența capacității. CSV exclusiv JBD păstrează formatul anterior.
+- Protocolul este portat din implementarea AWT verificată. Testele integrării folosesc cadre capturate și simulatorul Flutter BLE, fără comenzi către bateria fizică. Verificarea noii versiuni Ronic pe telefon este încă necesară: [procedura Bestway](https://github.com/minuteoneminute/jbd-control/blob/main/docs/BESTWAY-TESTARE-TELEFON.md).
+
 # Ronic Smart Manager 1.7.13
 
 - Butonul „Am înțeles” / „Revino și reîncearcă” din Ajutor pentru conectare rămâne fix și complet vizibil deasupra barei telefonului. Instrucțiunile și setările se derulează separat, iar butoanele pentru setările Android au spațiu între ele.

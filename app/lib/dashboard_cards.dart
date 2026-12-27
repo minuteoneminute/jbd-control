@@ -70,6 +70,11 @@ class BatteryChargeSummary extends StatelessWidget {
                               color: context.tones.muted,
                               fontSize: RonicType.caption,
                               height: 1.2)),
+                      if (sample.sourceProtocol == 'bestway')
+                        Text('Rămas / configurat BMS',
+                            style: TextStyle(
+                                color: context.tones.muted,
+                                fontSize: RonicType.caption)),
                     ]);
                 final thermometer = ConstrainedBox(
                     constraints: BoxConstraints(

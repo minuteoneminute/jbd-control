@@ -19,6 +19,8 @@ import 'current_average.dart';
 import 'reading_schedule.dart';
 import 'heating.dart';
 import 'connection_options.dart';
+import 'bestway_protocol.dart';
+import 'bestway_bluetooth.dart';
 
 class SavedBattery {
   final String id;
@@ -64,6 +66,7 @@ class BmsController extends ChangeNotifier {
       {HistoryStore? store,
       ServiceAccess? service,
       this.isolated = false,
+      this.verifyBluetoothAdvertisement = verifyBestwayAdvertisement,
       bool automaticPolling = true,
       BmsTransport Function()? demoTransportFactory})
       : store = store ?? HistoryStore(),
@@ -71,6 +74,59 @@ class BmsController extends ChangeNotifier {
         _automaticPolling = automaticPolling,
         _demoTransportFactory = demoTransportFactory ?? DemoTransport.new;
   final ServiceAccess service;
+  final Future<bool> Function(String id, String name)
+      verifyBluetoothAdvertisement;
+  BestwayAdapter? get bestway => _transport is BestwayBatteryTransport
+      ? (_transport as BestwayBatteryTransport).bestway
+      : null;
+  String? get bestwayHardware {
+    final identity = protocolDiagnostic['identity'];
+    return identity is Map ? identity['hardware'] as String? : null;
+  }
+
+  bool get isBestway =>
+      sample?.sourceProtocol == 'bestway' ||
+      selected?.connectionOptions?.protocol == ConnectionProtocol.bestway;
+  bool _bestwayStateUncertain = false;
+  bool get canSwitchMos => isBestway
+      ? !demo &&
+          !isolated &&
+          bestway?.id.toUpperCase() == selected?.id.toUpperCase() &&
+          fresh &&
+          !busy &&
+          !connecting &&
+          !testingConnection &&
+          !_bestwayStateUncertain &&
+          bestway?.canControl == true
+      : canControl;
+  bool get canReadBluetoothName =>
+      !demo &&
+      !isolated &&
+      bestway?.id.toUpperCase() == selected?.id.toUpperCase() &&
+      fresh &&
+      !busy &&
+      !connecting &&
+      !testingConnection &&
+      bestway?.verified == true &&
+      bestway?.moduleAvailable == true;
+  bool get canRenameBluetooth =>
+      canReadBluetoothName &&
+      bestway?.canRename == true &&
+      !_bestwayStateUncertain;
+  String? get mosUnavailableReason => isBestway
+      ? !connected
+          ? 'Conectează bateria pentru a continua.'
+          : !fresh
+              ? 'Așteaptă o citire recentă a bateriei.'
+              : _bestwayStateUncertain
+                  ? 'Așteaptă recitirea stării după ultima comandă.'
+                  : bestway?.canControl != true
+                      ? 'Comenzile nu sunt confirmate pentru identitatea acestei baterii.'
+                      : busy || connecting || testingConnection
+                          ? 'Așteaptă finalizarea operației curente.'
+                          : null
+      : controlUnavailableReason;
+  Map<String, Object?>? lastBluetoothRename;
   final _currentWindow = RecentCurrentWindow();
   CurrentAverage? get currentAverage => _currentWindow.value;
   bool get reconnecting =>
@@ -131,7 +187,8 @@ class BmsController extends ChangeNotifier {
   bool get monitoringOnly =>
       (_transport is BatteryTelemetryTransport &&
           (_transport as BatteryTelemetryTransport).monitoringOnly) ||
-      sample?.sourceProtocol == 'bmsMonitoring';
+      sample?.sourceProtocol == 'bmsMonitoring' ||
+      isBestway;
   String reportCollection = 'Nu s-a solicitat o citire pentru raport.';
   bool mosWriteConfirmed = false, parameterWriteConfirmed = false;
   Map<String, Object?>? lastMosOperation;
@@ -166,6 +223,7 @@ class BmsController extends ChangeNotifier {
           : (connected || connecting ? selected?.id : null));
   bool get fresh =>
       connected &&
+      !_bestwayStateUncertain &&
       sample != null &&
       DateTime.now().difference(sample!.time) <
           ReadingSchedule.freshness(interval);
@@ -402,6 +460,9 @@ class BmsController extends ChangeNotifier {
           log('Modelul nu a putut fi citit: $e');
         }
       }
+      if (transport is BestwayBatteryTransport && transport.bestway != null) {
+        model = transport.bestway!.identity?.model ?? '';
+      }
       _recordBluetooth(transport);
       if (generation != _generation) {
         await transport.close();
@@ -415,10 +476,14 @@ class BmsController extends ChangeNotifier {
       if (!simulated && !batteries.any((b) => b.id == id)) {
         batteries.add(selected!);
       }
-      selected!.connectionOptions = transport is BleTransport && options != null
-          ? BatteryConnectionOptions(options.protocol,
-              preferResponse: !transport.withoutResponse)
-          : options;
+      selected!.connectionOptions =
+          transport is BleTransport && transport.bestway != null
+              ? BatteryConnectionOptions(ConnectionProtocol.bestway,
+                  preferResponse: !transport.withoutResponse)
+              : transport is BleTransport && options != null
+                  ? BatteryConnectionOptions(options.protocol,
+                      preferResponse: !transport.withoutResponse)
+                  : options;
       await _accept(first);
       await _persist();
       await _event(
@@ -499,6 +564,7 @@ class BmsController extends ChangeNotifier {
   }
 
   Future<void> disconnect({bool manual = true}) async {
+    _bestwayStateUncertain = false;
     _currentWindow.clear();
     _generation++;
     _reconnect?.cancel();
@@ -542,6 +608,7 @@ class BmsController extends ChangeNotifier {
   }
 
   Future<void> _accept(BatterySample value) async {
+    if (value.sourceProtocol == 'bestway') _bestwayStateUncertain = false;
     _lastPollAttempt = DateTime.now();
     _currentWindow.add(value,
         maxGap: ReadingSchedule.currentAverageGap(interval));
@@ -608,13 +675,16 @@ class BmsController extends ChangeNotifier {
     }
   }
 
-  Future<T> action<T>(
-      Future<T> Function(BmsTransport transport) operation) async {
-    if (monitoringOnly) {
-      throw UnsupportedError(
-          'Această generație permite monitorizarea. Comenzile MOS și parametrii Service nu sunt încă disponibili.');
+  Future<T> action<T>(Future<T> Function(BmsTransport transport) operation) =>
+      _action(operation);
+  Future<T> _action<T>(Future<T> Function(BmsTransport transport) operation,
+      {bool bestwayOperation = false}) async {
+    if (monitoringOnly && !bestwayOperation) {
+      throw UnsupportedError(isBestway
+          ? 'Parametrii Service nu sunt disponibili pentru această baterie Bestway.'
+          : 'Această generație permite monitorizarea. Comenzile MOS și parametrii Service nu sunt încă disponibili.');
     }
-    if (!canControl || _transport == null) {
+    if (!(bestwayOperation ? canSwitchMos : canControl) || _transport == null) {
       throw StateError('Așteaptă o conexiune activă și o citire recentă.');
     }
     busy = true;
@@ -633,55 +703,215 @@ class BmsController extends ChangeNotifier {
     }
   }
 
-  Future<void> setMos(bool charge, bool discharge) => action((transport) async {
+  Future<void> setMos(bool charge, bool discharge) {
+    if (isBestway) return _setBestwayMos(charge, discharge);
+    return action((transport) async {
+      if (!discharge && dischargeStopBlocked) {
+        throw const DischargeStopBlocked();
+      }
+      final before = sample!;
+      final operation = <String, Object?>{
+        'time': DateTime.now().toIso8601String(),
+        'requested': {'charge': charge, 'discharge': discharge},
+        'acknowledged': false,
+        'stateConfirmed': false,
+      };
+      lastMosOperation = operation;
+      await _event(
+          'Solicitare MOS: încărcare ${before.chargingEnabled} → $charge; descărcare ${before.dischargingEnabled} → $discharge');
+      final ack = await transport
+          .exchange(JbdProtocol.mos(charge: charge, discharge: discharge));
+      if (ack.register != 0xe1 || ack.status != 0 || ack.data.isNotEmpty) {
+        throw const FormatException('Confirmare MOS incompatibilă.');
+      }
+      operation['acknowledged'] = true;
+      await _event('Comanda MOS a fost acceptată de BMS; verific starea.');
+      final freshBasic = await _read(transport, JbdProtocol.request(3));
+      var actual = JbdProtocol.basic(freshBasic.data);
+      final cells = await _read(transport, JbdProtocol.request(4));
+      actual = actual.withCells(JbdProtocol.cells(cells.data));
+      await _accept(actual);
+      operation['readback'] = {
+        'time': actual.time.toIso8601String(),
+        'charge': actual.chargingEnabled,
+        'discharge': actual.dischargingEnabled,
+        'fet': actual.fet,
+        'protections': actual.protections,
+        'current': actual.current,
+      };
+      if (actual.chargingEnabled != charge ||
+          actual.dischargingEnabled != discharge) {
+        final locks = actual.protections & 0x1000 != 0
+            ? ' Este raportată și blocarea MOS prin software; acest indicator nu confirmă singur oprirea unui MOS.'
+            : '';
+        throw StateError(
+            'Comanda MOS a fost acceptată, dar starea cerută nu este confirmată. '
+            'BMS raportează: încărcare ${actual.chargingEnabled ? "activă" : "oprită"}, '
+            'descărcare ${actual.dischargingEnabled ? "activă" : "oprită"}; '
+            'curent ${actual.current.toStringAsFixed(2)} A.$locks');
+      }
+      operation['stateConfirmed'] = true;
+      mosWriteConfirmed = true;
+      await _event('Starea MOS a fost recitită și confirmată.');
+    });
+  }
+
+  Future<void> _setBestwayMos(bool charge, bool discharge) =>
+      _action((transport) async {
+        final adapter = (transport as BestwayBatteryTransport).bestway!;
+        final before = sample!;
+        final generation = _generation;
+        final changeCharge = before.chargingEnabled != charge;
+        final changeDischarge = before.dischargingEnabled != discharge;
+        if (changeCharge && changeDischarge) {
+          throw ArgumentError('Schimbă încărcarea și descărcarea pe rând.');
+        }
+        if (!changeCharge && !changeDischarge) return;
         if (!discharge && dischargeStopBlocked) {
           throw const DischargeStopBlocked();
         }
-        final before = sample!;
-        final operation = <String, Object?>{
+        final op = <String, Object?>{
           'time': DateTime.now().toIso8601String(),
+          'protocol': 'bestway',
           'requested': {'charge': charge, 'discharge': discharge},
           'acknowledged': false,
-          'stateConfirmed': false,
+          'stateConfirmed': false
         };
-        lastMosOperation = operation;
+        lastMosOperation = op;
+        mosWriteConfirmed = false;
+        _bestwayStateUncertain = true;
         await _event(
-            'Solicitare MOS: încărcare ${before.chargingEnabled} → $charge; descărcare ${before.dischargingEnabled} → $discharge');
-        final ack = await transport
-            .exchange(JbdProtocol.mos(charge: charge, discharge: discharge));
-        if (ack.register != 0xe1 || ack.status != 0 || ack.data.isNotEmpty) {
-          throw const FormatException('Confirmare MOS incompatibilă.');
+            'Solicitare Bestway: ${changeCharge ? 'încărcare' : 'descărcare'} ${changeCharge ? charge : discharge}.');
+        BestwayMosResult result;
+        try {
+          result = await adapter.setMos(
+              charging: changeCharge,
+              enabled: changeCharge ? charge : discharge);
+        } on BestwayChargingActive catch (e) {
+          if (generation == _generation) await _accept(e.sample);
+          throw const DischargeStopBlocked();
         }
-        operation['acknowledged'] = true;
-        await _event('Comanda MOS a fost acceptată de BMS; verific starea.');
-        final freshBasic = await _read(transport, JbdProtocol.request(3));
-        var actual = JbdProtocol.basic(freshBasic.data);
-        final cells = await _read(transport, JbdProtocol.request(4));
-        actual = actual.withCells(JbdProtocol.cells(cells.data));
-        await _accept(actual);
-        operation['readback'] = {
-          'time': actual.time.toIso8601String(),
-          'charge': actual.chargingEnabled,
-          'discharge': actual.dischargingEnabled,
-          'fet': actual.fet,
-          'protections': actual.protections,
-          'current': actual.current,
-        };
-        if (actual.chargingEnabled != charge ||
-            actual.dischargingEnabled != discharge) {
-          final locks = actual.protections & 0x1000 != 0
-              ? ' Este raportată și blocarea MOS prin software; acest indicator nu confirmă singur oprirea unui MOS.'
-              : '';
+        if (generation != _generation || _transport != transport) {
+          throw StateError('Conexiunea s-a schimbat înaintea confirmării.');
+        }
+        await _accept(result.after);
+        _recordBluetooth(transport);
+        op['gattWriteCompleted'] = true;
+        op['readback'] = result.after.toJson();
+        op['otherMosUnchanged'] = changeCharge
+            ? result.before.dischargingEnabled ==
+                result.after.dischargingEnabled
+            : result.before.chargingEnabled == result.after.chargingEnabled;
+        if (!result.confirmed(
+                changeCharge, changeCharge ? charge : discharge) ||
+            result.after.chargingEnabled != charge ||
+            result.after.dischargingEnabled != discharge) {
           throw StateError(
-              'Comanda MOS a fost acceptată, dar starea cerută nu este confirmată. '
-              'BMS raportează: încărcare ${actual.chargingEnabled ? "activă" : "oprită"}, '
-              'descărcare ${actual.dischargingEnabled ? "activă" : "oprită"}; '
-              'curent ${actual.current.toStringAsFixed(2)} A.$locks');
+              'Recitirea nu confirmă starea cerută sau celălalt MOS s-a schimbat. Verifică starea reală și alarmele.');
         }
-        operation['stateConfirmed'] = true;
+        op['stateConfirmed'] = true;
         mosWriteConfirmed = true;
-        await _event('Starea MOS a fost recitită și confirmată.');
-      });
+        await _event(
+            'Starea Bestway a fost recitită și confirmată; celălalt MOS este neschimbat.');
+      }, bestwayOperation: true);
+
+  Future<String> readBluetoothName() async {
+    if (!canReadBluetoothName) {
+      throw StateError(
+          'Conectează bateria Bestway verificată înainte de citirea numelui.');
+    }
+    busy = true;
+    _update();
+    try {
+      final name = await bestway!.readName();
+      if (_transport != null) _recordBluetooth(_transport!);
+      return name;
+    } finally {
+      busy = false;
+      _update();
+    }
+  }
+
+  Future<void> renameBluetooth(String name) async {
+    BestwayProtocol.rename(name);
+    if (!canRenameBluetooth || isolated || demo) {
+      throw StateError(
+          'Redenumirea Bluetooth nu este disponibilă pentru această conexiune.');
+    }
+    final adapter = bestway!;
+    final battery = selected!;
+    final oldName = adapter.bluetoothName;
+    final startGeneration = _generation;
+    final op = <String, Object?>{
+      'time': DateTime.now().toIso8601String(),
+      'name': name,
+      'storedConfirmed': false,
+      'advertisementConfirmed': false,
+      'reconnected': false
+    };
+    lastBluetoothRename = op;
+    busy = true;
+    _update();
+    bool verified = false;
+    int? disconnectedGeneration;
+    try {
+      await adapter.storeName(name);
+      op['storedConfirmed'] = true;
+      if (startGeneration != _generation || selected?.id != battery.id) {
+        throw StateError('Conexiunea s-a schimbat în timpul redenumirii.');
+      }
+      _reconnect?.cancel();
+      _wantedId = null;
+      await _connection?.cancel();
+      _connection = null;
+      state = 'Verific numele Bluetooth…';
+      _update();
+      try {
+        await adapter.restartRadio();
+      } catch (e) {
+        op['radioRestartUncertain'] = '$e';
+      }
+      await disconnect();
+      disconnectedGeneration = _generation;
+      verified = await verifyBluetoothAdvertisement(battery.id, name);
+      if (_generation != disconnectedGeneration || selected?.id != battery.id) {
+        throw StateError('Bateria selectată s-a schimbat.');
+      }
+      if (!verified) {
+        throw StateError(
+            'Numele memorat a fost confirmat, dar nu a fost verificat într-un anunț Bluetooth nou. Reconectează bateria după MAC; nu repeta automat redenumirea.');
+      }
+      op['advertisementConfirmed'] = true;
+      if (battery.name == oldName) battery.name = name;
+      await _persist();
+      await _event('Nume Bluetooth confirmat prin anunț nou: $name.');
+    } catch (e) {
+      error = '$e';
+      op['error'] = error;
+      await _event('Redenumire Bluetooth neconfirmată: $e');
+      rethrow;
+    } finally {
+      busy = false;
+      _update();
+    }
+    if (verified &&
+        disconnectedGeneration == _generation &&
+        selected?.id == battery.id) {
+      await connect(battery.id, battery.name,
+          connectionOptions: battery.connectionOptions);
+      lastBluetoothRename = op;
+      op['transportConnected'] = connected;
+      op['reconnected'] = connected &&
+          selected?.id == battery.id &&
+          bestway?.verified == true &&
+          bestway?.bluetoothName == name;
+      if (op['reconnected'] != true) {
+        throw StateError(
+            'Numele Bluetooth este confirmat. Reconectarea nu a reușit; reîncearcă după MAC.');
+      }
+    }
+  }
+
   Future<void> readParameters() => action((transport) async {
         final reply = await _read(transport, JbdProtocol.parameterRead(0, 32));
         final values = JbdProtocol.parameters(reply, 0, 32);
@@ -1123,6 +1353,7 @@ class BmsController extends ChangeNotifier {
     reportCollection = 'Nu s-a solicitat o citire pentru raport.';
     mosWriteConfirmed = false;
     lastMosOperation = null;
+    lastBluetoothRename = null;
     parameterWriteConfirmed = false;
   }
 
@@ -1143,7 +1374,10 @@ class BmsController extends ChangeNotifier {
       final generation = _generation;
       try {
         final next = await transport.readTelemetry();
-        if (next.sourceProtocol != 'bmsMonitoring') {
+        if (next.sourceProtocol != 'bmsMonitoring' &&
+            !(next.sourceProtocol == 'bestway' &&
+                transport is BestwayBatteryTransport &&
+                transport.bestway != null)) {
           throw const FormatException('Protocol de monitorizare incompatibil.');
         }
         if (generation == _generation) {
@@ -1287,10 +1521,12 @@ class BmsController extends ChangeNotifier {
         'demo': demo,
         'identity': {
           'modelReportedByBms': model.isEmpty ? null : model,
-          'firmwareReported': monitoringOnly ? null : sample?.firmware,
-          'hardwareRevision': null,
-          'hardwareRevisionNote':
-              'Nefurnizată de citirile de monitorizare folosite.',
+          'firmwareReported':
+              monitoringOnly && !isBestway ? null : sample?.firmware,
+          'hardwareRevision': isBestway ? bestwayHardware : null,
+          'hardwareRevisionNote': isBestway
+              ? 'Raportată prin identificarea Bestway 0x20.'
+              : 'Nefurnizată de citirile de monitorizare folosite.',
           'productionDate': sample?.production,
           'cellCount': sample?.cellCount,
           'temperatureSensorCount': sample?.temperatures.length,
@@ -1316,7 +1552,7 @@ class BmsController extends ChangeNotifier {
                   'received'
               ? 'observed'
               : 'unverified',
-          'modelRead': monitoringOnly
+          'modelRead': monitoringOnly && !isBestway
               ? 'unsupported'
               : model.isNotEmpty
                   ? 'observed'
@@ -1326,7 +1562,7 @@ class BmsController extends ChangeNotifier {
               : parameterValues.length == 32
                   ? 'validated'
                   : 'unverified',
-          'mosWrite': monitoringOnly
+          'mosWrite': monitoringOnly && !isBestway
               ? 'unsupported'
               : mosWriteConfirmed
                   ? 'confirmedByReadback'
@@ -1346,6 +1582,20 @@ class BmsController extends ChangeNotifier {
         'sample': sample?.toJson(),
         'readingIntervalSeconds': interval,
         'lastMosOperation': lastMosOperation,
+        if (isBestway)
+          'bestway': {
+            'identity': protocolDiagnostic['identity'],
+            'capacityMeaning': 'configuredByBms',
+            'configuredCapacityAh': sample?.capacity,
+            'remainingCapacityAh': sample?.remaining,
+            'socSource': 'remainingCapacityRatio',
+            'ownerDeclaredCapacityAh':
+                BestwayProtocol.knownUnit(selected?.id ?? '')
+                    ? BestwayProtocol.declaredCapacityAh
+                    : null,
+            'measuredRealCapacityAh': null,
+            'lastBluetoothRename': lastBluetoothRename,
+          },
         'parametersV12':
             parameterValues.map((k, v) => MapEntry(k.toString(), v)),
         'parametersDecoded': [

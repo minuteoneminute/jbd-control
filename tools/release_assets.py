@@ -18,7 +18,7 @@ server = build_server_bundle(name, source_commit, destination)
 manifest = {'versionName': name, 'versionCode': code, 'size': apk.stat().st_size,
     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
     'url': f'https://github.com/{repository}/releases/download/v{name}/{apk.name}',
-    'notes': 'Butonul din Ajutor pentru conectare rămâne vizibil deasupra barei telefonului. Monitorizarea în fundal se deschide direct din Alerte, cu starea curentă și activare imediată pentru sesiunea de monitorizare. La revenire, bifele și pragurile nesalvate ale alertelor sunt păstrate. Aceeași setare este disponibilă în Preferințe.'}
+    'notes': 'Profil Bestway pentru unitatea verificată în AWT: telemetrie, reconectare, comenzi MOS cu recitire și redenumire Bluetooth legacy cu nume memorat, anunț nou și reconectare verificate. Capacitatea BMS rămâne configurată/raportată, separată de valoarea declarată de proprietar. Parametrii, calibrarea și firmware-ul Bestway nu se modifică. Testele integrării folosesc cadre capturate; verificarea acestei versiuni Ronic pe telefon rămâne necesară.'}
 (destination / 'update.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
 (destination / 'SHA256SUMS.txt').write_text(
     f'{manifest["sha256"]}  {apk.name}\n'

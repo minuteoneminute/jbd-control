@@ -173,8 +173,9 @@ class HistoryStore {
 
 String csvCell(Object? value) => '"${value.toString().replaceAll('"', '""')}"';
 String samplesCsv(String device, List<BatterySample> samples) {
+  final bestway = samples.any((s) => s.sourceProtocol == 'bestway');
   final lines = <String>[
-    'device,time,voltage_V,current_A,power_W,soc_percent,remaining_Ah,capacity_Ah,cycles,protections,charge_MOS,discharge_MOS,cells_V,temperatures_C'
+    'device,time,voltage_V,current_A,power_W,soc_percent,remaining_Ah,capacity_Ah,cycles,protections,charge_MOS,discharge_MOS,cells_V,temperatures_C${bestway ? ',source_protocol,capacity_source,soc_source,mos_temperatures_C' : ''}'
   ];
   for (final s in samples) {
     lines.add([
@@ -191,7 +192,13 @@ String samplesCsv(String device, List<BatterySample> samples) {
       s.chargingEnabled,
       s.dischargingEnabled,
       s.cells.join(';'),
-      s.temperatures.join(';')
+      s.temperatures.join(';'),
+      if (bestway) ...[
+        s.sourceProtocol,
+        s.sourceProtocol == 'bestway' ? 'configuredByBms' : 'reportedByBms',
+        s.sourceProtocol == 'jbd' ? 'reportedByBms' : 'remainingCapacityRatio',
+        s.mosTemperatures.join(';'),
+      ],
     ].map(csvCell).join(','));
   }
   return '\uFEFF${lines.join('\r\n')}\r\n';

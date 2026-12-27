@@ -101,10 +101,19 @@ class BatteryPdfReport {
                 ['Putere', '${sample.power.toStringAsFixed(1)} W'],
                 ['Nivel încărcare', '${sample.soc}%'],
                 [
-                  'Capacitate rămasă / nominală raportată',
+                  sample.sourceProtocol == 'bestway'
+                      ? 'Capacitate rămasă / configurată BMS'
+                      : 'Capacitate rămasă / nominală raportată',
                   '${sample.remaining.toStringAsFixed(2)} / ${sample.capacity.toStringAsFixed(2)} Ah'
                 ],
                 ['Cicluri raportate', '${sample.cycles}'],
+                if (sample.mosTemperatures.isNotEmpty)
+                  [
+                    'Temperaturi MOS',
+                    sample.mosTemperatures
+                        .map((t) => '${t.toStringAsFixed(1)} °C')
+                        .join(' / ')
+                  ],
                 [
                   'MOS încărcare / descărcare',
                   '${sample.chargingEnabled ? "pornit" : "oprit"} / ${sample.dischargingEnabled ? "pornit" : "oprit"}'

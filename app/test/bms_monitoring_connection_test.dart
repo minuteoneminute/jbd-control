@@ -23,6 +23,11 @@ class BatteryGattSimulator {
   static const id = 'AA:BB:CC:DD:EE:91';
   final List<MethodCall> calls = [];
   final List<List<int>> writes = [];
+  final List<String> writeChannels = [];
+  final String remoteId;
+  final bool functionCharacteristic;
+  final void Function()? onStartScan;
+  final List<int>? Function(String characteristic, List<int> request)? response;
   final bool jbd, supported, deviceInformation;
   final int variant;
   final List<int>? moduleBattery;
@@ -30,7 +35,11 @@ class BatteryGattSimulator {
   final Set<String> identityFailures, unreadableIdentity;
   final demo = DemoTransport();
   BatteryGattSimulator(
-      {this.jbd = false,
+      {this.remoteId = id,
+      this.onStartScan,
+      this.functionCharacteristic = false,
+      this.response,
+      this.jbd = false,
       this.supported = true,
       this.variant = 0x12,
       this.deviceInformation = false,
@@ -59,7 +68,7 @@ class BatteryGattSimulator {
   Map<String, Object?> characteristic(String service, String uuid,
           {bool notify = false, bool write = false, bool read = false}) =>
       {
-        'remote_id': id,
+        'remote_id': remoteId,
         'service_uuid': service,
         'characteristic_uuid': uuid,
         'descriptors': <Object>[],
@@ -87,17 +96,20 @@ class BatteryGattSimulator {
           return {'adapter_state': 4};
         case 'isSupported':
           return true;
+        case 'startScan':
+          onStartScan?.call();
+          return true;
         case 'connect':
           event('OnConnectionStateChanged',
-              {'remote_id': id, 'connection_state': 1});
+              {'remote_id': remoteId, 'connection_state': 1});
           return true;
         case 'disconnect':
           event('OnConnectionStateChanged',
-              {'remote_id': id, 'connection_state': 0});
+              {'remote_id': remoteId, 'connection_state': 0});
           return true;
         case 'readRssi':
           event('OnReadRssi', {
-            'remote_id': id,
+            'remote_id': remoteId,
             'success': 1,
             'rssi': -62,
             'error_code': 0,
@@ -107,21 +119,21 @@ class BatteryGattSimulator {
         case 'discoverServices':
           final service = supported ? (jbd ? 'ff00' : 'ffe0') : 'abcd';
           event('OnDiscoveredServices', {
-            'remote_id': id,
+            'remote_id': remoteId,
             'success': 1,
             'error_code': 0,
             'error_string': '',
             'services': [
               if (moduleBattery != null)
                 {
-                  'remote_id': id,
+                  'remote_id': remoteId,
                   'service_uuid': '180f',
                   'characteristics': [
                     characteristic('180f', '2a19', read: true)
                   ],
                 },
               {
-                'remote_id': id,
+                'remote_id': remoteId,
                 'service_uuid': service,
                 'characteristics': jbd
                     ? [
@@ -130,12 +142,15 @@ class BatteryGattSimulator {
                       ]
                     : [
                         characteristic(service, 'ffe1',
-                            notify: true, write: true)
+                            notify: true, write: true),
+                        if (functionCharacteristic)
+                          characteristic(service, 'ffe2',
+                              notify: true, write: true),
                       ],
               },
               if (identity.containsKey('2a00'))
                 {
-                  'remote_id': id,
+                  'remote_id': remoteId,
                   'service_uuid': '1800',
                   'characteristics': [
                     characteristic('1800', '2a00',
@@ -144,7 +159,7 @@ class BatteryGattSimulator {
                 },
               if (identity.keys.any((key) => key != '2a00'))
                 {
-                  'remote_id': id,
+                  'remote_id': remoteId,
                   'service_uuid': '180a',
                   'characteristics': [
                     for (final key
@@ -180,6 +195,7 @@ class BatteryGattSimulator {
           final args = Map<String, Object?>.from(call.arguments);
           final bytes = hexBytes(args['value']! as String);
           writes.add(bytes);
+          writeChannels.add(args['characteristic_uuid'] as String);
           event('OnCharacteristicWritten', {
             ...args,
             'success': 1,
@@ -187,7 +203,12 @@ class BatteryGattSimulator {
             'error_string': '',
           });
           List<int> reply;
-          if (jbd) {
+          if (response != null) {
+            final value =
+                response!(args['characteristic_uuid'] as String, bytes);
+            if (value == null) return true;
+            reply = value;
+          } else if (jbd) {
             final f = await demo.exchange(bytes);
             final body = [f.status, f.data.length, ...f.data];
             final sum = -body.fold<int>(0, (a, b) => a + b) & 0xffff;
@@ -208,7 +229,11 @@ class BatteryGattSimulator {
           for (var at = 0; at < reply.length; at += 20) {
             event('OnCharacteristicReceived', {
               ...args,
-              'characteristic_uuid': jbd ? 'ff01' : 'ffe1',
+              'characteristic_uuid': response != null
+                  ? args['characteristic_uuid']
+                  : jbd
+                      ? 'ff01'
+                      : 'ffe1',
               'value': hex(reply.skip(at).take(20).toList()),
               'success': 1,
               'error_code': 0,

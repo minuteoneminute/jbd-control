@@ -1,0 +1,41 @@
+{
+  "source": "AWT/pc-evidence.jsonl; hardware-verification.json",
+  "scope": "Captured at zero current; no external electrical measurement. This Ronic integration has not been tested on phone.",
+  "mac": "FC:45:C3:86:8B:BD",
+  "model": "BWBM-628-4S-150A-01K1611-A1",
+  "ownerDeclaredCapacityAh": 200,
+  "identity": "7f10022f204257424d2d3632382d34532d313530412d30314b313631312d413120483a7632300020463a763232003e",
+  "telemetry": "7f1002221200000000000004030d040d030d000d000211130113070084058905c0e1",
+  "mosReadbacks": [
+    {
+      "time": "2026-12-24T11:35:59.178546+00:00",
+      "charge": false,
+      "discharge": true,
+      "rawMos": 128,
+      "hex": "7f1002221200000001000004030d040d030d000d000212130113070085058905801e"
+    },
+    {
+      "time": "2026-12-24T11:36:27.381097+00:00",
+      "charge": true,
+      "discharge": true,
+      "rawMos": 192,
+      "hex": "7f1002221200000000000004030d040d030d000d000211130113070085058905c0e0"
+    },
+    {
+      "time": "2026-12-24T11:37:01.773903+00:00",
+      "charge": true,
+      "discharge": false,
+      "rawMos": 64,
+      "hex": "7f1002221200000002000004030d040d030d000d000211130113070085058905405e"
+    },
+    {
+      "time": "2026-12-24T11:37:30.678893+00:00",
+      "charge": true,
+      "discharge": true,
+      "rawMos": 192,
+      "hex": "7f1002221200000000000004030d040d030d000d000211130113070085058905c0e0"
+    }
+  ],
+  "legacyNameReply": "6250532d6d696e757465323030",
+  "androidIntegrationVerified": false
+}
