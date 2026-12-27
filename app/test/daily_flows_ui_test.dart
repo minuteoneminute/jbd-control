@@ -272,6 +272,8 @@ void main() {
       expect(b.location, 'Atelier');
       expect(b.favorite, true);
       expect(t.takeException(), isNull);
+      await t.pump(const Duration(seconds: 4));
+      await t.pumpAndSettle();
       await t.pumpWidget(MaterialApp(
           theme: ronicTheme(brightness: brightness),
           home: const ConnectionHelpPage(
@@ -281,8 +283,9 @@ void main() {
       expect(find.text('TimeoutException: debug'), findsNothing);
       await t.scrollUntilVisible(find.text('Detalii tehnice'), 150,
           scrollable: find.byType(Scrollable).first);
-      await Scrollable.ensureVisible(t.element(find.text('Detalii tehnice')),
-          alignment: .5);
+      final detailsCard = find.ancestor(
+          of: find.text('Detalii tehnice'), matching: find.byType(Card));
+      await Scrollable.ensureVisible(t.element(detailsCard), alignment: 1);
       await t.pumpAndSettle();
       await t.tap(find.text('Detalii tehnice'));
       await t.pumpAndSettle();

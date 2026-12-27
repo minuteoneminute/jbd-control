@@ -14,6 +14,7 @@ import 'service_intervention.dart';
 import 'widgets.dart';
 import 'reading_schedule.dart';
 import 'battery_notifications.dart';
+import 'background_monitoring.dart';
 import 'product_ui.dart';
 
 class AlertSettingsPage extends StatefulWidget {
@@ -350,7 +351,9 @@ class _AlertSettingsPageState extends State<AlertSettingsPage>
                     onChanged:
                         saving ? null : (v) => setState(() => enabled = v)),
                 const Text(
-                    'Primești notificări cât timp monitorizezi bateria. Cu ecranul închis, activează „Monitorizare în fundal” din Setări aplicație.'),
+                    'Primești notificări cât timp monitorizezi bateria. Pentru citiri și alerte cu ecranul închis, activează monitorizarea în fundal.'),
+                const SizedBox(height: RonicSpace.small),
+                ActionGroup(children: [BackgroundMonitoringLink(c: widget.c)]),
                 const SizedBox(height: 20),
                 ActionGroup(children: [
                   ListTile(

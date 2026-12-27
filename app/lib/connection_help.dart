@@ -60,60 +60,73 @@ class ConnectionHelpPage extends StatelessWidget {
       appBar: RonicAppBar(
           title: 'Ajutor pentru conectare',
           textScaler: MediaQuery.textScalerOf(context)),
-      body: ListView(padding: const EdgeInsets.all(RonicSpace.page), children: [
-        const Text('Urmează pașii în ordine, apoi reîncearcă.'),
-        const SizedBox(height: 12),
-        for (final step in const [
-          (
-            '1. Bluetooth și permisiuni',
-            'Activează Bluetooth și permite accesul aplicației la dispozitivele din apropiere. Pe telefoanele mai vechi, Android poate cere și locația pentru scanare.'
-          ),
-          (
-            '2. Apropie telefonul de baterie',
-            'Verifică dacă bateria este pornită. Încearcă scanarea lângă baterie, fără obstacole între ea și telefon.'
-          ),
-          (
-            '3. Închide cealaltă aplicație',
-            'Închide conexiunea din Xiaoxiang sau din altă aplicație care folosește bateria. Unele baterii acceptă un singur telefon conectat.'
-          ),
-          (
-            '4. QR sau MAC manual',
-            'Încadrează un singur cod QR al bateriei, cu lumină bună. Dacă eticheta nu poate fi citită, folosește MAC manual din scanner.'
-          ),
-          (
-            '5. Încearcă din nou',
-            'Repornește scanarea și alege bateria după numele sau MAC-ul ei. Dacă problema continuă, folosește Test conectare baterie din Asistență și exportă raportul.'
-          ),
-        ])
-          Card(
-              child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(step.$1,
-                            style: Theme.of(context).textTheme.titleMedium),
-                        const SizedBox(height: 8),
-                        Text(step.$2),
-                      ]))),
-        if (deviceSettingsEnabled && Platform.isAndroid) ...[
-          OutlinedButton.icon(
-              onPressed: () => settings(context, 'openBluetoothSettings'),
-              icon: const Icon(Icons.bluetooth),
-              label: const Text('Setări Bluetooth')),
-          OutlinedButton.icon(
-              onPressed: () => settings(context, 'openAppSettings'),
-              icon: const Icon(Icons.settings_outlined),
-              label: const Text('Permisiunile aplicației')),
-        ],
-        if (detail.isNotEmpty)
-          InformationGroup(title: 'Detalii tehnice', children: [
-            SelectableText(detail,
-                key: const PageStorageKey('connection-help-detail'))
-          ]),
-        const SizedBox(height: 12),
-        FilledButton(
-            onPressed: () => Navigator.pop(context, canRetry),
-            child: Text(canRetry ? 'Revino și reîncearcă' : 'Am înțeles')),
-      ]));
+      bottomNavigationBar: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.all(RonicSpace.page),
+          child: FilledButton(
+              key: const Key('connection-help-close'),
+              onPressed: () => Navigator.pop(context, canRetry),
+              child: Text(canRetry ? 'Revino și reîncearcă' : 'Am înțeles'))),
+      body: SafeArea(
+          top: false,
+          bottom: false,
+          child: ListView(
+              key: const Key('connection-help-steps'),
+              padding: const EdgeInsets.all(RonicSpace.page),
+              children: [
+                const Text('Urmează pașii în ordine, apoi reîncearcă.'),
+                const SizedBox(height: 12),
+                for (final step in const [
+                  (
+                    '1. Bluetooth și permisiuni',
+                    'Activează Bluetooth și permite accesul aplicației la dispozitivele din apropiere. Pe telefoanele mai vechi, Android poate cere și locația pentru scanare.'
+                  ),
+                  (
+                    '2. Apropie telefonul de baterie',
+                    'Verifică dacă bateria este pornită. Încearcă scanarea lângă baterie, fără obstacole între ea și telefon.'
+                  ),
+                  (
+                    '3. Închide cealaltă aplicație',
+                    'Închide conexiunea din Xiaoxiang sau din altă aplicație care folosește bateria. Unele baterii acceptă un singur telefon conectat.'
+                  ),
+                  (
+                    '4. QR sau MAC manual',
+                    'Încadrează un singur cod QR al bateriei, cu lumină bună. Dacă eticheta nu poate fi citită, folosește MAC manual din scanner.'
+                  ),
+                  (
+                    '5. Încearcă din nou',
+                    'Repornește scanarea și alege bateria după numele sau MAC-ul ei. Dacă problema continuă, folosește Test conectare baterie din Asistență și exportă raportul.'
+                  ),
+                ])
+                  Card(
+                      child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(step.$1,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium),
+                                const SizedBox(height: 8),
+                                Text(step.$2),
+                              ]))),
+                if (deviceSettingsEnabled && Platform.isAndroid) ...[
+                  OutlinedButton.icon(
+                      onPressed: () =>
+                          settings(context, 'openBluetoothSettings'),
+                      icon: const Icon(Icons.bluetooth),
+                      label: const Text('Setări Bluetooth')),
+                  const SizedBox(height: RonicSpace.small),
+                  OutlinedButton.icon(
+                      onPressed: () => settings(context, 'openAppSettings'),
+                      icon: const Icon(Icons.settings_outlined),
+                      label: const Text('Permisiunile aplicației')),
+                ],
+                if (detail.isNotEmpty)
+                  InformationGroup(title: 'Detalii tehnice', children: [
+                    SelectableText(detail,
+                        key: const PageStorageKey('connection-help-detail'))
+                  ]),
+              ])));
 }

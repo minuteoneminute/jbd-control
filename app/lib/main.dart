@@ -31,6 +31,7 @@ import 'appearance.dart';
 import 'cells_view.dart';
 import 'connection_view.dart';
 import 'battery_name.dart';
+import 'background_monitoring.dart';
 import 'connection_help.dart';
 import 'field_check_page.dart';
 import 'reading_schedule.dart';
@@ -1483,13 +1484,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   subtitle: const Text('După pierderea unei conexiuni active'),
                   value: c.autoReconnect,
                   onChanged: (v) => run(() => c.preferences(reconnect: v))),
-              SwitchListTile(
-                  title: const Text('Monitorizare în fundal'),
-                  subtitle: const Text(
-                      'Bateria rămâne monitorizată în fundal cât timp conexiunea este activă.'),
-                  value: c.background,
-                  onChanged: (v) =>
-                      run(() => c.preferences(keepBackground: v))),
+              BackgroundMonitoringLink(c: c),
             ])),
       ]);
 

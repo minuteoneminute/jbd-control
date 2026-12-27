@@ -1,3 +1,10 @@
+# Ronic Smart Manager 1.7.13
+
+- Butonul „Am înțeles” / „Revino și reîncearcă” din Ajutor pentru conectare rămâne fix și complet vizibil deasupra barei telefonului. Instrucțiunile și setările se derulează separat, iar butoanele pentru setările Android au spațiu între ele.
+- Scurtătură „Monitorizare în fundal” direct din Alerte, cu starea curentă. Deschide aceeași pagină ca Preferințe, pentru activarea sau oprirea monitorizării din sesiunea curentă. Nu conectează bateria și nu modifică parametrii BMS.
+- Revenirea din monitorizare păstrează bifele și pragurile nesalvate din Alerte. O activare nereușită păstrează setarea oprită și explică problema.
+- Verificări pentru bare de navigare și gesturi, text mărit, ambele teme, revenire și păstrarea formularului de alerte.
+
 # Ronic Smart Manager 1.7.12
 
 - Listă simplă pentru o singură baterie: căutarea și filtrul de locație sunt ascunse. Căutarea apare de la două baterii, iar filtrul numai dacă există locații diferite sau baterii fără locație. Un filtru ascuns nu poate ascunde bateria rămasă.

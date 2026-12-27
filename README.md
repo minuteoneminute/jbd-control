@@ -1,5 +1,7 @@
 # Ronic Smart Manager
 
+Versiunea **1.7.13** păstrează butonul din Ajutor pentru conectare într-o zonă fixă, deasupra barei telefonului, cu instrucțiunile derulabile separat. Ecranul **Alerte** oferă o scurtătură directă **Monitorizare în fundal**, cu starea curentă. Aceeași pagină se deschide și din Preferințe; activarea se aplică imediat sesiunii, fără modificarea alertelor sau a parametrilor bateriei. Revenirea păstrează alertele nesalvate. Monitorizarea necesită conexiunea Bluetooth activă și se întrerupe la închiderea completă a aplicației.
+
 Versiunea **1.7.12** simplifică lista pentru o singură baterie: căutarea apare de la două baterii, iar filtrul de locație apare numai dacă există grupuri diferite, inclusiv baterii fără locație. Căutarea și filtrul ascunse nu elimină bateria rămasă din listă. La text mărit, butoanele de adăugare se așază pe un rând fiecare, iar bara de navigare primește spațiu suplimentar.
 
 Din notificare, **Vezi bateria** deschide ecranul complet al bateriei respective. Fără conexiune, sunt disponibile valorile salvate. Înlocuirea unei conexiuni active cere confirmare, iar navigarea continuă după conectarea reușită. Dacă există ecrane deschise, revenirea la baterie cere confirmarea închiderii lor și avertizează despre modificările nesalvate; renunțarea păstrează formularul. Protecția Service la schimbarea bateriei se păstrează.
